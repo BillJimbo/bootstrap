@@ -144,14 +144,22 @@ function cmdJobs(p) {
   out(p, C('C', 'Work in Bootstrap') + C('d', '   (type the job name where it happens; it keeps going on its own)'));
   for (const [a, J] of Object.entries(D.JOBS)) {
     if (a === 'helpout') continue;
+    // Sal's and Rosie's are one ladder each: show only the job for your rank, with the next step noted.
+    if (!P.rankOk(p.st, a)) continue;
+    const up = Object.keys(D.JOBS).find(k => D.JOBS[k].room === J.room && D.JOBS[k].rank && !P.rankOk(p.st, k));
     const where = J.room === 'SITE' ? 'your construction site' : J.room === 'EMPLOYER' ? 'a player business' : J.room === 'HOME' ? 'your own home' : M.roomName(J.room);
     const pay = J.pay ? `~${money(P.rateFor(p.st, a))}/hr` : J.item ? `1 ${J.item}/shift` : J.forage ? 'finds' : J.make ? `1 ${J.make}` : 'progress';
     const b = P.blocker(p, a);
     out(p, `  ${C(b ? 'd' : 'w', a.padEnd(10))} ${esc(where.padEnd(24))} ${C('G', pay.padEnd(15))} ${C('d', J.skill)}${b ? C('y', '  ' + b.split('.')[0]) : ''}`);
+    if (up) out(p, C('d', `             → ${up} once ${D.NPCS[D.CAREER_BOSS[J.room]].n} promotes you (${require('./careers').titleOf(J.room, 1)}): about ${money(P.rateFor(Object.assign({}, p.st, { careers: { ...p.st.careers, [J.room]: { sh: 0, r: 1, ask: 0 } } }), up))}/hr`));
     if (J.perk) out(p, C('d', `             + ${esc(J.perk)}`));
   }
 }
 function startJob(p, a) {
+  if (D.JOBS[a].maxRank !== undefined && !P.rankOk(p.st, a)) { // you've outgrown it: do the job for your rank instead
+    const now2 = Object.keys(D.JOBS).find(k => D.JOBS[k].room === D.JOBS[a].room && D.JOBS[k].rank && P.rankOk(p.st, k));
+    if (now2) { out(p, C('d', `You're past ${a} now. Starting ${now2} instead.`)); a = now2; }
+  }
   const st = p.st, J = D.JOBS[a], r = P.jobRoom(p, a);
   if (st.travel) { out(p, 'You\'re walking. (stop first)'); return; }
   if ((a === 'build' || a === 'work' || D.JOBS[a].room === 'HOME' || a === 'helpout') && !r) { out(p, C('y', P.blocker(p, a))); return; }
