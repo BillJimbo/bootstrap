@@ -106,6 +106,20 @@ const BLUEPRINTS = {
     d: 'A shop with shelves, a bell over the door and a counter worn smooth already.' },
   bar: { n: 'Bar', kind: 'business', cat: 'fun', slots: 3, weight: 1.2, mat: { lumber: 90, nails: 8, glass: 2 }, work: 170, req: { construction: 3 },
     d: 'A dark wood bar, a jukebox, a dartboard and a neon sign that buzzes.' },
+  // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
+  // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
+  market: { n: 'Market', kind: 'business', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 140, nails: 12, glass: 8 }, work: 240, req: { construction: 4 },
+    d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
+  sawmill: { n: 'Sawmill', kind: 'business', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd'], mat: { lumber: 160, nails: 14, shingles: 8 }, work: 260, req: { construction: 4 },
+    d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },
+  apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, lvl: 2, mat: { lumber: 260, nails: 24, shingles: 20, glass: 16 }, work: 450, req: { construction: 7 },
+    d: 'Three stories of apartments with a laundry room in the basement and bikes on every balcony.' },
+  restaurant: { n: 'Restaurant', kind: 'business', cat: 'food', slots: 5, weight: 1.6, lvl: 2, mat: { lumber: 180, nails: 16, glass: 10 }, work: 320, req: { construction: 6 },
+    d: 'White tablecloths, a real kitchen and a waiting list on Friday nights.' },
+  theater: { n: 'Theater', kind: 'business', cat: 'fun', slots: 4, weight: 1.6, lvl: 2, mat: { lumber: 200, nails: 16, shingles: 10, glass: 6 }, work: 340, req: { construction: 6 },
+    d: 'A little movie theater with a marquee, red velvet seats and popcorn that smells like 1955.' },
+  cannery: { n: 'Cannery', kind: 'business', cat: 'industry', slots: 8, weight: 1, export: 80, lvl: 2, zone: ['canrow'], mat: { lumber: 300, nails: 30, shingles: 20, glass: 10 }, work: 500, req: { construction: 7 },
+    d: 'Bootstrap Canning Co., reborn: conveyor belts, steam, and trucks full of canned fish heading for the interstate.' },
 };
 
 // ---------- townsfolk (phase 2) ----------
@@ -121,7 +135,7 @@ const TRAIT_PAIRS = [['reliable', 'flaky'], ['hardworking', 'lazy'], ['friendly'
 const OUTSIDE_JOBS = ['drives a log truck for the mill in Harlan County', 'works the night shift at the regional hospital', 'commutes to the quarry upstate',
   'does long-haul trucking', 'works at the warehouse off the interstate', 'teaches at the county high school'];
 const SPEND = { food: .30, goods: .20, fun: .15 }; // share of a day's income townsfolk spend on each
-const COGS = .30;                                // supplies eat this share of a business's sales
+const COGS = .25;                                // supplies eat this share of a business's sales
 const NPC_SELLERS = [{ room: 'diner', cat: 'food', w: 1 }, { room: 'store', cat: 'goods', w: 1 }]; // Rosie's and Finch's compete too
 const MIN_WAGE = 15;                             // per hour, for anyone
 const APP_EXPIRE = 24 * 3600, HOMELESS_LEAVE = 2 * 86400;

@@ -13,6 +13,7 @@ const K = require('./careers');
 const F = require('./favors');
 const BB = require('./bulletin');
 const GL = require('./goals');
+const MG = require('./manage');
 
 const rn = id => esc(M.roomName(id));
 
@@ -116,7 +117,7 @@ function cmdGoto(p, w) {
   startTravel(p, r);
 }
 function cmdMap(p) {
-  const S = M.STREETS, xs = Object.values(S).map(s => s.x), ys = Object.values(S).map(s => s.y);
+  const S = Object.fromEntries(M.openStreets().map(k => [k, M.STREETS[k]])), xs = Object.values(S).map(s => s.x), ys = Object.values(S).map(s => s.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), here = M.streetOf(p.st.room);
   out(p, C('C', `Bootstrap`) + C('d', `  (${W.townLevel()}, population ${W.population()})   * = you`));
   const CELL = 12, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
@@ -334,10 +335,14 @@ function cmdBuyLot(p, w) {
 function cmdBlueprints(p) {
   const st = p.st;
   out(p, C('C', 'Blueprints') + C('d', '   (stand on your empty lot and type build <blueprint>)'.replace('<blueprint>', '&lt;blueprint&gt;')));
+  const lv = G.world.level || 0;
   for (const [k, B] of Object.entries(D.BLUEPRINTS)) {
+    if ((B.lvl || 0) > lv + 1) continue; // only show what's unlocked, plus the next level's
+    const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${B.zone.map(z => M.STREETS[z].n).join(', ')}]`) : '';
+    const what = B.kind === 'home' ? `${B.rooms} room${B.rooms > 1 ? 's' : ''}` : B.cat === 'industry' ? `industry, ${B.slots} workers, sells out of town` : `${B.cat}, ${B.slots} staff`;
     const mats = Object.entries(B.mat).map(([g, n]) => C((st.inv[g] || 0) >= n ? 'G' : 'w', `${n} ${g}`) + C('d', ` (${st.inv[g] || 0})`)).join(', ');
     const req = Object.entries(B.req).map(([s, v]) => C(P.lvl(st, s) >= v ? 'G' : 'R', `${s} ${v}`)).join(', ');
-    out(p, `  ${C('w', k.padEnd(10))} ${B.d}`);
+    out(p, `  ${C('w', k.padEnd(10))} ${C('d', '(' + what + ')')}${lock}${zone} ${B.d}`);
     out(p, `             ${C('d', 'needs')} ${mats}${req ? C('d', '; ') + req : ''}${C('d', `; about ${fmtT(B.work * D.JOBS.build.time)} of work`)}`);
   }
 }
@@ -351,6 +356,8 @@ function cmdBuild(p, args) {
   const k = Object.keys(D.BLUEPRINTS).find(x => x === w || x.startsWith(w));
   if (!k) { out(p, `There's no blueprint called "${esc(args)}". (blueprints)`); return; }
   const B = D.BLUEPRINTS[k];
+  if ((B.lvl || 0) > (G.world.level || 0)) { out(p, C('y', `Mayor Briggs won't permit a ${B.n.toLowerCase()} until Bootstrap is a ${W.levelName(B.lvl)}. (town shows how close it is)`)); return; }
+  if (B.zone && !B.zone.includes(l.street)) { out(p, C('y', `A ${B.n.toLowerCase()} can only go on ${B.zone.map(z => M.STREETS[z].n).join(' or ')}. It's zoned for industry.`)); return; }
   for (const [s, v] of Object.entries(B.req)) if (P.lvl(st, s) < v) { out(p, C('y', `A ${B.n.toLowerCase()} needs ${s} ${v}. Build something smaller first.`)); return; }
   const short = Object.entries(B.mat).filter(([g, n]) => (st.inv[g] || 0) < n);
   if (short.length) { out(p, C('y', `You're short on materials: ${short.map(([g, n]) => `${n - (st.inv[g] || 0)} more ${g}`).join(', ')}. (Finch's General Store, or chop lumber at the creek)`)); return; }
@@ -382,7 +389,9 @@ function cmdMoveIn(p) {
 function cmdTown(p) {
   const w = G.world, lots = Object.values(w.lots), nx = W.nextLevel();
   out(p, C('C', 'Bootstrap') + C('d', `   founded 1911, refounded by hitchhikers`));
-  out(p, `  Size         ${C('w', W.townLevel())}, population ${C('w', W.population())}${nx ? C('d', `   (${nx[1]} at ${nx[0]})`) : ''}`);
+  out(p, `  Size         ${C('w', W.townLevel())}, population ${C('w', W.population())}${nx ? C('d', `   (${nx[1]} at ${nx[0]}: new streets, lots and buildings)`) : ''}`);
+  const ind = lots.filter(l => l.building && D.BLUEPRINTS[l.building.bp].cat === 'industry');
+  if (ind.length) out(p, `  Industry     ${ind.map(l => C('w', esc(l.building.name))).join(', ')}`);
   out(p, `  Treasury     ${$$(w.treasury)}   ${C('d', '(lot sales and property tax)')}`);
   out(p, `  Lots         ${lots.filter(l => l.owner).length} of ${lots.length} sold, ${lots.filter(l => l.building).length} built on, next one ${money(W.lotPrice())}`);
   const b = lots.filter(l => l.building);
@@ -547,7 +556,10 @@ function cmdHelp(p) {
   L('list room <rent> / unlist', 'rent out spare rooms in your home (per day)'); L('apps', 'applications for your rooms and jobs');
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
-  L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing'); L('invite / uninvite <player>', 'let a player into your home');
+  L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
+  L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else');
+  L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   out(p, C('C', 'Townsfolk and jobs'));
   L('residents', 'everyone who has moved to town'); L('board', 'player businesses that are hiring'); L('apply <business>', 'apply for a job there');
   L('resign', 'quit your job at a player business'); L('notices', 'what happened while you were away'); L('knock <place>', 'knock on a private home');
@@ -564,7 +576,7 @@ function cmdHelp(p) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 function run(p, line) {
@@ -631,10 +643,19 @@ function run(p, line) {
     case 'wardrobe': case 'clothes': return cmdWardrobe(p);
     case 'wear': case 'don': return cmdWear(p, args);
     case 'remove': case 'doff': case 'unwear': return cmdRemove(p, args);
-    case 'promotion': case 'promote': case 'raise': return K.cmdPromotion(p);
+    case 'promotion': return K.cmdPromotion(p);
+    case 'promote': return args.trim() ? MG.cmdPromote(p, args) : K.cmdPromotion(p); // promote <name> is for your staff; promote alone asks your boss
+    case 'raise': return args.trim() ? MG.cmdRaise(p, args) : K.cmdPromotion(p);
     case 'career': case 'careers': case 'title': return K.cmdCareer(p);
     case 'talk': case 'chat': case 'ask': case 'greet': return /promot|raise/i.test(args) ? K.cmdPromotion(p) : cmdTalk(p, args.replace(/^(to|with)\s+/i, ''));
     case 'friends': return cmdFriends(p);
+    case 'price': case 'prices': return MG.cmdPrice(p, args);
+    case 'advertise': case 'ad': case 'ads': return MG.cmdAdvertise(p);
+    case 'upgrade': case 'expand': return MG.cmdUpgrade(p);
+    case 'pay': case 'wage': return MG.cmdRaise(p, args);
+    case 'offer': case 'poach': return MG.cmdOffer(p, args);
+    case 'manager': case 'managers': return MG.cmdManager(p, args);
+    case 'rules': return MG.cmdRules(p, args);
     case 'goals': case 'goal': case 'todo': return GL.cmdGoals(p);
     case 'bulletin': case 'notes': case 'corkboard': return BB.cmdBulletin(p);
     case 'pin': return BB.cmdPin(p, args);
@@ -665,7 +686,7 @@ function complete(p, v) {
   const parts = v.split(' ');
   if (parts.length === 1) { const m = VERBS.filter(x => x.startsWith(v.toLowerCase())); return m.length === 1 ? { v: m[0] + ' ' } : { list: m }; }
   const w = parts.slice(1).join(' ').toLowerCase(), cmd = parts[0].toLowerCase();
-  const pool = ['goto', 'enter', 'go'].includes(cmd) ? [...Object.values(M.STREETS).map(s => s.n.toLowerCase()), ...Object.values(M.PLACES).map(s => s.short.split(' ')[0]), ...Object.values(G.world.lots).map(l => 'lot ' + l.n)]
+  const pool = ['goto', 'enter', 'go'].includes(cmd) ? [...M.openStreets().map(k => M.STREETS[k].n.toLowerCase()), ...Object.values(M.PLACES).map(s => s.short.split(' ')[0]), ...Object.values(G.world.lots).map(l => 'lot ' + l.n)]
     : cmd === 'talk' ? Object.values(D.NPCS).filter(n => n.room === p.st.room).map(n => n.n.toLowerCase())
     : ['tell', 'send'].includes(cmd) ? online().map(x => x.name)
     : cmd === 'wear' ? p.st.wardrobe.slice()

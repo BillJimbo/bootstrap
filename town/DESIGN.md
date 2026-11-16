@@ -90,8 +90,8 @@ The **treasury** is funded by lot sales, property tax and sales tax. Later, play
 |---|---|---|
 | 1. Foundation | New codebase, shared town saved to the database, small map, hitchhiker start, Rosie/Sal/Pete and other NPCs, starter jobs, camping and the motel, chat, buying lots, building your own cabin or house | **done** (playable) |
 | 2. People | Newcomers arrive; tenants apply and pay rent; job postings and hiring (NPCs and players); residents spend; businesses compete | **done** (playable) |
-| 3. Managing | Property and business managers with rules; player managers; wages, quitting, poaching; promotions and titles; minimum wage; business strategy from the old game | **next** |
-| 4. Growth | Industry and outside money, town levels, new streets, more blueprints | |
+| 3. Managing | Property and business managers with rules; player managers; wages, quitting, poaching; promotions and titles; minimum wage; business strategy from the old game | **done** (first pass) |
+| 4. Growth | Industry and outside money, town levels, new streets, more blueprints | **done** (first pass) |
 | 5. A living town | Services and happiness, town events, the treasury | |
 | 6. Politics | Mayor, town council, votes, zoning | |
 
@@ -137,6 +137,14 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 - **Home crafts** (need your own home): `carve` (lumber into a carved bird), `smoke` (trout into smoked trout), `bake` (3 blackberries into a berry pie). They run like jobs.
 - **Task favors:** besides "bring me X", NPCs ask you to carry something (Hattie's letter to Dale, Rosie's lunch for Pete, Mabel's package to a newcomer) or to stay and help (Pete's story 10m, Sal's pumps 20m, Rosie's rush 30m, Dale's desk 1h). Staying runs as the `helpout` job; leaving stops it, and `helpout` resumes it.
 - Each NPC now loves something you can find or make: Sal the old lure, Rosie wildflowers and morels, Pete arrowheads and carved birds, Hattie berry pie, Mabel cannery bottles, Dale smoked trout.
+
+## Phase 3 and 4 details
+
+**Growth (phase 4).** The town levels up by population (Village 20, Town 75, City 300) and never goes back down. Each level zones streets with new lots: Village opens Pine Street (homes) and Mill Road (industry); Town opens Cannery Row (industry) and Elm Street; City opens Ridge Road. New blueprints unlock by level: market and sawmill (Village); apartment, restaurant, theater and cannery (Town). Industry (sawmill on Mill Road, cannery on Cannery Row) sells out of state: about $70 or $80 an hour per worker on duty, whatever the town's size. That outside money is what lets the town outgrow its own spending.
+
+**Managing (phase 3).** Inside a business: `price low|normal|high` (more customers or more per sale), `advertise` (a day of +50% customers), `upgrade` (one more staff slot, twice). Each business has a reputation (0 to 100) that rises when it's staffed and fairly priced and falls when it's closed. Staff: `promote <name>` (Senior, then Lead: +15% weight and +15% pay each), `raise <name> <wage>`, `offer <townsperson> <wage>` to hire someone away from another owner. Townsfolk also look around on their own and apply for jobs paying 15%+ more (30%+ if they're happy), and underpaid staff are unhappy. `manager <name>` makes one of your staff your manager: a townsperson answers townsfolk applications by your `rules` (tenants: any/reliable/working; staff: any/reliable/hardworking; minimum skill; maximum wage) for +$10/hr and sends one daily report; a player manager can see and answer your applications themselves.
+
+**Balance.** Townsfolk now hope for about $25 to $45 an hour, supplies cost 25% of sales, and `biz` shows what the town spent on food, goods and fun yesterday. In a 25-person village a café with one worker makes about $1,100 a day, a shop about $500, a sawmill with a few workers $1,200 to $1,700; a bar with three workers loses money. Staff to match the town.
 
 ## Phase 1 details
 

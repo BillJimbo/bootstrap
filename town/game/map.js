@@ -12,6 +12,17 @@ const STREETS = {
     d: 'Main Street runs out of buildings here. Town Hall stands alone among empty lots, their FOR SALE signs gone gray in the sun.' },
   creekrd: { n: 'Creek Road', ab: 'Creek Rd', x: 1, y: 0,
     d: 'A gravel road heading north into the trees, toward the sound of running water. A few overgrown lots wait for someone with ambition.' },
+  // Zoned as the town grows: lvl is the town level that opens them (1 Village, 2 Town, 3 City).
+  pine:    { n: 'Pine Street', ab: 'Pine St', x: 2, y: 0, lvl: 1,
+    d: 'A fresh-graded street of red dirt and survey stakes, lined with tall pines. The mayor calls it "the new neighborhood."' },
+  millrd:  { n: 'Mill Road', ab: 'Mill Rd', x: 1, y: 2, lvl: 1,
+    d: 'A wide gravel road south of Main Street, zoned for industry. The old sawmill foundation is still here, waiting for someone with a plan.' },
+  canrow:  { n: 'Cannery Row', ab: 'Cannery', x: 2, y: 2, lvl: 2,
+    d: 'The burned-out shell of the Bootstrap Canning Co. looms over cracked loading docks. Zoned for industry, if anyone dares.' },
+  elm:     { n: 'Elm Street', ab: 'Elm St', x: 3, y: 1, lvl: 2,
+    d: 'Main Street keeps going east now: new sidewalks, young elm trees and lots with a view of the ridge.' },
+  ridge:   { n: 'Ridge Road', ab: 'Ridge Rd', x: 3, y: 0, lvl: 3,
+    d: 'A winding road up the ridge with the whole town spread out below. The lots up here cost a fortune.' },
 };
 
 const PLACES = {
@@ -40,9 +51,17 @@ const LOTS = [
   { id: 'lot1', n: 1, street: 'mainw' }, { id: 'lot2', n: 2, street: 'mainw' },
   { id: 'lot3', n: 3, street: 'maine' }, { id: 'lot4', n: 4, street: 'maine' }, { id: 'lot5', n: 5, street: 'maine' },
   { id: 'lot6', n: 6, street: 'creekrd' }, { id: 'lot7', n: 7, street: 'creekrd' }, { id: 'lot8', n: 8, street: 'creekrd' },
+  { id: 'lot9', n: 9, street: 'pine' }, { id: 'lot10', n: 10, street: 'pine' }, { id: 'lot11', n: 11, street: 'pine' },
+  { id: 'lot12', n: 12, street: 'millrd' }, { id: 'lot13', n: 13, street: 'millrd' },
+  { id: 'lot14', n: 14, street: 'canrow' }, { id: 'lot15', n: 15, street: 'canrow' }, { id: 'lot16', n: 16, street: 'canrow' },
+  { id: 'lot17', n: 17, street: 'elm' }, { id: 'lot18', n: 18, street: 'elm' }, { id: 'lot19', n: 19, street: 'elm' },
+  { id: 'lot20', n: 20, street: 'ridge' }, { id: 'lot21', n: 21, street: 'ridge' }, { id: 'lot22', n: 22, street: 'ridge' },
 ];
 
-const isStreet = id => !!STREETS[id];
+// A street exists once the town is big enough to have zoned it.
+const zoned = id => !!STREETS[id] && (STREETS[id].lvl || 0) <= ((G.world && G.world.level) || 0);
+const openStreets = () => Object.keys(STREETS).filter(zoned);
+const isStreet = id => zoned(id);
 const lot = id => G.world.lots[id];
 function streetOf(id) { return STREETS[id] ? id : PLACES[id] ? PLACES[id].street : lot(id) ? lot(id).street : null; }
 
@@ -59,7 +78,7 @@ const DIRS = { n: [0, -1, 'north'], s: [0, 1, 'south'], e: [1, 0, 'east'], w: [-
 function neighbors(street) {
   const s = STREETS[street], res = {};
   for (const [d, [dx, dy]] of Object.entries(DIRS)) {
-    const k = Object.keys(STREETS).find(k => STREETS[k].x === s.x + dx && STREETS[k].y === s.y + dy);
+    const k = openStreets().find(k => STREETS[k].x === s.x + dx && STREETS[k].y === s.y + dy);
     if (k) res[d] = k;
   }
   return res;
@@ -81,7 +100,7 @@ function findRoom(w) {
   const m = t.match(/^(?:lot )?(\d+)$/);
   if (m) { const l = Object.values(G.world.lots).find(l => l.n === +m[1]); if (l) return l.id; }
   const cands = [];
-  for (const [k, s] of Object.entries(STREETS)) cands.push([k, [k, s.n, s.ab]]);
+  for (const k of openStreets()) { const s = STREETS[k]; cands.push([k, [k, s.n, s.ab]]); }
   for (const [k, p] of Object.entries(PLACES)) cands.push([k, [k, p.n, p.short]]);
   for (const l of Object.values(G.world.lots)) cands.push([l.id, [l.id, lotName(l), l.building ? l.building.name : '']]);
   for (const [k, names] of cands) if (names.some(n => norm(n) === t)) return k;
@@ -89,4 +108,4 @@ function findRoom(w) {
   return null;
 }
 
-module.exports = { STREETS, PLACES, LOTS, DIRS, isStreet, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };
+module.exports = { STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };

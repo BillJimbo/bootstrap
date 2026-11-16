@@ -8,6 +8,8 @@ const H = require('./people');
 
 const rn = id => esc(M.roomName(id));
 const mine = p => H.allBuildings().filter(l => l.building.owner === p.name);
+// Buildings whose applications this player answers: their own, plus any owner who made them manager.
+const managed = p => H.allBuildings().filter(l => { const b = l.building, o = G.players.get(b.owner); return b.owner === p.name || (o && o.st.mgr && o.st.mgr.player === p.name); });
 const hereOwned = (p, kind) => { const l = M.lot(p.st.room); return l && l.building && l.building.owner === p.name && (!kind || H.bpOf(l).kind === kind) ? (H.bdata(l), l) : null; };
 const resName = r => esc(H.fullName(r));
 
@@ -21,10 +23,12 @@ function buildingInfo(p, l) {
     const free = H.roomsFree(l);
     lines.push(C('d', `Rooms: ${bp.rooms}. `) + (who.length ? who.join(', ') : C('d', 'nobody lives here')) + (free ? C('d', `, ${free} empty`) + (b.listing ? C('G', ` (listed at ${money(b.listing.rent)}/day)`) : own ? C('d', ' (list room <rent> to rent it out)'.replace('<rent>', '&lt;rent&gt;')) : '') : ''));
   } else {
-    const staff = b.staff.map(id => G.world.residents[id]).filter(Boolean).map(r => resName(r)), pstaff = H.playerStaff(l).map(x => C('G', esc(x.display)));
-    lines.push(C('d', `Staff (${staff.length + pstaff.length}/${bp.slots}): `) + ([...staff, ...pstaff].join(', ') || C('d', 'nobody yet')) + (b.posts > 0 && H.openSlots(l) > 0 ? C('G', `   Hiring: ${Math.min(b.posts, H.openSlots(l))} at ${money(b.wage)}/hr (apply ${esc(b.name.toLowerCase())})`) : ''));
+    const staff = b.staff.map(id => G.world.residents[id]).filter(Boolean).map(r => resName(r) + (r.title ? C('d', ` (${H.TITLES[r.title]})`) : '')), pstaff = H.playerStaff(l).map(x => C('G', esc(x.display)));
+    lines.push(C('d', `Staff (${staff.length + pstaff.length}/${H.slots(l)}): `) + ([...staff, ...pstaff].join(', ') || C('d', 'nobody yet')) + (b.posts > 0 && H.openSlots(l) > 0 ? C('G', `   Hiring: ${Math.min(b.posts, H.openSlots(l))} at ${money(b.wage)}/hr (apply ${esc(b.name.toLowerCase())})`) : ''));
     const w = H.staffWeight(l);
     lines.push(w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
+    if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
+    if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty.`));
     if (own) { const d = b.day, y = b.yday; lines.push(C('d', `Today: ${money(d.rev)} in sales, ${money(d.cogs)} supplies, ${money(d.wages)} wages.`) + (y ? C('d', `  Yesterday: ${money(y.rev - y.cogs - y.wages)} profit.`) : '')); }
   }
   return lines;
@@ -73,7 +77,7 @@ function cmdUnlist(p) {
   l.building.listing = null; p.dirty = true; out(p, 'You take down the FOR RENT sign. Current tenants stay.');
 }
 function cmdApps(p) {
-  const ids = new Set(mine(p).map(l => l.id)), apps = G.world.apps.filter(a => ids.has(a.lot));
+  const ids = new Set(managed(p).map(l => l.id)), apps = G.world.apps.filter(a => ids.has(a.lot));
   if (!apps.length) { out(p, C('d', 'No applications right now.')); return; }
   out(p, C('C', 'Applications') + C('d', '   (approve <n>, reject <n>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   for (const a of apps) {
@@ -86,7 +90,7 @@ function cmdApps(p) {
   }
 }
 function findApp(p, args) {
-  const m = String(args).match(/(\d+)/), ids = new Set(mine(p).map(l => l.id));
+  const m = String(args).match(/(\d+)/), ids = new Set(managed(p).map(l => l.id));
   const a = m ? G.world.apps.find(x => x.id === +m[1]) : G.world.apps.find(x => ids.has(x.lot));
   return a && ids.has(a.lot) ? a : null;
 }
@@ -130,7 +134,7 @@ function cmdPost(p, args) {
   const slots = H.openSlots(l);
   if (slots < 1) { out(p, `${rn(l.id)} is fully staffed.`); return; }
   const b = l.building; b.wage = wage; b.posts = Math.min(slots, Math.max(1, n)); p.dirty = true;
-  out(p, `You pin a HELP WANTED sign up: ${C('w', `${b.posts} opening${b.posts > 1 ? 's' : ''} at ${money(wage)}/hr`)}. ${C('d', 'It\'s on the job board at Town Hall too. Townsfolk expect $35 to $60 an hour; players can apply as well.')}`);
+  out(p, `You pin a HELP WANTED sign up: ${C('w', `${b.posts} opening${b.posts > 1 ? 's' : ''} at ${money(wage)}/hr`)}. ${C('d', 'It\'s on the job board at Town Hall too. Townsfolk expect $25 to $45 an hour; players can apply as well.')}`);
 }
 function cmdUnpost(p) {
   const l = hereOwned(p, 'business');
@@ -144,7 +148,7 @@ function cmdStaff(p) {
   for (const l of biz) {
     const b = l.building;
     out(p, `  ${C('w', esc(b.name))}${b.posts ? C('d', `   hiring ${b.posts} at ${money(b.wage)}/hr`) : ''}`);
-    for (const id of b.staff) { const r = G.world.residents[id]; if (r) out(p, `    ${resName(r).padEnd(18)} ${money(r.job.wage)}/hr${r.unpaid > .5 ? C('R', '  unpaid!') : ''}   ${C('d', r.traits.join(', '))}`); }
+    for (const id of b.staff) { const r = G.world.residents[id]; if (r) out(p, `    ${resName(r).padEnd(18)} ${C('Y', (H.TITLES[r.title || 0] || '').padEnd(7))}${p.st.mgr && p.st.mgr.res === r.id ? C('M', 'manager ') : ''}${money(r.job.wage)}/hr${r.unpaid > .5 ? C('R', '  unpaid!') : ''}   ${C('d', r.traits.join(', '))}`); }
     for (const x of H.playerStaff(l)) out(p, `    ${C('G', esc(x.display).padEnd(18))} ${money(x.st.job.wage)}/hr per shift worked   ${C('d', H.onDuty(x, l) ? 'working now' : 'not on shift')}`);
     if (!b.staff.length && !H.playerStaff(l).length) out(p, C('d', '    nobody'));
   }
@@ -194,9 +198,12 @@ function cmdBiz(p) {
   out(p, C('C', 'Your businesses'));
   for (const l of biz) {
     const b = l.building, bp = H.bpOf(l), d = b.day, y = b.yday;
-    out(p, `  ${C('w', esc(b.name).padEnd(24))} ${C('d', bp.cat.padEnd(6))} staff ${b.staff.length + H.playerStaff(l).length}/${bp.slots}   ${H.staffWeight(l) > 0 ? C('G', 'open') : C('y', 'closed')}   today ${money(d.rev - d.cogs - d.wages)} profit${y ? C('d', `   yesterday ${money(y.rev - y.cogs - y.wages)}`) : ''}`);
+    out(p, `  ${C('w', esc(b.name).padEnd(24))} ${C('d', bp.cat.padEnd(8))} staff ${b.staff.length + H.playerStaff(l).length}/${H.slots(l)}   ${bp.cat === 'industry' ? C('d', 'exports'.padEnd(18)) : C('d', `${b.price.padEnd(6)} rep ${String(Math.round(b.rep)).padEnd(3)}${b.adUntil > now() ? ' ad' : '   '}  `)}   ${H.staffWeight(l) > 0 ? C('G', 'open') : C('y', 'closed')}   today ${money(d.rev - d.cogs - d.wages)} profit${y ? C('d', `   yesterday ${money(y.rev - y.cogs - y.wages)}`) : ''}`);
   }
-  out(p, C('d', '  Sales come from townsfolk spending their wages. More people in town, and more staff on duty, means more sales. Rosie\'s and Finch\'s compete with you.'));
+  const sp = G.world.spendYday || {};
+  if (Object.keys(sp).length) out(p, C('d', `  Yesterday the town spent ${money(sp.food || 0)} on food, ${money(sp.goods || 0)} on goods and ${money(sp.fun || 0)} on fun, shared by every business that sells it (Rosie's and Finch's too).`));
+  out(p, C('d', '  Sales come from townsfolk spending their wages, split by staff on duty, price, reputation and ads. Industry sells out of state instead.'));
+  out(p, C('d', '  Inside a business: price low|normal|high, advertise, upgrade. Staff: promote, raise, offer, manager, rules.'));
 }
 
 // ---------- notices and private homes ----------
