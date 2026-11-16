@@ -21,7 +21,7 @@ const TASTES = {
     hint: 'Nobody\'s brought me flowers since 1994, sugar. And if you ever find morels under the burned pines, I\'ll put them on the special.',
     say: { love: 'Oh, would you look at these. I\'m putting them right on the counter.', like: 'Well, aren\'t you sweet.', meh: 'Thank you, hon.', hate: 'Tobacco? Not in my diner, sugar. I\'ll hold onto it for Pete.' } },
   pete: { love: ['tobacco', 'arrowhead', 'carved bird'], like: ['crossword', 'coffee', 'donuts', 'cannery bottle', 'smoked trout'], hate: ['motor oil'],
-    hint: 'Cherry pipe tobacco. Or anything old: I\'ve got a shoebox of arrowheads from the creek. And a carved bird, if you\'re handy.',
+    hint: 'Cherry pipe tobacco, mostly. I collect arrowheads, too. Found my first one in the creek when I was eight. And I\'ve always wanted one of those little carved birds, but my hands shake too much to whittle anymore.',
     say: { love: 'Well, I\'ll be. You\'re all right, you know that?', like: 'Thank you kindly.', meh: 'That\'s... thoughtful. I suppose.', hate: 'Motor oil? What am I supposed to do with motor oil? Drink it?' } },
   hattie: { love: ['pie', 'berry pie'], like: ['flowers', 'wildflowers', 'donuts', 'coffee', 'blackberries', 'cannery bottle'], hate: ['tobacco'],
     hint: 'Pie. Any pie. Homemade, if you\'re trying to get elected to something.',
