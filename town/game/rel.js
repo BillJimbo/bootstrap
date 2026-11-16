@@ -31,7 +31,8 @@ function addF(p, id, n) {
 // Prices and bonuses that friendship changes.
 const motelRate = st => perk(st, 'dale', CLOSE) ? 6 : perk(st, 'dale', FRIEND) ? 8 : D.MOTEL_DAY;
 const showerCost = st => perk(st, 'dale', CLOSE) ? 0 : perk(st, 'dale', FRIEND) ? 2 : D.SHOWER;
-const shopMult = st => perk(st, 'mabel', FRIEND) ? .9 : 1;
+// Mabel's friends get 10% off, and so does anyone who's done odd jobs for her in the last day (they stack).
+const shopMult = st => (perk(st, 'mabel', FRIEND) ? .9 : 1) * (st.lastOdd && require('./state').now() - st.lastOdd < 86400 ? .9 : 1);
 const lumberSell = st => perk(st, 'mabel', CLOSE) ? 4 : D.GOODS.lumber.sell;
 const lotMult = st => perk(st, 'hattie', FRIEND) ? .95 : 1;
 const maxLots = st => perk(st, 'hattie', CLOSE) ? 3 : 2;

@@ -148,6 +148,7 @@ function cmdJobs(p) {
     const pay = J.pay ? `~${money(P.rateFor(p.st, a))}/hr` : J.item ? `1 ${J.item}/shift` : J.forage ? 'finds' : J.make ? `1 ${J.make}` : 'progress';
     const b = P.blocker(p, a);
     out(p, `  ${C(b ? 'd' : 'w', a.padEnd(10))} ${esc(where.padEnd(24))} ${C('G', pay.padEnd(15))} ${C('d', J.skill)}${b ? C('y', '  ' + b.split('.')[0]) : ''}`);
+    if (J.perk) out(p, C('d', `             + ${esc(J.perk)}`));
   }
 }
 function startJob(p, a) {
@@ -194,7 +195,7 @@ function cmdShop(p) {
   out(p, C('Y', 'Finch\'s General Store') + C('d', '   (buy <n> <item>; sell <n> lumber)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   out(p, C('w', '  Building supplies'));
   const m = R.shopMult(p.st);
-  if (m < 1) out(p, C('G', '  Mabel gives you her friends price: 10% off.'));
+  if (m < 1) out(p, C('G', `  You get ${Math.round((1 - m) * 100)}% off${R.perk(p.st, 'mabel', R.FRIEND) ? ' (Mabel\'s friend)' : ''}${p.st.lastOdd && now() - p.st.lastOdd < 86400 ? ' (staff discount)' : ''}.`));
   const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p * m).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(k === 'lumber' ? R.lumberSell(p.st) : g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
   Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && soldAt(k) === 'store').forEach(row);
   out(p, C('w', '  Gifts') + C('d', '   (give <item> to <name>; everyone loves something)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));

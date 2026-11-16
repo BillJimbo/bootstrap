@@ -88,8 +88,16 @@ const shiftTime = (st, a) => a === 'helpout' ? (st.helping ? st.helping.secs : 6
 // Promotion rank at an NPC workplace multiplies the pay of every job there.
 const rankAt = (st, room) => (st.careers && st.careers[room] && st.careers[room].r) || 0;
 const rankMult = (st, a) => (D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1) * (D.JOBS[a].room === 'diner' && R.perk(st, 'rosie', R.FRIEND) ? 1.1 : 1);
-const payFor = (st, a) => { const J = D.JOBS[a]; return J.pay ? rf(J.pay[0], J.pay[1]) * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) : 0; };
-function rateFor(st, a) { if (a === 'work') return st.job ? st.job.wage : 0; const J = D.JOBS[a]; return J.pay ? (J.pay[0] + J.pay[1]) / 2 * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) / shiftTime(st, a) * 3600 : 0; }
+// Where you work changes the pay: Rosie's tips grow with the town (+1% per townsperson, up to double),
+// and Town Hall pays more as the treasury fills (up to +50% at $5,000).
+function placeMult(a) {
+  const room = D.JOBS[a].room, w = G.world;
+  if (room === 'diner') return 1 + Math.min(1, Object.keys(w.residents || {}).length * .01);
+  if (room === 'townhall') return 1 + Math.min(.5, (w.treasury || 0) / 10000);
+  return 1;
+}
+const payFor = (st, a) => { const J = D.JOBS[a]; return J.pay ? rf(J.pay[0], J.pay[1]) * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) * placeMult(a) : 0; };
+function rateFor(st, a) { if (a === 'work') return st.job ? st.job.wage : 0; const J = D.JOBS[a]; return J.pay ? (J.pay[0] + J.pay[1]) / 2 * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) * placeMult(a) / shiftTime(st, a) * 3600 : 0; }
 
 function stopAct(p, msg) { if (msg) out(p, msg); p.st.act = null; p.st.prog = 0; p.dirty = true; }
 
@@ -146,10 +154,28 @@ function finishShift(p) {
     const pay = payFor(st, a);
     if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; require('./favors').workBonus(p, D.CAREER_BOSS[J.room]); }
     if (a === 'fish' && Math.random() < .15) { st.inv.trout = (st.inv.trout || 0) + 1; msg += C('d', ' You keep one trout for yourself.'); }
-    if (a === 'fish' && Math.random() < .03) { st.inv['old lure'] = (st.inv['old lure'] || 0) + 1; msg += C('Y', ' Your hook snags an old hand-painted lure!'); }
-    earn(p, pay); gainXp(p, J.skill, 9 + L);
+    if (a === 'fish' && Math.random() < .015) { st.inv['old lure'] = (st.inv['old lure'] || 0) + 1; msg += C('Y', ' Your hook snags an old hand-painted lure!'); }
+    const bonus = sideBenefit(p, a, J); if (bonus) msg += bonus;
+    earn(p, pay); gainXp(p, J.skill, (9 + L) * (J.xp || 1));
     out(p, `${msg} ${C('Y', '+' + money(pay))}`);
   }
+}
+// What each workplace gives besides pay. Returns extra text for the shift line.
+function sideBenefit(p, a, J) {
+  const st = p.st, add = (k, n = 1) => { st.inv[k] = (st.inv[k] || 0) + n; };
+  if (a === 'fish' && Math.random() < .02) { const c = Math.round(20 + Math.random() * 20); earn(p, c); return C('Y', ` A huge trout! Rosie pays ${money(c)} for it.`); }
+  if (J.room === 'store') {
+    st.lastOdd = now(); // Finch's staff discount for a day
+    if (Math.random() < .08) { const k = Math.random() < .55 ? 'nails' : Math.random() < .6 ? 'shingles' : 'glass'; add(k); return C('G', ` Mabel pays you partly in ${k === 'nails' ? 'a box of nails' : k === 'shingles' ? 'a bundle of shingles' : 'a pane of glass'}.`); }
+  }
+  if (J.room === 'diner' && Math.random() < .04) { const k = Math.random() < .6 ? 'pie' : 'smoked trout'; add(k); return C('G', ` Rosie sends you home with leftover ${k}.`); }
+  if (J.greasy) {
+    const was = isClean(st); st.clean = 0;
+    let t = was ? C('d', ' You\'re covered in grease now. (shower before kitchen work)') : '';
+    if (Math.random() < .02) { add('motor oil'); t += C('G', ' Sal tips you a quart of motor oil.'); }
+    return t;
+  }
+  return '';
 }
 function completeBuilding(p, l) {
   const st = p.st, B = D.BLUEPRINTS[l.site.bp];
