@@ -27,9 +27,11 @@ function fixState(st) { // fill in anything an older save is missing
   return st;
 }
 
+const R = require('./rel');
 const lvl = (st, sk) => (st.skills[sk] && st.skills[sk].l) || 1;
 function gainXp(p, sk, n) {
   const st = p.st, s = st.skills[sk] || (st.skills[sk] = { l: 1, x: 0 });
+  if (sk === 'mechanics' && R.perk(st, 'sal', R.FRIEND)) n *= 1.25; // Sal's tricks
   s.x += n;
   while (s.x >= D.xpNeed(s.l)) { s.x -= D.xpNeed(s.l); s.l++; out(p, C('Y', `*** Your ${sk} skill is now level ${s.l}! ***`)); }
 }
@@ -79,7 +81,7 @@ function blocker(p, a) {
 const shiftTime = (st, a) => D.JOBS[a].time / ((1 + .03 * (lvl(st, D.JOBS[a].skill) - 1)) * (1 + .01 * (lvl(st, 'fitness') - 1)));
 // Promotion rank at an NPC workplace multiplies the pay of every job there.
 const rankAt = (st, room) => (st.careers && st.careers[room] && st.careers[room].r) || 0;
-const rankMult = (st, a) => D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1;
+const rankMult = (st, a) => (D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1) * (D.JOBS[a].room === 'diner' && R.perk(st, 'rosie', R.FRIEND) ? 1.1 : 1);
 const payFor = (st, a) => { const J = D.JOBS[a]; return J.pay ? rf(J.pay[0], J.pay[1]) * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) : 0; };
 function rateFor(st, a) { if (a === 'work') return st.job ? st.job.wage : 0; const J = D.JOBS[a]; return J.pay ? (J.pay[0] + J.pay[1]) / 2 * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) / shiftTime(st, a) * 3600 : 0; }
 
@@ -92,7 +94,8 @@ function finishShift(p) {
   if (a === 'build') {
     const l = G.world.lots[jobRoom(p, a)], site = l.site, B = D.BLUEPRINTS[site.bp];
     const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
-    site.prog = Math.min(site.need, site.prog + (1 + .06 * (L - 1)) * gloves);
+    const tools = R.perk(st, 'sal', R.CLOSE) ? 1.1 : 1; // Sal's tools
+    site.prog = Math.min(site.need, site.prog + (1 + .06 * (L - 1)) * gloves * tools);
     gainXp(p, 'construction', 10 + L);
     out(p, `${msg} ${C('d', `(${B.n}: ${Math.floor(site.prog / site.need * 100)}%)`)}`);
     if (site.prog >= site.need) completeBuilding(p, l);
@@ -187,7 +190,7 @@ function tickPlayer(p, dt) {
   }
   // bills: the motel, and property tax on lots (to the treasury)
   let bill = 0;
-  if (st.motel) bill += D.MOTEL_DAY / 86400 * dt;
+  if (st.motel) bill += R.motelRate(st) / 86400 * dt;
   const owned = Object.values(G.world.lots).filter(l => l.owner === p.name);
   const tax = owned.reduce((a, l) => a + l.paid * D.LOT_TAX_DAY / 86400 * dt, 0);
   if (st.motel && st.cash < bill) { st.motel = false; out(p, C('R', 'You can\'t cover the motel. Dale sets your bag outside the door.')); bill = 0; }

@@ -78,6 +78,10 @@ function arrive() {
   const want = r.outside ? `They ${r.outsideJob}, and they need a room.` : 'They need a room and a job.';
   news(`A pickup drops ${C('w', esc(fullName(r)))} on Route 9 with a duffel bag. ${want}`);
   require('./world').townLog(`${fullName(r)} arrived on Route 9.`);
+  // Rosie hears everything first. Her close friends get the details.
+  const R = require('./rel');
+  for (const p of G.players.values()) if (R.perk(p.st, 'rosie', R.CLOSE))
+    notice(p.name, `Rosie says: "${esc(fullName(r))} just came in for coffee. ${r.outside ? `Commutes out of town (${esc(r.outsideJob)}), needs a room, can pay about ${money(rentMax(r))} a day.` : `Needs a room and a job. Hoping for ${money(r.wage)} an hour. Service ${r.skills.service}, labor ${r.skills.labor}, trade ${r.skills.trade}.`} ${r.traits.join(', ')}."`);
 }
 function leave(r, why) {
   const w = G.world;
@@ -244,4 +248,4 @@ function tickPeople(dt) {
 }
 
 module.exports = { notice, bpOf, bdata, allBuildings, ownerOf, ownerLives, roomsFree, playerStaff, openSlots, onDuty, canEnter,
-  fullName, income, rentMax, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave };
+  fullName, income, rentMax, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave, arrive };

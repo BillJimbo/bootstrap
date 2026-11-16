@@ -113,6 +113,17 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 - **Favors:** each NPC asks for something once a day ("Need a hand with anything?"): lumber, glass, trout, coffee... Bringing it gives +10 friendship and a little cash.
 - **Work:** bosses give +1 friendship every 5 shifts at their place, up to 3 a day.
 
+**Perks** (`perks` in game). Friend = 45, close friend = 75:
+
+| Person | Friend | Close friend |
+|---|---|---|
+| Mabel | 10% off at Finch's | buys lumber at $4 instead of $3 |
+| Dale | motel $8/day, showers $2 | motel $6/day, showers free |
+| Rosie | 10% more pay at the diner | a notice about every newcomer (skills, wage, traits) |
+| Sal | 25% more mechanics XP | build 10% faster |
+| Mayor Briggs | lots 5% cheaper | a third lot |
+| Pete | tips about what the town is missing | construction XP each talk |
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.
