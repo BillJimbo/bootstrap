@@ -1,61 +1,70 @@
 // More ways to get close to the town's NPCs, besides talking:
-//  - gifts: one a day each (give <item> to <name>). Everyone loves one thing, likes a few, and hates one.
-//  - favors: each NPC asks for a hand once a day ("Need a hand with anything?"). Bring what they asked for.
+//  - gifts: one a day each (give <item> to <name>). Everyone loves a couple of things, likes some, and hates one.
+//    Some are bought, but the best ones are found (foraging, fishing) or made at home (carving, smoking, baking).
+//  - favors: each NPC asks for a hand once a day ("Need a hand with anything?"): bring them something,
+//    carry something to someone else, or stay and help for a while.
 //  - work: bosses warm up to people who show up (+1 every 5 shifts at their place, up to 3 a day).
-const { now, out } = require('./state');
-const { esc, C, pick, money, norm, plural } = require('./util');
+const { G, now, out } = require('./state');
+const { esc, C, pick, money, norm, plural, fmtT } = require('./util');
 const D = require('./data');
+const M = require('./map');
 const { relOf, addF } = require('./rel');
 
 const DAY = 86400, day = () => Math.floor(now() / DAY);
 const GIFT = { love: 8, like: 4, meh: 1, hate: -3 }, FAVOR_F = 10, WORK_EVERY = 5, WORK_MAX = 3;
 
 const TASTES = {
-  sal: { love: ['motor oil'], like: ['coffee', 'donuts', 'tobacco'], hate: ['flowers'],
-    hint: 'Me? Give me a quart of good synthetic and a quiet afternoon. And coffee. Always coffee.',
-    say: { love: 'Full synthetic? You shouldn\'t have. No, really, this stuff\'s expensive.', like: 'Huh. Thanks, kid.', meh: 'Uh. Okay. Thanks, I guess.', hate: 'Flowers. For me. In a garage. ...I\'ll put \'em by the register.' } },
-  rosie: { love: ['flowers'], like: ['trout', 'coffee', 'crossword'], hate: ['pie'],
-    hint: 'Nobody\'s brought me flowers since 1994, sugar. And a fresh trout never goes to waste in my kitchen.',
-    say: { love: 'Oh, would you look at these. I\'m putting them on the counter where everybody can see.', like: 'Well, aren\'t you sweet.', meh: 'Thank you, hon.', hate: 'A store-bought pie. In MY diner. I\'ll pretend I didn\'t see that.' } },
-  pete: { love: ['tobacco'], like: ['crossword', 'coffee', 'donuts'], hate: ['motor oil'],
-    hint: 'Cherry pipe tobacco. Haven\'t had any since Mabel\'s husband passed. He used to sneak me a pouch.',
-    say: { love: 'Cherry. Now that takes me back. You\'re all right, you know that?', like: 'Well, I\'ll be. Thank you kindly.', meh: 'That\'s... thoughtful. I suppose.', hate: 'Motor oil? What am I supposed to do with motor oil? Drink it?' } },
-  hattie: { love: ['pie'], like: ['flowers', 'donuts', 'coffee'], hate: ['tobacco'],
-    hint: 'Pie. Any pie. I tell the council meetings are about the budget, but they\'re about pie.',
+  sal: { love: ['motor oil', 'old lure'], like: ['coffee', 'donuts', 'tobacco', 'smoked trout'], hate: ['flowers', 'wildflowers'],
+    hint: 'Me? A quart of good synthetic and a quiet afternoon. I used to collect old fishing lures, too, before the creek ate them all.',
+    say: { love: 'Now that\'s a gift. You know me better than I thought.', like: 'Huh. Thanks, kid.', meh: 'Uh. Okay. Thanks, I guess.', hate: 'Flowers. For me. In a garage. ...I\'ll put \'em by the register.' } },
+  rosie: { love: ['flowers', 'wildflowers', 'morels'], like: ['trout', 'crossword', 'blackberries', 'carved bird'], hate: ['tobacco'],
+    hint: 'Nobody\'s brought me flowers since 1994, sugar. And if you ever find morels under the burned pines, I\'ll put them on the special.',
+    say: { love: 'Oh, would you look at these. I\'m putting them right on the counter.', like: 'Well, aren\'t you sweet.', meh: 'Thank you, hon.', hate: 'Tobacco? Not in my diner, sugar. I\'ll hold onto it for Pete.' } },
+  pete: { love: ['tobacco', 'arrowhead', 'carved bird'], like: ['crossword', 'coffee', 'donuts', 'cannery bottle', 'smoked trout'], hate: ['motor oil'],
+    hint: 'Cherry pipe tobacco. Or anything old: I\'ve got a shoebox of arrowheads from the creek. And a carved bird, if you\'re handy.',
+    say: { love: 'Well, I\'ll be. You\'re all right, you know that?', like: 'Thank you kindly.', meh: 'That\'s... thoughtful. I suppose.', hate: 'Motor oil? What am I supposed to do with motor oil? Drink it?' } },
+  hattie: { love: ['pie', 'berry pie'], like: ['flowers', 'wildflowers', 'donuts', 'coffee', 'blackberries', 'cannery bottle'], hate: ['tobacco'],
+    hint: 'Pie. Any pie. Homemade, if you\'re trying to get elected to something.',
     say: { love: 'PIE! This is the nicest thing anyone\'s done for this office all year!', like: 'How thoughtful! Bootstrap\'s people are its greatest resource.', meh: 'Thank you! I\'ll find a place for it.', hate: 'Tobacco? This is a smoke-free government building, I\'ll have you know.' } },
-  mabel: { love: ['crossword'], like: ['flowers', 'trout', 'coffee'], hate: ['donuts'],
-    hint: 'Crosswords. In pen. My husband and I did one every night for forty years.',
-    say: { love: 'Oh. The hard ones, too. You\'ve been paying attention.', like: 'That\'s very kind of you.', meh: 'Thank you, dear.', hate: 'Donuts. I sold you those. I know what\'s in them.' } },
-  dale: { love: ['donuts'], like: ['coffee', 'crossword', 'pie'], hate: ['flowers'],
-    hint: 'Donuts. Glazed. The night shift is long and the ice machine doesn\'t make ice.',
-    say: { love: 'Glazed? Oh, you beautiful person.', like: 'Hey, thanks. Seriously.', meh: 'Oh. Cool. Thanks.', hate: 'I\'m allergic to those. I\'m going to sneeze on the guest book now.' } },
+  mabel: { love: ['crossword', 'cannery bottle'], like: ['flowers', 'wildflowers', 'trout', 'carved bird', 'arrowhead'], hate: ['donuts'],
+    hint: 'Crosswords, in pen. And the old cannery bottles that wash up in the creek. My husband worked the line there.',
+    say: { love: 'Oh. You\'ve been paying attention.', like: 'That\'s very kind of you.', meh: 'Thank you, dear.', hate: 'Rosie\'s donuts? I\'m watching my figure, dear.' } },
+  dale: { love: ['donuts', 'smoked trout'], like: ['coffee', 'crossword', 'pie', 'berry pie', 'blackberries'], hate: ['flowers', 'wildflowers'],
+    hint: 'Donuts. Glazed. Or smoked trout, if anybody in this town ever learns to smoke trout.',
+    say: { love: 'Oh, you beautiful person.', like: 'Hey, thanks. Seriously.', meh: 'Oh. Cool. Thanks.', hate: 'I\'m allergic to those. I\'m going to sneeze on the guest book now.' } },
 };
 
-// What each person might ask for, one at a time. reward is cash on top of the friendship.
+// What each person might ask, one a day. Three kinds:
+//   item:    bring { item, n }
+//   deliver: carry { thing } to { to } (an NPC id, or 'resident' for a townsperson)
+//   stay:    help out for { secs } where they are
 const FAVORS = {
   sal: [{ item: 'lumber', n: 5, ask: 'Fence out back blew down again. Bring me 5 boards of lumber?' },
     { item: 'trout', n: 1, ask: 'There\'s a stray cat that lives under the lift. She likes trout. Don\'t tell anybody.' },
-    { item: 'shingles', n: 2, ask: 'Garage roof leaks right over the good toolbox. Two bundles of shingles would do it.' }],
+    { task: 'stay', secs: 1200, ing: 'minding the pumps while Sal tows a truck', ask: 'Logging truck\'s in the ditch on Route 9. Mind the pumps for twenty minutes while I tow it?' }],
   rosie: [{ item: 'trout', n: 2, ask: 'I\'m two trout short for the soup special. Catch me a couple?' },
-    { item: 'lumber', n: 8, ask: 'Booth four\'s bench finally gave out. Eight boards of lumber and I\'ll get it fixed.' },
-    { item: 'coffee', n: 3, ask: 'My coffee machine\'s on the fritz. Run over to Mabel\'s and bring back three cups?' }],
+    { item: 'blackberries', n: 4, ask: 'Blackberry cobbler day, and I\'m out of berries. Four handfuls from the creek?' },
+    { task: 'deliver', thing: 'lunch', to: 'pete', ask: 'Pete won\'t come in for lunch, stubborn old goat. Take him this sack on Main Street?' },
+    { task: 'stay', secs: 1800, clean: true, ing: 'covering the breakfast rush', ask: 'My cook called in sick and the rush is coming. Cover the counter for half an hour?' }],
   pete: [{ item: 'crossword', n: 1, ask: 'I finished my crossword book. Mabel sells them. My knees don\'t walk that far today.' },
     { item: 'lumber', n: 3, ask: 'This bench needs a new slat or three. Bring me some lumber and I\'ll show you a trick.' },
-    { item: 'trout', n: 1, ask: 'I used to catch my own supper at the creek. Bring an old man a trout?' }],
+    { task: 'stay', secs: 600, ing: 'listening to Pete\'s story about the cannery fire', ask: 'Sit a spell? I\'ll tell you about the night the cannery burned.' }],
   hattie: [{ item: 'glass', n: 1, ask: 'Somebody\'s baseball went through the records room window. One pane of glass, please!' },
     { item: 'lumber', n: 10, ask: 'We\'re building a stage for the Founders\' Day picnic. Could you bring ten boards of lumber?' },
-    { item: 'nails', n: 2, ask: 'The bulletin board fell off the wall again. Two boxes of nails ought to hold it forever.' }],
+    { task: 'deliver', thing: 'letter', to: 'dale', ask: 'Run this letter over to Dale at the motel? It\'s about his business license. Don\'t read it.' }],
   mabel: [{ item: 'lumber', n: 8, ask: 'The mill\'s delivery is late again. Chop me eight boards and I\'ll pay above the usual.' },
-    { item: 'trout', n: 1, ask: 'I haven\'t had fresh trout since my husband passed. He always caught one on Sundays.' },
-    { item: 'flowers', n: 1, ask: 'Would you put flowers on my husband\'s grave behind the church? I\'ll pay you back.' }],
+    { item: 'wildflowers', n: 1, ask: 'Would you pick some wildflowers for my husband\'s grave behind the church? The creek has the nicest ones.' },
+    { task: 'deliver', thing: 'package', to: 'resident', ask: 'Somebody new in town ordered this. Would you carry it over to them?' }],
   dale: [{ item: 'glass', n: 1, ask: 'Room six has a cracked window. Again. I need one pane of glass.' },
-    { item: 'shingles', n: 1, ask: 'The motel sign keeps losing shingles off the little roof. One bundle?' },
-    { item: 'coffee', n: 2, ask: 'Double shift tonight. Bring me two coffees and you\'re my favorite person.' }],
+    { item: 'coffee', n: 2, ask: 'Double shift tonight. Bring me two of Rosie\'s coffees and you\'re my favorite person.' },
+    { task: 'stay', secs: 3600, ing: 'watching the motel desk while Dale naps', ask: 'Watch the desk for an hour while I nap? Nobody ever comes. Probably.' }],
 };
 const value = item => D.GOODS[item] ? (D.GOODS[item].p || 4) : 4;
-const reward = f => Math.round(value(f.item) * f.n * 1.2 + 5);
+const reward = f => f.task === 'stay' ? Math.round(f.secs / 60 * .6 + 5) : f.task === 'deliver' ? 12 : Math.round(value(f.item) * f.n * 1.2 + 5);
 const qty = (n, item) => item === 'trout' ? `${n} trout` : `${plural(n, D.GOODS[item].unit)} of ${item}`;
 const say = (p, id, text) => out(p, `${C('w', D.NPCS[id].n)} says, "${esc(text)}"`);
+const thanks = () => pick(['You came through. I won\'t forget it.', 'Well, look at that. Thank you.', 'You\'re a lifesaver.']);
+const findItem = w => { const K = Object.keys(D.GOODS); return K.find(k => k === w || k === w.replace(/s$/, '')) || (w && (K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)))) || null; };
 
 // Today's favor for this person: the one you agreed to, or a fresh pick (changes each day).
 function todaysFavor(st, id) {
@@ -67,56 +76,135 @@ function todaysFavor(st, id) {
   r.fav = { i, day: day(), ok: false };
   return { f: list[i], accepted: false };
 }
+function complete(p, id, f, extra) {
+  const st = p.st, r = relOf(st, id);
+  r.fd = day(); r.fav = null;
+  const cash = reward(f); st.cash += cash; st.stats.earned += cash; p.dirty = true;
+  out(p, C('G', `Favor for ${D.NPCS[id].n} done. +${money(cash)}`) + (extra || ''));
+  addF(p, id, FAVOR_F);
+}
+
+// Someone to deliver Mabel's package to: a townsperson you can actually reach (not inside a private home).
+function pickResident() {
+  const H = require('./people'), res = Object.values(G.world.residents || {});
+  const ok = res.filter(r => { const w = H.where(r), l = G.world.lots[w]; return w === 'motel' || (l && l.building && D.BLUEPRINTS[l.building.bp].kind === 'business'); });
+  return ok.length ? pick(ok) : null;
+}
+const recipientName = e => e.to.startsWith('r:') ? e.toName : D.NPCS[e.to].n;
+const recipientWhere = e => { if (!e.to.startsWith('r:')) return M.roomName(D.NPCS[e.to].room); const r = G.world.residents[e.to.slice(2)]; return r ? M.roomName(require('./people').where(r)) : 'nowhere (they left town)'; };
 
 // Extra lines for a talk menu: ask for a favor, or ask what they like.
 function options(p, id, back) {
   const opts = [];
   if (FAVORS[id]) opts.push(['Need a hand with anything?', () => {
-    const t = todaysFavor(p.st, id);
+    const st = p.st, e = st.errand;
+    if (e && e.from === id) { say(p, id, `Did you get that ${e.thing} to ${recipientName(e)} yet? Last I heard they were at ${recipientWhere(e)}.`); return; }
+    if (st.helping && st.helping.id === id) { say(p, id, st.act === 'helpout' ? 'You\'re already helping me. I appreciate it.' : 'You still owe me that help. Type helpout when you\'re ready.'); return; }
+    const t = todaysFavor(st, id);
     if (!t) { say(p, id, pick(['You already helped me out today. Go on, get out of here.', 'Nothing today. You\'ve done plenty.'])); return back && back(); }
-    say(p, id, t.f.ask);
-    relOf(p.st, id).fav.ok = true; p.dirty = true;
-    out(p, C('d', `  Favor: bring ${qty(t.f.n, t.f.item)} today, then give ${t.f.item} to ${id}. (you have ${p.st.inv[t.f.item] || 0})`));
+    const f = t.f, r = relOf(st, id);
+    if (!f.task) {
+      say(p, id, f.ask); r.fav.ok = true; p.dirty = true;
+      out(p, C('d', `  Favor: bring ${qty(f.n, f.item)} today, then give ${f.item} to ${id}. (you have ${st.inv[f.item] || 0})`));
+      return;
+    }
+    if (f.task === 'deliver') {
+      if (e) { say(p, id, f.ask); out(p, C('y', `  You're still carrying ${e.thing} for ${D.NPCS[e.from].n}. Deliver that first.`)); return; }
+      let to = f.to, toName = null, ask = f.ask;
+      if (to === 'resident') { const res = pickResident(); if (res) { to = 'r:' + res.id; toName = `${res.first} ${res.last}`; ask = ask.replace('Somebody new in town', toName); } else { to = 'rosie'; ask = 'Rosie ordered this for the diner. Would you carry it over to her?'; } }
+      say(p, id, ask);
+      st.errand = { from: id, to, toName, thing: f.thing, day: day() };
+      st.inv[f.thing] = (st.inv[f.thing] || 0) + 1; r.fav.ok = true; p.dirty = true;
+      const e2 = st.errand;
+      out(p, C('d', `  ${D.NPCS[id].n} hands you the ${f.thing}. Take it to ${recipientName(e2)} (${recipientWhere(e2)}), then give ${f.thing} to ${(toName || D.NPCS[to].n).split(' ')[0].toLowerCase()}.`));
+      return;
+    }
+    // stay and help
+    say(p, id, f.ask);
+    require('./careers').menu(p, [
+      [`Sure, I'll do it. (${fmtT(f.secs)})`, () => {
+        if (f.clean && !require('./player').isClean(st)) { say(p, id, 'Not smelling like that, hon. Shower first and come back.'); return; }
+        st.helping = { id, secs: f.secs, ing: f.ing, clean: !!f.clean, i: r.fav.i }; r.fav.ok = true;
+        st.act = 'helpout'; st.prog = 0; p.dirty = true;
+        out(p, C('G', `You start ${f.ing}.`) + C('d', ` (${fmtT(f.secs)}; it keeps going if you close the page, but leaving stops it)`));
+      }],
+      ['Maybe later.', () => say(p, id, 'Suit yourself.')],
+    ]);
   }]);
   if (TASTES[id]) opts.push(['What do you like?', () => { say(p, id, TASTES[id].hint); if (back) back(); }]);
   return opts;
 }
 
-// give <item> to <npc>. Returns false if no NPC is named (so give can fall back to handing a player cash).
+// The help-out shift finished (called from the job loop).
+function finishHelp(p) {
+  const st = p.st, h = st.helping; st.helping = null; st.act = null; st.prog = 0; p.dirty = true;
+  if (!h) return;
+  const f = FAVORS[h.id][h.i] || { task: 'stay', secs: h.secs };
+  out(p, `You finish ${h.ing}.`);
+  say(p, h.id, thanks());
+  complete(p, h.id, f);
+}
+
+// Hand over a delivery. Returns true if this give was about the errand.
+function deliver(p, words) {
+  const st = p.st, e = st.errand;
+  if (!e || !words.includes(e.thing) || !(st.inv[e.thing] > 0)) return false;
+  const rest = words.filter(w => w !== e.thing && w !== 'the' && w !== 'a');
+  let hit = null;
+  if (e.to.startsWith('r:')) {
+    const r = G.world.residents[e.to.slice(2)];
+    if (!r) { out(p, `${e.toName} has left town. ${D.NPCS[e.from].n} will want the ${e.thing} back.`); delete st.inv[e.thing]; st.errand = null; return true; }
+    const H = require('./people');
+    if (rest.some(w => w === r.first.toLowerCase() || w === r.last.toLowerCase())) hit = H.where(r) === st.room ? 'yes' : 'away';
+  } else {
+    const n = D.NPCS[e.to];
+    if (rest.some(w => w === e.to || norm(n.n).split(' ').includes(w))) hit = n.room === st.room ? 'yes' : 'away';
+  }
+  if (!hit) { out(p, `That ${e.thing} is for ${recipientName(e)} (${recipientWhere(e)}).`); return true; }
+  if (hit === 'away') { out(p, `${recipientName(e)} isn't here. Last seen at ${recipientWhere(e)}.`); return true; }
+  st.inv[e.thing]--; if (!st.inv[e.thing]) delete st.inv[e.thing];
+  st.errand = null;
+  const lines = { letter: 'reads the letter and groans. "Business license renewal. Again."', package: 'tears the paper open. "Finally! I ordered this weeks ago."', lunch: 'peeks in the sack. "Rosie\'s pickles. She knows me too well."' };
+  out(p, `${esc(recipientName(e))} ${lines[e.thing] || 'takes it. "Thanks."'}`);
+  if (!e.to.startsWith('r:')) addF(p, e.to, 2); // they appreciate it too
+  const f = FAVORS[e.from].find(x => x.thing === e.thing) || { task: 'deliver' };
+  complete(p, e.from, f, C('d', `  (${D.NPCS[e.from].n} will hear about it.)`));
+  return true;
+}
+
+// give <item> to <npc>. Returns false if nobody in town is named (so give can fall back to handing a player cash).
 function cmdGive(p, args) {
   const words = norm(args.replace(/\bto\b/gi, ' ')).split(' ').filter(Boolean);
+  if (deliver(p, words)) return true;
   const named = Object.keys(D.NPCS).find(id => words.some(w => w === id || (w.length > 2 && norm(D.NPCS[id].n).split(' ').includes(w))));
   if (!named) return false;
   const id = named, n = D.NPCS[id];
   if (n.room !== p.st.room) { out(p, `${n.n} isn't here.`); return true; }
   const rest = words.filter(w => w !== id && !norm(n.n).split(' ').includes(w));
-  let q = 1; if (/^\d+$/.test(rest[0] || '')) q = Math.max(1, Math.min(99, parseInt(rest.shift(), 10)));
-  const w = rest.join(' ');
-  const item = Object.keys(D.GOODS).find(k => k === w || k === w.replace(/s$/, '') || (w && k.startsWith(w)));
+  if (/^\d+$/.test(rest[0] || '')) rest.shift();
+  const item = findItem(rest.join(' '));
   if (!item) { out(p, `Give ${n.n} what? ${C('d', '(something from your backpack: give coffee to ' + id + ')')}`); return true; }
   const have = p.st.inv[item] || 0, st = p.st, r = relOf(st, id);
   // A favor they asked for today?
-  const t = r.fav && r.fav.day === day() && r.fav.ok && r.fd !== day() ? FAVORS[id][r.fav.i] : null;
-  if (t && t.item === item) {
-    if (have < t.n) { out(p, C('y', `${n.n} asked for ${qty(t.n, item)}. You have ${have}.`)); return true; }
-    st.inv[item] -= t.n; if (!st.inv[item]) delete st.inv[item];
-    r.fd = day(); r.fav = null;
-    const cash = reward(t); st.cash += cash; st.stats.earned += cash;
-    say(p, id, pick(['You came through. I won\'t forget it.', 'Well, look at that. Thank you.', 'You\'re a lifesaver.']));
-    out(p, C('G', `Favor done. +${money(cash)}`));
-    addF(p, id, FAVOR_F); p.dirty = true;
+  const fav = r.fav && r.fav.day === day() && r.fav.ok && r.fd !== day() ? FAVORS[id][r.fav.i] : null;
+  if (fav && !fav.task && fav.item === item) {
+    if (have < fav.n) { out(p, C('y', `${n.n} asked for ${qty(fav.n, item)}. You have ${have}.`)); return true; }
+    st.inv[item] -= fav.n; if (!st.inv[item]) delete st.inv[item];
+    say(p, id, thanks());
+    complete(p, id, fav);
     return true;
   }
   if (have < 1) { out(p, `You don't have any ${item}.`); return true; }
-  if (!D.GOODS[item].gift && !(t && t.item === item)) {
-    out(p, `${n.n} looks at the ${item}, then at you. "What am I supposed to do with that?" ${C('d', '(gifts: coffee, crossword, donuts, flowers, pie, tobacco, motor oil, trout; or ask "Need a hand with anything?")')}`);
+  if (D.GOODS[item].task) { out(p, `That ${item} isn't yours to give away.`); return true; }
+  if (!D.GOODS[item].gift) {
+    out(p, `${n.n} looks at the ${item}, then at you. "What am I supposed to do with that?" ${C('d', '(try something they\'d like: ask "What do you like?")')}`);
     return true;
   }
   if (r.g === day()) { say(p, id, 'You already brought me something today. Save it for tomorrow.'); return true; }
   st.inv[item]--; if (!st.inv[item]) delete st.inv[item];
   const T = TASTES[id], kind = T.love.includes(item) ? 'love' : T.like.includes(item) ? 'like' : T.hate.includes(item) ? 'hate' : 'meh';
   r.g = day(); p.dirty = true;
-  out(p, `You give ${n.n} ${D.GOODS[item].unit === 'pie' ? 'a pie' : `the ${item}`}.`);
+  out(p, `You give ${n.n} ${D.GOODS[item].unit === 'pie' ? `a ${item}` : `the ${item}`}.`);
   say(p, id, T.say[kind]);
   addF(p, id, GIFT[kind]);
   if (kind === 'love') { out(p, C('G', `${n.n} loves it.`)); require('./goals').flag(p, 'loved'); } else if (kind === 'hate') out(p, C('R', `${n.n} did not want that.`));
@@ -138,8 +226,15 @@ function workBonus(p, id) {
 function todayTag(st, id) {
   const r = st.rel[id] || {}, bits = [];
   bits.push(r.g === day() ? C('G', 'gift ✓') : C('d', 'gift –'));
-  if (FAVORS[id]) bits.push(r.fd === day() ? C('G', 'favor ✓') : r.fav && r.fav.day === day() && r.fav.ok ? C('y', `favor: ${r.fav ? FAVORS[id][r.fav.i].n + ' ' + FAVORS[id][r.fav.i].item : ''}`) : C('d', 'favor –'));
+  if (!FAVORS[id]) return bits.join('  ');
+  const f = r.fav && r.fav.day === day() && r.fav.ok ? FAVORS[id][r.fav.i] : null;
+  if (r.fd === day()) bits.push(C('G', 'favor ✓'));
+  else if (st.errand && st.errand.from === id) bits.push(C('y', `favor: deliver ${st.errand.thing} to ${esc(recipientName(st.errand))}`));
+  else if (st.helping && st.helping.id === id) bits.push(C('y', 'favor: helping now'));
+  else if (f && !f.task) bits.push(C('y', `favor: ${f.n} ${f.item}`));
+  else if (f && f.task === 'stay') bits.push(C('y', 'favor: they asked you to help out'));
+  else bits.push(C('d', 'favor –'));
   return bits.join('  ');
 }
 
-module.exports = { TASTES, FAVORS, options, cmdGive, workBonus, todayTag };
+module.exports = { TASTES, FAVORS, options, cmdGive, workBonus, todayTag, finishHelp };

@@ -30,10 +30,19 @@ const JOBS = {
     lines: ['You replace a rotten step on the front stairs.', 'You patch a leak in the council chamber roof. Mayor Briggs applauds.', 'You rehang a door that hasn\'t closed since 1987.', 'You fix a loose board on the boardwalk out front.', 'You re-glaze a cracked window. The mayor says it\'s the nicest thing anyone\'s done for her all year.'] },
   work: { room: 'EMPLOYER', skill: 'service', time: 240, ing: 'working',
     lines: ['You serve a line of customers without breaking a sweat.', 'You restock, wipe down the counter and greet a regular by name.', 'A rush hits. You handle it.', 'You count the till twice. It balances.', 'A customer says this place is the best thing to happen to Bootstrap in years.'] },
+  forage: { room: 'creek', skill: 'hustle', time: 200, forage: true, ing: 'foraging along Willow Creek',
+    lines: ['You push through the brush along the bank.', 'You check under the burned pines where the ground is soft.', 'You follow a deer trail up the creek.', 'You turn over rocks where the creek bends.'] },
+  carve: { room: 'HOME', skill: 'construction', time: 300, use: { lumber: 1 }, make: 'carved bird', ing: 'whittling on your porch',
+    lines: ['You whittle a little wooden bird. Its beak is mostly right.', 'Curls of pine pile up at your feet. A bird takes shape.', 'You carve a sparrow. Pete would approve.'] },
+  smoke: { room: 'HOME', skill: 'service', time: 240, use: { trout: 1 }, make: 'smoked trout', ing: 'smoking trout over alder wood',
+    lines: ['You smoke a trout low and slow over alder chips.', 'The smell of smoked trout drifts down the street.'] },
+  bake: { room: 'HOME', skill: 'service', time: 360, use: { blackberries: 3 }, make: 'berry pie', ing: 'baking a blackberry pie',
+    lines: ['You bake a blackberry pie. The kitchen smells like summer.', 'You crimp the crust with a fork, like Rosie does. Into the oven.'] },
+  helpout: { room: 'HELP', skill: 'service', time: 600, ing: 'helping out', lines: [] },
   build: { room: 'SITE', skill: 'construction', time: 180, ing: 'building',
     lines: ['You frame another wall.', 'You hammer nails until your arm goes numb.', 'You square up a corner and check it twice.', 'A breeze knocks your hat off. The wall stays up. Progress.'] },
 };
-const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', lumber: 'chop', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs' };
+const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', lumber: 'chop', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs', whittle: 'carve', foraging: 'forage', berries: 'forage', smoking: 'smoke', baking: 'bake' };
 
 // Goods at Finch's. sell = what Mabel pays you for one.
 const GOODS = {
@@ -42,14 +51,30 @@ const GOODS = {
   shingles: { p: 15, unit: 'bundle', d: 'A bundle of cedar shingles, for a roof that keeps the rain out.' },
   glass:    { p: 20, unit: 'pane', d: 'A pane of window glass, wrapped in newspaper.' },
   // Small things people in town like to be given (give <item> to <person>). p: 0 means you can't buy it.
-  coffee:      { p: 2, gift: true, unit: 'cup', d: 'A paper cup of Mabel\'s coffee. Strong enough to strip paint.' },
+  // at = where it's sold (Finch's unless it says otherwise).
+  coffee:      { p: 2, at: 'diner', gift: true, unit: 'cup', d: 'A paper cup of Rosie\'s coffee. Strong enough to strip paint.' },
+  donuts:      { p: 6, at: 'diner', gift: true, unit: 'box', d: 'A box of Rosie\'s glazed donuts. Mostly intact.' },
+  pie:         { p: 9, at: 'diner', gift: true, unit: 'pie', d: 'A whole apple pie from Rosie\'s case, still warm.' },
   crossword:   { p: 3, gift: true, unit: 'book', d: 'A book of crossword puzzles, the hard kind, in pen.' },
-  donuts:      { p: 6, gift: true, unit: 'box', d: 'A box of glazed donuts from the bakery truck. Mostly intact.' },
-  flowers:     { p: 8, gift: true, unit: 'bunch', d: 'A bunch of wildflowers wrapped in brown paper.' },
-  pie:         { p: 9, gift: true, unit: 'pie', d: 'A store-bought apple pie in a plastic dome.' },
+  flowers:     { p: 8, gift: true, unit: 'bunch', d: 'A bunch of hothouse roses wrapped in cellophane.' },
   tobacco:     { p: 10, gift: true, unit: 'pouch', d: 'A pouch of cherry pipe tobacco. Smells like 1965.' },
-  'motor oil': { p: 12, gift: true, unit: 'quart', d: 'A quart of good synthetic motor oil. The expensive stuff.' },
-  trout:       { p: 0, gift: true, unit: 'fish', d: 'A fresh brown trout from Willow Creek, wrapped in leaves. Catch your own by fishing.' },
+  'motor oil': { p: 12, at: 'sals', gift: true, unit: 'quart', d: 'A quart of good synthetic motor oil. The expensive stuff.' },
+  // Found, not bought (p: 0).
+  trout:            { p: 0, gift: true, unit: 'fish', d: 'A fresh brown trout from Willow Creek, wrapped in leaves. Catch your own by fishing.' },
+  wildflowers:      { p: 0, gift: true, unit: 'bunch', d: 'Lupine, fireweed and black-eyed Susans, picked along the creek.' },
+  blackberries:     { p: 0, gift: true, unit: 'handful', d: 'A handful of wild blackberries. Your fingers are purple.' },
+  morels:           { p: 0, gift: true, unit: 'handful', d: 'Honeycombed morel mushrooms from under the burned pines. Chefs pay a fortune for these.' },
+  arrowhead:        { p: 0, gift: true, unit: 'arrowhead', d: 'A chipped stone arrowhead, older than anything in town.' },
+  'cannery bottle': { p: 0, gift: true, unit: 'bottle', d: 'A green glass bottle embossed BOOTSTRAP CANNING CO. 1924.' },
+  'old lure':       { p: 0, gift: true, unit: 'lure', d: 'A hand-painted wooden fishing lure, snagged on the creek bottom for decades.' },
+  // Made at home.
+  'carved bird':    { p: 0, gift: true, unit: 'carving', d: 'A little wooden bird you whittled yourself.' },
+  'smoked trout':   { p: 0, gift: true, unit: 'fish', d: 'Trout you smoked over alder wood. Smells incredible.' },
+  'berry pie':      { p: 0, gift: true, unit: 'pie', d: 'A blackberry pie you baked yourself. The crust is only a little burned.' },
+  // Things you carry for someone (delivery favors). They can't be given as gifts.
+  letter:           { p: 0, task: true, unit: 'letter', d: 'A sealed envelope. You are not going to read it.' },
+  package:          { p: 0, task: true, unit: 'package', d: 'A brown paper package tied with string.' },
+  lunch:            { p: 0, task: true, unit: 'lunch', d: 'A paper sack from Rosie\'s: a sandwich, a pickle and a cookie.' },
 };
 
 const CLOTHES = {

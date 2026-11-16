@@ -42,9 +42,10 @@ function look(p) {
   const pl = inRoom(r, p);
   if (pl.length) out(p, C('d', 'Players here: ') + pl.map(x => C('G', esc(x.display))).join(', '));
   if (l && l.building) for (const line of X.buildingInfo(p, l)) out(p, line);
-  const jobs = Object.keys(D.JOBS).filter(a => D.JOBS[a].room === r || (a === 'build' && l && l.site && l.owner === p.name) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r)).filter(a => P.rankOk(p.st, a));
+  const jobs = Object.keys(D.JOBS).filter(a => D.JOBS[a].room === r || (a === 'build' && l && l.site && l.owner === p.name) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (D.JOBS[a].room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r)).filter(a => P.rankOk(p.st, a));
   if (jobs.length) out(p, C('m', '» You could: ') + jobs.map(a => C('w', a)).join(', '));
   if (r === 'townhall') { const bb = BB.summary(); out(p, C('m', '» ') + (bb ? `${bb} (${C('w', 'bulletin')}). ` : '') + `${C('w', 'pin <message>'.replace('<', '&lt;').replace('>', '&gt;'))} to post one.`); }
+  if (r === 'diner' || r === 'sals') out(p, C('m', '» ') + `${C('w', 'shop')}: ${r === 'diner' ? 'coffee, donuts and pie' : 'motor oil'}`);
   if (r === 'motel') out(p, C('m', '» ') + `${C('w', 'rent room')} ($${R.motelRate(st)}/day, showers free) or ${C('w', 'shower')} (${R.showerCost(st) ? '$' + R.showerCost(st) : 'free for you'})`);
   if (r === 'store') out(p, C('m', '» ') + `${C('w', 'shop')} to see what Mabel sells`);
   if (r === 'townhall') out(p, C('m', '» ') + `${C('w', 'lots')} shows every lot; ${C('w', 'town')} shows how Bootstrap is doing`);
@@ -141,8 +142,9 @@ function cmdMap(p) {
 function cmdJobs(p) {
   out(p, C('C', 'Work in Bootstrap') + C('d', '   (type the job name where it happens; it keeps going on its own)'));
   for (const [a, J] of Object.entries(D.JOBS)) {
-    const where = J.room === 'SITE' ? 'your construction site' : J.room === 'EMPLOYER' ? 'a player business' : M.roomName(J.room);
-    const pay = J.pay ? `~${money(P.rateFor(p.st, a))}/hr` : J.item ? `1 ${J.item}/shift` : 'progress';
+    if (a === 'helpout') continue;
+    const where = J.room === 'SITE' ? 'your construction site' : J.room === 'EMPLOYER' ? 'a player business' : J.room === 'HOME' ? 'your own home' : M.roomName(J.room);
+    const pay = J.pay ? `~${money(P.rateFor(p.st, a))}/hr` : J.item ? `1 ${J.item}/shift` : J.forage ? 'finds' : J.make ? `1 ${J.make}` : 'progress';
     const b = P.blocker(p, a);
     out(p, `  ${C(b ? 'd' : 'w', a.padEnd(10))} ${esc(where.padEnd(24))} ${C('G', pay.padEnd(15))} ${C('d', J.skill)}${b ? C('y', '  ' + b.split('.')[0]) : ''}`);
   }
@@ -150,7 +152,7 @@ function cmdJobs(p) {
 function startJob(p, a) {
   const st = p.st, J = D.JOBS[a], r = P.jobRoom(p, a);
   if (st.travel) { out(p, 'You\'re walking. (stop first)'); return; }
-  if ((a === 'build' || a === 'work') && !r) { out(p, C('y', P.blocker(p, a))); return; }
+  if ((a === 'build' || a === 'work' || D.JOBS[a].room === 'HOME' || a === 'helpout') && !r) { out(p, C('y', P.blocker(p, a))); return; }
   if (r !== st.room) { out(p, `You can't do that here. That's at ${C('w', rn(r))} (${C('w', 'goto ' + (M.PLACES[r] ? M.PLACES[r].short.split(' ')[0] : 'lot ' + M.lot(r).n))}).`); return; }
   if (st.act === a) { out(p, `You're already ${J.ing}.`); return; }
   const b = P.blocker(p, a);
@@ -175,30 +177,42 @@ function parseQty(args) {
   if (isQ(parts[0])) { q = val(parts.shift()); set = true; } else if (isQ(parts[parts.length - 1])) { q = val(parts.pop()); set = true; }
   return { q, set, name: parts.join(' ').toLowerCase() };
 }
-const findGood = w => { w = norm(w); return Object.keys(D.GOODS).find(k => k === w || k === w.replace(/s$/, '') || k.startsWith(w)) || null; };
+const findGood = w => { w = norm(w); if (!w) return null; const K = Object.keys(D.GOODS); return K.find(k => k === w || k === w.replace(/s$/, '')) || K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)) || null; };
 const findCloth = w => { w = norm(w); return Object.keys(D.CLOTHES).find(k => k === w) || Object.keys(D.CLOTHES).find(k => D.CLOTHES[k].p && k.includes(w)) || null; };
+// What each place sells, besides Finch's: Rosie's counter and Sal's oil shelf.
+const SHOPS = { diner: 'Rosie\'s counter', sals: 'Sal\'s shelf' };
+const soldAt = g => D.GOODS[g].at || 'store';
 function cmdShop(p) {
-  if (p.st.room !== 'store') { out(p, `Mabel's shop is ${C('w', 'Finch\'s General Store')} on Main Street.`); return; }
+  const r = p.st.room;
+  if (SHOPS[r]) {
+    out(p, C('Y', SHOPS[r]) + C('d', '   (buy <n> <item>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+    for (const [k, g] of Object.entries(D.GOODS)) if (g.p && soldAt(k) === r) out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p).padEnd(8))} per ${g.unit}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
+    return;
+  }
+  if (r !== 'store') { out(p, `Mabel's shop is ${C('w', 'Finch\'s General Store')} on Main Street. Rosie sells coffee, donuts and pie at the diner; Sal keeps motor oil.`); return; }
   out(p, C('Y', 'Finch\'s General Store') + C('d', '   (buy <n> <item>; sell <n> lumber)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   out(p, C('w', '  Building supplies'));
   const m = R.shopMult(p.st);
   if (m < 1) out(p, C('G', '  Mabel gives you her friends price: 10% off.'));
   const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p * m).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(k === 'lumber' ? R.lumberSell(p.st) : g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
-  Object.entries(D.GOODS).filter(([, g]) => !g.gift).forEach(row);
+  Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && soldAt(k) === 'store').forEach(row);
   out(p, C('w', '  Gifts') + C('d', '   (give <item> to <name>; everyone loves something)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
-  Object.entries(D.GOODS).filter(([, g]) => g.gift && g.p).forEach(row);
+  Object.entries(D.GOODS).filter(([k, g]) => g.gift && g.p && soldAt(k) === 'store').forEach(row);
+  out(p, C('d', '    (coffee, donuts and pie are at Rosie\'s; motor oil at Sal\'s)'));
   out(p, C('w', '  Clothes'));
   for (const [k, c] of Object.entries(D.CLOTHES)) if (c.p) out(p, `    ${k.padEnd(14)} ${C('Y', money(c.p * m).padEnd(8))} ${C('d', c.slot)}${p.st.wardrobe.includes(k) ? C('G', '   owned') : ''}`);
 }
 function cmdBuy(p, args) {
   if (/^lot\b/i.test(args.trim())) return cmdBuyLot(p, args.trim().replace(/^lot\s*/i, ''));
   const st = p.st;
-  if (st.room !== 'store') { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
+  if (st.room !== 'store' && !SHOPS[st.room]) { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}, Rosie's Diner or Sal's${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
   const g = findGood(name);
-  if (g && !D.GOODS[g].p) { out(p, `Mabel doesn't sell ${g}. ${C('d', g === 'trout' ? '(catch your own: fish at Willow Creek)' : '')}`); return; }
+  if (g && !D.GOODS[g].p) { out(p, `Nobody sells ${g}. ${C('d', g === 'trout' ? '(catch your own: fish at Willow Creek)' : D.JOBS.forage && ['wildflowers', 'blackberries', 'morels', 'arrowhead', 'cannery bottle'].includes(g) ? '(find your own: forage at Willow Creek)' : D.GOODS[g].task ? '' : '(make your own at home)')}`); return; }
+  if (g && soldAt(g) !== st.room) { out(p, `${cap(g)} ${g.endsWith('s') ? 'are' : 'is'} sold at ${C('w', M.roomName(soldAt(g)))}.`); return; }
+  if (!g && SHOPS[st.room]) { out(p, `${SHOPS[st.room]} doesn't have that. (shop)`); return; }
   if (g) {
-    const G2 = D.GOODS[g], each = G2.p * R.shopMult(st), n = q === Infinity ? Math.floor(st.cash / each) : q;
+    const G2 = D.GOODS[g], each = G2.p * (st.room === 'store' ? R.shopMult(st) : 1), n = q === Infinity ? Math.floor(st.cash / each) : q;
     if (n < 1) { out(p, C('y', 'You can\'t afford any.')); return; }
     const cost = Math.round(n * each * 100) / 100;
     if (cost > st.cash) { out(p, C('y', `${n} ${g} cost ${money(cost)}. You have ${money(st.cash)}.`)); return; }
@@ -523,7 +537,8 @@ function cmdHelp(p) {
   L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the whole town');
   out(p, C('C', 'Work and money'));
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
-  L('shop / buy / sell', 'Finch\'s General Store'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
+  L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('forage', 'look for wildflowers, berries and old finds at the creek');
+  L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
   out(p, C('C', 'Building'));
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');

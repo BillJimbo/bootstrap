@@ -51,6 +51,8 @@ function jobRoom(p, a) {
     const mine = Object.values(G.world.lots).find(l => l.building && l.owner === p.name && D.BLUEPRINTS[l.building.bp].kind === 'business');
     return mine ? mine.id : null;
   }
+  if (J.room === 'HOME') { const h = homeLot(p.st); return h ? h.id : null; } // crafts at your own place
+  if (J.room === 'HELP') return p.st.helping ? D.NPCS[p.st.helping.id].room : null; // a favor someone asked for
   if (J.room !== 'SITE') return J.room;
   if (G.world.lots[p.st.room] && G.world.lots[p.st.room].site && G.world.lots[p.st.room].owner === p.name) return p.st.room;
   const mine = Object.values(G.world.lots).find(l => l.site && l.owner === p.name);
@@ -75,10 +77,14 @@ function blocker(p, a) {
   if (J.clean && !isClean(st)) return 'Rosie won\'t let you near the kitchen until you\'ve had a shower. (motel: shower, $3; free with a room or your own place)';
   if (J.boots && !wearingBoots(st)) return 'Sal won\'t let you in the garage without work boots. (Finch\'s General Store)';
   if (a === 'build') { const r = jobRoom(p, a); if (!r) return 'You don\'t have anything under construction. (buy a lot at Town Hall, then build there)'; }
+  if (J.room === 'HOME' && !homeLot(st)) return 'You need a place of your own for that. (build a cabin or house, then movein)';
+  if (J.use) for (const [k, n] of Object.entries(J.use)) if ((st.inv[k] || 0) < n) return `You need ${n} ${k} for that. You have ${st.inv[k] || 0}.${k === 'blackberries' ? ' (forage at Willow Creek)' : k === 'trout' ? ' (fish at Willow Creek)' : ''}`;
+  if (a === 'helpout' && !st.helping) return 'Nobody needs your help right now. (ask someone: Need a hand with anything?)';
+  if (a === 'helpout' && st.helping.clean && !isClean(st)) return 'Rosie won\'t let you behind the counter until you\'ve had a shower.';
   if (a === 'work') { const r = jobRoom(p, a); if (!r) return 'You don\'t have a job at a player business, or a business of your own. (board shows open jobs)'; }
   return null;
 }
-const shiftTime = (st, a) => D.JOBS[a].time / ((1 + .03 * (lvl(st, D.JOBS[a].skill) - 1)) * (1 + .01 * (lvl(st, 'fitness') - 1)));
+const shiftTime = (st, a) => a === 'helpout' ? (st.helping ? st.helping.secs : 60) : D.JOBS[a].time / ((1 + .03 * (lvl(st, D.JOBS[a].skill) - 1)) * (1 + .01 * (lvl(st, 'fitness') - 1)));
 // Promotion rank at an NPC workplace multiplies the pay of every job there.
 const rankAt = (st, room) => (st.careers && st.careers[room] && st.careers[room].r) || 0;
 const rankMult = (st, a) => (D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1) * (D.JOBS[a].room === 'diner' && R.perk(st, 'rosie', R.FRIEND) ? 1.1 : 1);
@@ -99,6 +105,22 @@ function finishShift(p) {
     gainXp(p, 'construction', 10 + L);
     out(p, `${msg} ${C('d', `(${B.n}: ${Math.floor(site.prog / site.need * 100)}%)`)}`);
     if (site.prog >= site.need) completeBuilding(p, l);
+    return;
+  }
+  if (a === 'helpout') { require('./favors').finishHelp(p); return; }
+  if (J.forage) { // what you turn up along the creek
+    const roll = Math.random(), L2 = lvl(st, 'hustle'), luck = Math.min(.1, .01 * (L2 - 1));
+    const got = roll < .04 + luck / 2 ? 'cannery bottle' : roll < .07 + luck ? 'arrowhead' : roll < .20 + luck ? 'morels' : roll < .58 ? 'wildflowers' : roll < .92 ? 'blackberries' : null;
+    gainXp(p, 'hustle', 6 + L2);
+    if (got) { st.inv[got] = (st.inv[got] || 0) + 1; out(p, `${msg} ${got === 'arrowhead' || got === 'cannery bottle' ? C('Y', `You find ${got === 'arrowhead' ? 'an arrowhead' : 'an old cannery bottle'}!`) : C('d', `You find ${got}.`)} ${C('d', `(${st.inv[got]})`)}`); }
+    else out(p, `${msg} ${C('d', 'Nothing this time.')}`);
+    return;
+  }
+  if (J.make) { // crafts at home: use something up, make something
+    for (const [k, n] of Object.entries(J.use)) { st.inv[k] -= n; if (st.inv[k] <= 0) delete st.inv[k]; }
+    st.inv[J.make] = (st.inv[J.make] || 0) + 1;
+    gainXp(p, J.skill, 8 + L);
+    out(p, `${msg} ${C('d', `(${st.inv[J.make]} ${J.make})`)}`);
     return;
   }
   if (a === 'work') {
@@ -124,6 +146,7 @@ function finishShift(p) {
     const pay = payFor(st, a);
     if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; require('./favors').workBonus(p, D.CAREER_BOSS[J.room]); }
     if (a === 'fish' && Math.random() < .15) { st.inv.trout = (st.inv.trout || 0) + 1; msg += C('d', ' You keep one trout for yourself.'); }
+    if (a === 'fish' && Math.random() < .03) { st.inv['old lure'] = (st.inv['old lure'] || 0) + 1; msg += C('Y', ' Your hook snags an old hand-painted lure!'); }
     earn(p, pay); gainXp(p, J.skill, 9 + L);
     out(p, `${msg} ${C('Y', '+' + money(pay))}`);
   }

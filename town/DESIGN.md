@@ -130,6 +130,14 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 - **Goals:** an optional list (`goals`) of 13 things to aim for, from a first shower to earning $1,000, with small one-time cash rewards ($3 to $50). It never pops up uninvited; you get one line when you finish one. Players from before goals existed got credit, without cash, for what they'd already done.
 - **Alerts:** tells, notices, promotions and admin announcements put an unread count in the tab title while the tab is in the background. `sound on` (a browser setting) adds a soft ping.
 
+## Found, made and task favors (added after phase 2)
+
+- **Shops:** Rosie's counter sells coffee, donuts and pie; Sal's shelf sells motor oil; Finch's keeps building supplies, crosswords, flowers, tobacco and clothes.
+- **Foraging** (`forage` at Willow Creek) turns up wildflowers, blackberries, morels, and rarely an arrowhead or an old cannery bottle. Fishing sometimes snags an old lure (3%).
+- **Home crafts** (need your own home): `carve` (lumber into a carved bird), `smoke` (trout into smoked trout), `bake` (3 blackberries into a berry pie). They run like jobs.
+- **Task favors:** besides "bring me X", NPCs ask you to carry something (Hattie's letter to Dale, Rosie's lunch for Pete, Mabel's package to a newcomer) or to stay and help (Pete's story 10m, Sal's pumps 20m, Rosie's rush 30m, Dale's desk 1h). Staying runs as the `helpout` job; leaving stops it, and `helpout` resumes it.
+- Each NPC now loves something you can find or make: Sal the old lure, Rosie wildflowers and morels, Pete arrowheads and carved birds, Hattie berry pie, Mabel cannery bottles, Dale smoked trout.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.
