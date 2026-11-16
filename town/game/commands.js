@@ -495,7 +495,7 @@ function cmdFriends(p) {
   out(p, C('C', 'People you know') + C('d', '   (talk every 8 hours, one gift a day, one favor a day)'));
   for (const id of ids.sort((a, b) => p.st.rel[b].f - p.st.rel[a].f)) { let pk = R.perkLines(p.st, id).filter(x => x.on).map(x => x.t); if (id === 'dale' && pk.length > 1) pk = pk.slice(1); /* Dale's close rate replaces his friend rate */ out(p, `  ${C('w', D.NPCS[id].n.padEnd(22))} ${C('d', esc(M.roomName(D.NPCS[id].room).padEnd(24)))} ${D.REL_LABEL[relTier(p.st, id)].padEnd(13)} [${bar(p.st.rel[id].f / 100)}] ${C('w', String(Math.round(p.st.rel[id].f)).padStart(3))}${C('d', '/100')}  ${F.todayTag(p.st, id)}`); if (pk.length) out(p, C('G', `      perks: ${esc(pk.join('; '))}`)); }
   out(p, C('d', '  Friends (45) and close friends (75) get perks. perks lists them all.'));
-  out(p, C('d', `  Gifts and favors reset with the town day, in ${fmtT(86400 - (now() % 86400))}. Talking counts once every 8 hours per person.`));
+  out(p, C('d', `  Gifts and favors reset at midnight (${W.TZ.split('/').pop().replace(/_/g, ' ')} time), in ${fmtT(W.secsToMidnight())}. Talking counts once every 8 hours per person.`));
 }
 
 // ---------- you ----------

@@ -10,7 +10,7 @@ const D = require('./data');
 const M = require('./map');
 const { relOf, addF } = require('./rel');
 
-const DAY = 86400, day = () => Math.floor(now() / DAY);
+const day = () => require('./world').dayNum(); // the town's calendar day: resets at midnight in the town's timezone
 const GIFT = { love: 8, like: 4, meh: 1, hate: -3 }, FAVOR_F = 10, WORK_EVERY = 5, WORK_MAX = 3;
 
 const TASTES = {

@@ -8,9 +8,18 @@ const newLot = l => ({ id: l.id, n: l.n, street: l.street, owner: null, paid: 0,
 const streetLvl = id => STREETS[id].lvl || 0;
 // Lots appear when their street is zoned (the town reaches that level).
 function zoneLots(w) { for (const l of LOTS) if (streetLvl(l.street) <= (w.level || 0) && !w.lots[l.id]) w.lots[l.id] = newLot(l); }
+// The town's wall clock. Game time runs at real speed, so wall time = when game time was 0, plus game time.
+// Daily resets (gifts, favors) happen at midnight in the town's timezone (TOWN_TZ, Pacific by default).
+const TZ = process.env.TOWN_TZ || 'America/Los_Angeles';
+const wallMs = t => (G.epoch || Date.now() - G.world.t * 1000) + t * 1000;
+const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+function dayNum(t = G.world.t) { const [y, m, d] = fmtDay.format(new Date(wallMs(t))).split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
+function secsToMidnight(t = G.world.t) { const [h, mi, s] = fmtTime.format(new Date(wallMs(t))).split(':').map(Number); return 86400 - (h * 3600 + mi * 60 + s); }
 function createWorld() {
   const w = { v: 3, t: 0, realAt: Date.now(), founded: Date.now(), treasury: 0, lotsSold: 0, lots: {}, log: [], residents: {}, apps: [], seq: 0, appSeq: 0, level: 0 };
   zoneLots(w);
+  G.epoch = Date.now();
   return w;
 }
 function loadWorld(json) {
@@ -21,6 +30,7 @@ function loadWorld(json) {
     Object.assign(w, d);
     w.level = w.level || 0;
     zoneLots(w);
+    G.epoch = (w.realAt || Date.now()) - (w.t || 0) * 1000;
     w.residents = w.residents || {}; w.apps = w.apps || []; w.seq = w.seq || 0; w.appSeq = w.appSeq || 0;
   } catch (e) { console.error('world load failed, starting fresh:', e.message); }
   return w;
@@ -56,4 +66,4 @@ function townLog(text) { const w = G.world; w.log.push({ t: w.t, text }); if (w.
 
 function tickWorld(dt) { G.world.t += dt; require('./people').tickPeople(dt); }
 
-module.exports = { createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };
+module.exports = { TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };
