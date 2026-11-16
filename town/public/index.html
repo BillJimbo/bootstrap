@@ -14,8 +14,9 @@ body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-
 #out div{min-height:1.35em}
 #line{display:flex;padding:6px 16px 10px;flex:none;border-top:1px solid #222}
 #prompt{white-space:pre;color:#fff}
-#cmd{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:inherit;caret-color:#0f0;padding:0}
-@media (max-width:600px){body{font-size:13px}#cmd{font-size:16px}}
+#cmd,#pw{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:inherit;caret-color:#0f0;padding:0}
+#pw{display:none}
+@media (max-width:600px){body{font-size:13px}#cmd,#pw{font-size:16px}}
 .r{color:#c33}.R{color:#f55}.g{color:#3a3}.G{color:#5f5}.y{color:#aa0}.Y{color:#ff5}
 .b{color:#55c}.B{color:#77f}.m{color:#a3a}.M{color:#f5f}.c{color:#3aa}.C{color:#5ff}
 .w{color:#fff}.d{color:#666}.echo{color:#888}
@@ -24,10 +25,12 @@ body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-
 <body>
 <div id="status"> BOOTSTRAP</div>
 <div id="out"></div>
-<div id="line"><span id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div>
+<div id="line"><span id="prompt"></span><input id="cmd" type="text" name="command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Command" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" autofocus><input id="pw" type="password" name="password" autocomplete="current-password" aria-label="Password"></div>
 <script>
 "use strict";
-const $out=document.getElementById('out'),$in=document.getElementById('cmd'),$prompt=document.getElementById('prompt'),$status=document.getElementById('status');
+// The command line is never a password field (password managers would latch onto it). A separate box
+// appears only while the server is asking for a password.
+const $out=document.getElementById('out'),$cmd=document.getElementById('cmd'),$pw=document.getElementById('pw'),$prompt=document.getElementById('prompt'),$status=document.getElementById('status');
 const TOK='bootstrap-town-token';
 const getTok=()=>{try{return localStorage.getItem(TOK);}catch(e){return null;}};
 const setTok=v=>{try{v?localStorage.setItem(TOK,v):localStorage.removeItem(TOK);}catch(e){}};
@@ -37,7 +40,14 @@ function line(html,cls){
   while($out.childNodes.length>1000)$out.removeChild($out.firstChild);
   if(near)$out.scrollTop=$out.scrollHeight;
 }
-let ws=null,dropped=false,retry=1000;
+let ws=null,dropped=false,retry=1000,masked=false;
+const box=()=>masked?$pw:$cmd;
+function setMask(on){
+  if(on===masked)return;masked=on;
+  $cmd.value='';$pw.value='';
+  $cmd.style.display=on?'none':'';$pw.style.display=on?'block':'none';
+  box().focus();
+}
 function send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));}
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
@@ -49,29 +59,33 @@ function connect(){
       case 'clear':$out.innerHTML='';break;
       case 'prompt':$prompt.textContent=m.v;break;
       case 'status':$status.textContent=m.v||' BOOTSTRAP';break;
-      case 'mask':$in.type=m.on?'password':'text';break;
+      case 'mask':setMask(!!m.on);break;
       case 'token':setTok(m.v);break;
-      case 'tab':$in.value=m.v;break;
+      case 'tab':$cmd.value=m.v;break;
     }
   };
   ws.onclose=()=>{
     if(!dropped){line('<span class="y">Lost connection. Reconnecting... (a sleeping server can take up to a minute to wake up)</span>');dropped=true;}
-    $in.type='text';setTimeout(connect,retry);retry=Math.min(retry*2,15000);
+    setMask(false);setTimeout(connect,retry);retry=Math.min(retry*2,15000);
   };
 }
 setInterval(()=>send({t:'ping'}),30000);
 const hist=[];let hi=0;
-$in.addEventListener('keydown',e=>{
+$cmd.addEventListener('keydown',e=>{
   if(e.key==='Enter'){
-    const v=$in.value;$in.value='';
-    if($in.type!=='password'&&v.trim()){hist.push(v);if(hist.length>100)hist.shift();}
+    const v=$cmd.value;$cmd.value='';
+    if(v.trim()){hist.push(v);if(hist.length>100)hist.shift();}
     hi=hist.length;send({t:'cmd',v});
   }
-  else if(e.key==='ArrowUp'){if(hi>0){hi--;$in.value=hist[hi];}e.preventDefault();}
-  else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;$in.value=hist[hi]||'';}e.preventDefault();}
-  else if(e.key==='Tab'){e.preventDefault();if($in.type!=='password'&&$in.value)send({t:'tab',v:$in.value});}
+  else if(e.key==='ArrowUp'){if(hi>0){hi--;$cmd.value=hist[hi];}e.preventDefault();}
+  else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;$cmd.value=hist[hi]||'';}e.preventDefault();}
+  else if(e.key==='Tab'){e.preventDefault();if($cmd.value)send({t:'tab',v:$cmd.value});}
 });
-document.addEventListener('click',()=>{if(!getSelection().toString())$in.focus();});
+$pw.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=$pw.value;$pw.value='';send({t:'cmd',v});}
+  else if(e.key==='Tab')e.preventDefault();
+});
+document.addEventListener('click',()=>{if(!getSelection().toString())box().focus();});
 connect();
 </script>
 </body>
