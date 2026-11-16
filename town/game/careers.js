@@ -7,6 +7,7 @@ const D = require('./data');
 const P = require('./player');
 const W = require('./world');
 const { relOf, addF } = require('./rel');
+const F = require('./favors');
 
 const ownsBuilding = p => Object.values(G.world.lots).some(l => l.building && l.building.owner === p.name);
 const outer = st => !!(st.worn.outer && D.CLOTHES[st.worn.outer]);
@@ -93,6 +94,7 @@ function bossMenu(p, id) {
       back();
     }]);
   }
+  opts.push(...F.options(p, id, back));
   opts.push(['Goodbye.', () => out(p, `You say goodbye to ${D.NPCS[id].n}.`)]);
   menu(p, opts);
 }
@@ -166,4 +168,4 @@ function cmdPromotion(p) {
 }
 const titles = st => Object.keys(CAREERS).filter(r => st.careers && st.careers[r] && st.careers[r].r).map(r => titleOf(r, st.careers[r].r));
 
-module.exports = { CAREERS, bossRoom, bossMenu, pickOption, cmdCareer, cmdPromotion, titles, titleOf };
+module.exports = { CAREERS, bossRoom, bossMenu, pickOption, menu, cmdCareer, cmdPromotion, titles, titleOf };

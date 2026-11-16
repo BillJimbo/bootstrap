@@ -119,7 +119,8 @@ function finishShift(p) {
     out(p, `${msg} ${C('d', `(${st.inv[J.item]} ${J.item})`)}`);
   } else {
     const pay = payFor(st, a);
-    if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; }
+    if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; require('./favors').workBonus(p, D.CAREER_BOSS[J.room]); }
+    if (a === 'fish' && Math.random() < .15) { st.inv.trout = (st.inv.trout || 0) + 1; msg += C('d', ' You keep one trout for yourself.'); }
     earn(p, pay); gainXp(p, J.skill, 9 + L);
     out(p, `${msg} ${C('Y', '+' + money(pay))}`);
   }

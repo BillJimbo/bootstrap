@@ -106,6 +106,13 @@ Sal's, Rosie's, Finch's and Town Hall each have a 4-rank ladder (`game/careers.j
 | Finch's | Stock Kid → Clerk → Buyer → Assistant Manager | clean; fitness 3; own home | friend |
 | Town Hall | Handyman → Town Carpenter → Building Inspector → Public Works Director | gloves; built something; population 20 | bold |
 
+## Friendship with NPCs (added after phase 2)
+
+Besides talking (every 8 hours), there are three more ways to get close (`game/favors.js`):
+- **Gifts:** one a day per person (`give <item> to <name>`). Gifts are sold at Finch's (coffee, crossword, donuts, flowers, pie, tobacco, motor oil) or caught (trout, 15% of fishing shifts). Each person loves one (+8), likes some (+4), hates one (-3); anything else is +1. "What do you like?" in conversation gives a hint.
+- **Favors:** each NPC asks for something once a day ("Need a hand with anything?"): lumber, glass, trout, coffee... Bringing it gives +10 friendship and a little cash.
+- **Work:** bosses give +1 friendship every 5 shifts at their place, up to 3 a day.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

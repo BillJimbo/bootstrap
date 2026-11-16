@@ -41,6 +41,15 @@ const GOODS = {
   nails:    { p: 12, unit: 'box', d: 'A box of nails. A cabin eats four boxes.' },
   shingles: { p: 15, unit: 'bundle', d: 'A bundle of cedar shingles, for a roof that keeps the rain out.' },
   glass:    { p: 20, unit: 'pane', d: 'A pane of window glass, wrapped in newspaper.' },
+  // Small things people in town like to be given (give <item> to <person>). p: 0 means you can't buy it.
+  coffee:      { p: 2, gift: true, unit: 'cup', d: 'A paper cup of Mabel\'s coffee. Strong enough to strip paint.' },
+  crossword:   { p: 3, gift: true, unit: 'book', d: 'A book of crossword puzzles, the hard kind, in pen.' },
+  donuts:      { p: 6, gift: true, unit: 'box', d: 'A box of glazed donuts from the bakery truck. Mostly intact.' },
+  flowers:     { p: 8, gift: true, unit: 'bunch', d: 'A bunch of wildflowers wrapped in brown paper.' },
+  pie:         { p: 9, gift: true, unit: 'pie', d: 'A store-bought apple pie in a plastic dome.' },
+  tobacco:     { p: 10, gift: true, unit: 'pouch', d: 'A pouch of cherry pipe tobacco. Smells like 1965.' },
+  'motor oil': { p: 12, gift: true, unit: 'quart', d: 'A quart of good synthetic motor oil. The expensive stuff.' },
+  trout:       { p: 0, gift: true, unit: 'fish', d: 'A fresh brown trout from Willow Creek, wrapped in leaves. Catch your own by fishing.' },
 };
 
 const CLOTHES = {
@@ -110,10 +119,11 @@ const NPCS = {
 // something specific (see careers.js), and then you have to ask. Pay for every job at that place goes up.
 const RANK_SHIFTS = [0, 20, 60, 150], RANK_SKILL = [0, 3, 5, 8], RANK_FRIEND = [0, 20, 45, 75], RANK_MULT = [1, 1.3, 1.7, 2.3];
 const CAREER_ROOMS = ['sals', 'diner', 'store', 'townhall'];
+const CAREER_BOSS = { sals: 'sal', diner: 'rosie', store: 'mabel', townhall: 'hattie' };
 const REL_AT = [20, 45, 75], REL_LABEL = ['stranger', 'acquaintance', 'friend', 'close friend'];
 
 const TOWN_LEVELS = [[0, 'Hamlet'], [20, 'Village'], [75, 'Town'], [300, 'City'], [1500, 'Metropolis']];
 
 module.exports = { FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
-  SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, TOWN_LEVELS,
+  SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };

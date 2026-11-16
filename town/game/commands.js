@@ -9,6 +9,7 @@ const X = require('./cmd2');
 const H = require('./people');
 const { relOf, relTier, relTag, addF } = require('./rel');
 const K = require('./careers');
+const F = require('./favors');
 
 const rn = id => esc(M.roomName(id));
 const MAX_LOTS = 2;
@@ -177,7 +178,10 @@ function cmdShop(p) {
   if (p.st.room !== 'store') { out(p, `Mabel's shop is ${C('w', 'Finch\'s General Store')} on Main Street.`); return; }
   out(p, C('Y', 'Finch\'s General Store') + C('d', '   (buy <n> <item>; sell <n> lumber)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   out(p, C('w', '  Building supplies'));
-  for (const [k, g] of Object.entries(D.GOODS)) out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
+  const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
+  Object.entries(D.GOODS).filter(([, g]) => !g.gift).forEach(row);
+  out(p, C('w', '  Gifts') + C('d', '   (give <item> to <name>; everyone loves something)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  Object.entries(D.GOODS).filter(([, g]) => g.gift && g.p).forEach(row);
   out(p, C('w', '  Clothes'));
   for (const [k, c] of Object.entries(D.CLOTHES)) if (c.p) out(p, `    ${k.padEnd(14)} ${C('Y', money(c.p).padEnd(8))} ${C('d', c.slot)}${p.st.wardrobe.includes(k) ? C('G', '   owned') : ''}`);
 }
@@ -187,6 +191,7 @@ function cmdBuy(p, args) {
   if (st.room !== 'store') { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
   const g = findGood(name);
+  if (g && !D.GOODS[g].p) { out(p, `Mabel doesn't sell ${g}. ${C('d', g === 'trout' ? '(catch your own: fish at Willow Creek)' : '')}`); return; }
   if (g) {
     const G2 = D.GOODS[g], n = q === Infinity ? Math.floor(st.cash / G2.p) : q;
     if (n < 1) { out(p, C('y', 'You can\'t afford any.')); return; }
@@ -417,12 +422,13 @@ function cmdTalk(p, w) {
   const r = relOf(p.st, id);
   if (now() - r.last >= D.TALK_COOLDOWN) { r.last = now(); addF(p, id, r.f === 0 ? 4 : 6); p.dirty = true; }
   if (K.bossRoom(id) === p.st.room) K.bossMenu(p, id);
+  else K.menu(p, [...F.options(p, id), ['Goodbye.', () => out(p, `You say goodbye to ${n.n}.`)]]);
 }
 function cmdFriends(p) {
   const ids = Object.keys(p.st.rel).filter(id => D.NPCS[id]);
   if (!ids.length) { out(p, 'You don\'t know anyone yet. Talk to people: talk <name>.'.replace('<name>', '&lt;name&gt;')); return; }
-  out(p, C('C', 'People you know') + C('d', '   (talk once every 8 hours to get closer)'));
-  for (const id of ids.sort((a, b) => p.st.rel[b].f - p.st.rel[a].f)) out(p, `  ${C('w', D.NPCS[id].n.padEnd(22))} ${C('d', rn(D.NPCS[id].room).padEnd(24))} ${D.REL_LABEL[relTier(p.st, id)].padEnd(13)} [${bar(p.st.rel[id].f / 100)}]`);
+  out(p, C('C', 'People you know') + C('d', '   (talk every 8 hours, one gift a day, one favor a day)'));
+  for (const id of ids.sort((a, b) => p.st.rel[b].f - p.st.rel[a].f)) out(p, `  ${C('w', D.NPCS[id].n.padEnd(22))} ${C('d', esc(M.roomName(D.NPCS[id].room).padEnd(24)))} ${D.REL_LABEL[relTier(p.st, id)].padEnd(13)} [${bar(p.st.rel[id].f / 100)}]  ${F.todayTag(p.st, id)}`);
 }
 
 // ---------- you ----------
@@ -499,6 +505,7 @@ function cmdHelp(p) {
   out(p, C('C', 'You'));
   L('stats (sc)', 'your money, home and progress'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
   L('wardrobe / wear / remove', 'your clothes'); L('talk <name> / friends', 'the people of Bootstrap');
+  L('give <item> to <name>', 'a gift (one a day each), or a favor they asked for');
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
   out(p, C('C', 'Other players'));
   L('who', 'everyone online'); L('say / emote', 'talk or act for the room'); L('tell <player> <msg>', 'a private message');
@@ -508,7 +515,7 @@ function cmdHelp(p) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'give', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 function run(p, line) {
@@ -591,7 +598,8 @@ function run(p, line) {
       if (t === p) return out(p, 'You mutter to yourself.');
       out(p, `You tell ${C('G', esc(t.display))}, "${esc(msg)}"`); return out(t, `${C('G', me)} tells you, "${esc(msg)}"`);
     }
-    case 'send': case 'give': case 'wire': return cmdSend(p, rest);
+    case 'give': case 'gift': case 'offer': if (F.cmdGive(p, args)) return; return verb === 'give' ? cmdSend(p, rest) : out(p, lt('Give what to whom? (give <item> to <name>)'));
+    case 'send': case 'wire': return cmdSend(p, rest);
     case 'clear': case 'cls': return send(p, { t: 'clear' });
     case 'save': return out(p, C('g', 'Your progress saves on its own.'));
   }
