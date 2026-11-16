@@ -1,0 +1,119 @@
+// Game content: skills, jobs, goods, clothes, blueprints and the townspeople.
+
+const SKILLS = ['hustle', 'service', 'mechanics', 'construction', 'fitness'];
+const SKILL_INFO = {
+  hustle: 'odd jobs and fishing pay more',
+  service: 'diner work pays more; Rosie needs 3 before she\'ll make you a cook',
+  mechanics: 'garage work pays more; Sal needs 3 before he\'ll make you a mechanic',
+  construction: 'you build faster; houses need 5',
+  fitness: 'you chop faster, and everything goes a little quicker',
+};
+const xpNeed = l => Math.floor(40 * Math.pow(l, 1.7));
+
+// Jobs keep going on their own (even offline, up to 36 hours). time = seconds per shift.
+const JOBS = {
+  oddjobs: { room: 'store', skill: 'hustle', time: 180, pay: [2, 4], ing: 'doing odd jobs at Finch\'s',
+    lines: ['You stock a shelf of canned peaches. Mabel straightens every can after you.', 'You sweep the porch. Twice. Mabel watches.', 'You unload a delivery of fishing line and birthday cards.', 'You fix the squeaky screen door. Mabel liked the squeak.'] },
+  fish: { room: 'creek', skill: 'hustle', time: 240, pay: [1, 5], ing: 'fishing in Willow Creek',
+    lines: ['You catch a fat brown trout and sell it to Rosie.', 'You catch two little ones. Rosie takes them for the soup.', 'You catch an old boot. Then a trout. Rosie buys the trout.', 'Nothing for an hour, then three in a row. Rosie is pleased.'] },
+  chop: { room: 'creek', skill: 'fitness', time: 150, item: 'lumber', ing: 'chopping deadfall into lumber',
+    lines: ['You split a fallen pine into a decent board.', 'Your axe sticks in a knot. You win, eventually. One board.', 'You stack another board by the creek. Your shoulders ache.', 'A deer watches you work, unimpressed. One more board.'] },
+  dishwash: { room: 'diner', skill: 'service', time: 240, pay: [4, 6], clean: true, maxRank: 0, ing: 'washing dishes at Rosie\'s',
+    lines: ['You scrub a mountain of plates. Rosie slides you a pancake.', 'You wash the coffee pot until it shines. Rosie notices.', 'A trucker leaves a dollar in the sink "for the dishwasher."', 'You break one mug. Rosie says she never liked that mug.'] },
+  cook: { room: 'diner', skill: 'service', time: 300, pay: [8, 12], clean: true, rank: 1, ing: 'working the grill at Rosie\'s',
+    lines: ['You flip forty pancakes without dropping one.', 'The breakfast rush hits. You keep up. Rosie nods once.', 'A regular asks who made the hash browns. Rosie points at you.', 'You burn the bacon. Rosie eats it anyway. "Crispy," she says.'] },
+  pumpgas: { room: 'sals', skill: 'mechanics', time: 180, maxRank: 0, pay: [3, 5], ing: 'pumping gas at Sal\'s',
+    lines: ['You fill up a logging truck. The driver tips in quarters.', 'You check a tourist\'s oil. It\'s fine. They tip anyway.', 'You wash a windshield covered in bugs from three states.', 'Sal shows you how to tell a bad belt by the sound.'] },
+  wrench: { room: 'sals', skill: 'mechanics', time: 270, pay: [7, 10], boots: true, rank: 1, ing: 'wrenching in Sal\'s garage',
+    lines: ['You change the oil on a pickup. Sal grunts approval.', 'You replace a set of brake pads.', 'You find a family of mice in an air filter. You relocate them.', 'You diagnose a rattle in ten seconds. Sal pretends not to be impressed.'] },
+  repairs: { room: 'townhall', skill: 'construction', time: 210, pay: [2, 4], ing: 'doing repairs around Town Hall',
+    lines: ['You replace a rotten step on the front stairs.', 'You patch a leak in the council chamber roof. Mayor Briggs applauds.', 'You rehang a door that hasn\'t closed since 1987.', 'You fix a loose board on the boardwalk out front.', 'You re-glaze a cracked window. The mayor says it\'s the nicest thing anyone\'s done for her all year.'] },
+  work: { room: 'EMPLOYER', skill: 'service', time: 240, ing: 'working',
+    lines: ['You serve a line of customers without breaking a sweat.', 'You restock, wipe down the counter and greet a regular by name.', 'A rush hits. You handle it.', 'You count the till twice. It balances.', 'A customer says this place is the best thing to happen to Bootstrap in years.'] },
+  build: { room: 'SITE', skill: 'construction', time: 180, ing: 'building',
+    lines: ['You frame another wall.', 'You hammer nails until your arm goes numb.', 'You square up a corner and check it twice.', 'A breeze knocks your hat off. The wall stays up. Progress.'] },
+};
+const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', lumber: 'chop', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs' };
+
+// Goods at Finch's. sell = what Mabel pays you for one.
+const GOODS = {
+  lumber:   { p: 6, sell: 3, unit: 'board', d: 'A pine board. The bones of every building in town.' },
+  nails:    { p: 12, unit: 'box', d: 'A box of nails. A cabin eats four boxes.' },
+  shingles: { p: 15, unit: 'bundle', d: 'A bundle of cedar shingles, for a roof that keeps the rain out.' },
+  glass:    { p: 20, unit: 'pane', d: 'A pane of window glass, wrapped in newspaper.' },
+};
+
+const CLOTHES = {
+  'faded t-shirt': { slot: 'top', p: 0, d: 'It used to say something. Now it just says "used to."' },
+  'worn jeans':    { slot: 'legs', p: 0, d: 'Soft from a thousand miles of road.' },
+  'old sneakers':  { slot: 'feet', p: 0, d: 'One sole flaps when you walk.' },
+  'flannel shirt': { slot: 'top', p: 12, d: 'Red plaid, warm and honest.' },
+  'denim jacket':  { slot: 'outer', p: 28, d: 'A stiff new denim jacket. It\'ll soften up.' },
+  'jeans':         { slot: 'legs', p: 22, d: 'Dark jeans with no holes, yet.' },
+  'work boots':    { slot: 'feet', p: 45, work: true, d: 'Leather work boots. Sal won\'t let you in the garage without them.' },
+  'work gloves':   { slot: 'extra', p: 14, build: 1.1, d: 'Leather gloves. You build 10% faster without the splinters.' },
+  'knit beanie':   { slot: 'extra', p: 6, d: 'A knit beanie with a pom-pom.' },
+};
+const STARTER_CLOTHES = ['faded t-shirt', 'worn jeans', 'old sneakers'];
+
+// kind: home (rooms to live in or rent out) or business (slots = staff it can use, cat = what townsfolk buy there).
+const BLUEPRINTS = {
+  cabin: { n: 'Cabin', kind: 'home', rooms: 1, mat: { lumber: 40, nails: 4 }, work: 50, req: {},
+    d: 'One room, a woodstove, a cot and a door that mostly closes. Home.' },
+  house: { n: 'House', kind: 'home', rooms: 3, mat: { lumber: 120, nails: 12, shingles: 10, glass: 6 }, work: 200, req: { construction: 5 },
+    d: 'Two bedrooms, a porch and real glass windows. Room for a family, or for tenants.' },
+  bunkhouse: { n: 'Bunkhouse', kind: 'home', rooms: 4, mat: { lumber: 90, nails: 8, shingles: 6 }, work: 140, req: { construction: 3 },
+    d: 'Four small rooms off a long hallway, a shared kitchen and a porch full of boots. Built to rent.' },
+  foodcart: { n: 'Food Cart', kind: 'business', cat: 'food', slots: 1, weight: 1, mat: { lumber: 25, nails: 2 }, work: 30, req: {},
+    d: 'A plywood cart with a griddle, a striped awning and a chalkboard menu.' },
+  cafe: { n: 'Café', kind: 'business', cat: 'food', slots: 3, weight: 1.2, mat: { lumber: 80, nails: 8, glass: 4 }, work: 160, req: { construction: 3 },
+    d: 'A little café with mismatched chairs, a counter and the smell of fresh coffee.' },
+  shop: { n: 'Shop', kind: 'business', cat: 'goods', slots: 2, weight: 1.2, mat: { lumber: 70, nails: 6, glass: 4 }, work: 140, req: { construction: 3 },
+    d: 'A shop with shelves, a bell over the door and a counter worn smooth already.' },
+  bar: { n: 'Bar', kind: 'business', cat: 'fun', slots: 3, weight: 1.2, mat: { lumber: 90, nails: 8, glass: 2 }, work: 170, req: { construction: 3 },
+    d: 'A dark wood bar, a jukebox, a dartboard and a neon sign that buzzes.' },
+};
+
+// ---------- townsfolk (phase 2) ----------
+const FIRST = ['Maria', 'James', 'Aisha', 'Tom', 'Priya', 'Luis', 'Grace', 'Omar', 'Hannah', 'Eli', 'Mei', 'Carlos', 'Ruth', 'Andre', 'Nina', 'Walt', 'Joy', 'Sam',
+  'Keisha', 'Hector', 'Ivy', 'Dmitri', 'Lena', 'Marcus', 'Rosa', 'Theo', 'Amara', 'Gus', 'June', 'Felix', 'Yuki', 'Cole', 'Bea', 'Ravi', 'Opal', 'Jonah', 'Tess', 'Kofi', 'Wren', 'Abe'];
+const LAST = ['Lopez', 'Carter', 'Okafor', 'Novak', 'Patel', 'Reyes', 'Kim', 'Haddad', 'Schultz', 'Brennan', 'Chen', 'Morales', 'Fischer', 'Dubois', 'Ivanova', 'Tanaka',
+  'Mbeki', 'Larsen', 'Singh', 'Walsh', 'Ortega', 'Becker', 'Nguyen', 'Adeyemi', 'Rossi', 'Hall', 'Kowalski', 'Bauer', 'Price', 'Yilmaz'];
+const TRAITS = {
+  reliable: 'always pays rent on time', flaky: 'sometimes pays rent late', hardworking: 'gets more done at work', lazy: 'gets less done at work',
+  friendly: 'warms up to people fast', grumpy: 'slow to warm up', tidy: 'keeps a place nice', messy: 'leaves dishes in the sink',
+};
+const TRAIT_PAIRS = [['reliable', 'flaky'], ['hardworking', 'lazy'], ['friendly', 'grumpy'], ['tidy', 'messy']];
+const OUTSIDE_JOBS = ['drives a log truck for the mill in Harlan County', 'works the night shift at the regional hospital', 'commutes to the quarry upstate',
+  'does long-haul trucking', 'works at the warehouse off the interstate', 'teaches at the county high school'];
+const SPEND = { food: .30, goods: .20, fun: .15 }; // share of a day's income townsfolk spend on each
+const COGS = .30;                                // supplies eat this share of a business's sales
+const NPC_SELLERS = [{ room: 'diner', cat: 'food', w: 1 }, { room: 'store', cat: 'goods', w: 1 }]; // Rosie's and Finch's compete too
+const MIN_WAGE = 15;                             // per hour, for anyone
+const APP_EXPIRE = 24 * 3600, HOMELESS_LEAVE = 2 * 86400;
+
+// Phase 1 economy
+const LOT_BASE = 300, LOT_GROWTH = 1.15, LOT_TAX_DAY = .005;
+const MOTEL_DAY = 10, SHOWER = 3, CLEAN_FOR = 12 * 3600, WALK = 10, OFFLINE_CAP = 36 * 3600, TALK_COOLDOWN = 8 * 3600;
+const START_CASH = 20;
+
+// The townspeople. What they say lives in commands.js.
+const NPCS = {
+  rosie:  { n: 'Rosie', room: 'diner', d: 'Rosie is sixty-something, quick with a coffee pot and quicker with a comeback.' },
+  sal:    { n: 'Sal', room: 'sals', d: 'Sal wipes his hands on a rag that has never once been clean.' },
+  pete:   { n: 'Old Pete', room: 'mainw', d: 'Old Pete has been sitting on this bench since before the cannery closed. He sees everything.' },
+  hattie: { n: 'Mayor Hattie Briggs', room: 'townhall', d: 'Mayor Briggs wears a pantsuit, reading glasses on a chain and the look of someone with big plans.' },
+  mabel:  { n: 'Mabel Finch', room: 'store', d: 'Mabel Finch is small, sharp-eyed and keeps a ledger of every favor ever done in this town.' },
+  dale:   { n: 'Dale', room: 'motel', d: 'Dale is the night clerk, the day clerk and, as far as anyone can tell, the only clerk.' },
+};
+// Promotions at the NPC workplaces. Each rank needs shifts there, skill, friendship with the boss and
+// something specific (see careers.js), and then you have to ask. Pay for every job at that place goes up.
+const RANK_SHIFTS = [0, 20, 60, 150], RANK_SKILL = [0, 3, 5, 8], RANK_FRIEND = [0, 20, 45, 75], RANK_MULT = [1, 1.3, 1.7, 2.3];
+const CAREER_ROOMS = ['sals', 'diner', 'store', 'townhall'];
+const REL_AT = [20, 45, 75], REL_LABEL = ['stranger', 'acquaintance', 'friend', 'close friend'];
+
+const TOWN_LEVELS = [[0, 'Hamlet'], [20, 'Village'], [75, 'Town'], [300, 'City'], [1500, 'Metropolis']];
+
+module.exports = { FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
+  SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, TOWN_LEVELS,
+  LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };

@@ -1,0 +1,17 @@
+{
+  "name": "bootstrap-town",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bootstrap: grow a town from nothing. A shared-world command-line MUD and idle game.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "ws": "^8.18.0"
+  }
+}

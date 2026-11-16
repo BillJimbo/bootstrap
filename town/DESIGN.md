@@ -1,0 +1,134 @@
+# Bootstrap: design
+
+A command-line MUD and idle game about growing a town from nothing. There is **one shared town for all players**, and everything anyone does affects everybody.
+
+This is a living document. Update it as the game changes.
+
+## Core idea
+
+- One town lives on the server. Every building, NPC, job and dollar in it is shared.
+- Players arrive as hitchhikers with almost nothing, work their way up, and grow the town by building housing, businesses and industry.
+- NPCs move into player-built housing, work at player-built businesses and spend their wages around town. That spending is where every business's revenue comes from.
+- The town keeps running when nobody is online. Active players do better; idle players still progress.
+- A fresh start: the old Bootstrap City game and its saves are retired (kept in `../index.html` and `../online` as a backup).
+
+## Starting out
+
+- A trucker drops you on **Route 9** with a backpack and $20.
+- The starting town has about 9 places and 6 NPCs:
+  - Route 9 (arrivals), Sal's Gas & Garage, the Route 9 Motel
+  - Main Street, Rosie's Diner, Finch's General Store, Old Pete's bench
+  - Town Hall (Mayor Hattie Briggs: lots, town stats, later voting)
+  - Creek Road and Willow Creek (free camping, fishing, firewood and lumber)
+- **NPCs kept from the old game:** Rosie, Sal and Old Pete. New: Mayor Hattie Briggs, Mabel Finch (store), Dale (motel).
+- About 8 empty lots. Each becomes a real place on the map once built on.
+- The map starts at about 3×3 squares and grows only when players build.
+
+## Building
+
+1. Buy a lot at Town Hall. The money goes to the town treasury. Lots get pricier as more are sold.
+2. Pick a blueprint and bring the materials (buy them, or gather your own: chop lumber at the creek).
+3. Build it. Early on, construction is a job you do yourself, taking real hours. Later you can hire crews.
+
+| Type | Buildings |
+|---|---|
+| Housing | Cabin → house → duplex → apartment building |
+| Businesses | Food cart, café, bar, laundromat, workshop, shops |
+| Industry | Farm, sawmill, cannery, factory, rail depot (sells outside the town, bringing in new money) |
+| Services | School, clinic, sheriff, park (keep residents happy) |
+
+## People
+
+Newcomers arrive on Route 9, more when the town has empty housing, open jobs, happy residents and a good reputation.
+
+Each has a name, skills (labor, service, trade, office), an expected wage, savings, traits (reliable, messy, ambitious, troublemaker), happiness, and memories of players.
+
+- **Housing:** list a vacancy and set the rent. Applications come in; `approve` or `reject`. Good tenants pay on time; bad ones fall behind or damage the place.
+- **Jobs:** post a job and set the wage. Applicants show up; `hire` them. Underpaid staff quit or go to a rival.
+- **Spending:** residents spend wages on rent, food, goods and fun. Businesses compete for it on price, quality, reputation and staffing.
+- **Managers:** at first you approve every tenant and hire every worker yourself. Later, hire a property manager or business manager who follows rules you set (minimum reliability, rent level, wage and skill).
+
+## Players working for players
+
+- Owners post jobs; they show on the Town Hall job board and in the building.
+- Players and NPCs apply the same way (`apply cook at anns cafe`) and appear in one applicant list.
+- A hired player works shifts at the building like any job, and it keeps running while they're away.
+- **Pay is per shift**, straight from the owner's cash. No-shows cost nothing. If the owner can't pay, the worker is warned and can quit, and the owner's reputation with job seekers drops.
+- Player skill makes them better than a new NPC. Owners can promote a player to manager with real authority (approving tenants, hiring).
+- Workers can quit any time; owners can fire. No hiring without consent. A town minimum wage stops $0.01 alt-account farming (later voted on by the council).
+- Later: partnerships (co-owning a building), contracts ("build me a duplex for $5,000"), and shares in player companies.
+
+## Growth
+
+Industry brings outside money → wages → newcomers → housing and shops → more jobs.
+
+**Hamlet → Village → Town → City → Metropolis.** Each level unlocks blueprints and zones a new street, adding squares and lots to the map. Bigger towns need services, or happiness drops: crime, fires, people leaving.
+
+The **treasury** is funded by lot sales, property tax and sales tax. Later, players vote on spending: mayoral elections, zoning, town politics.
+
+## Time and idle play
+
+- The town simulation advances in steps. When Render wakes the server, it replays the missed time quickly.
+- Players keep working while offline for up to 36 hours.
+- Event bonuses refresh instead of stacking and are capped (the old x81 lemonade bug).
+
+## What carries over from the old game
+
+- **Kept:** jobs and promotions (at real buildings), friendship and romance (including people who move in), clothes, taxes and bills, chat, `who`, `tell`.
+- **Later, once the town is big enough:** cars, the stock market (perhaps player companies), fancy homes.
+- **Retired:** the big city map, its other NPCs, businesses as abstract location counts.
+
+## Architecture
+
+- Server-only Node.js project, split into modules (`game/map.js`, `data.js`, `world.js`, `player.js`, `commands.js`, `server.js`). No more single HTML file.
+- One world state plus one state per player, all in server memory, saved to Postgres (Neon) or a local file.
+- "Single-player" means running a private server locally.
+
+## Phases
+
+| Phase | Adds | Status |
+|---|---|---|
+| 1. Foundation | New codebase, shared town saved to the database, small map, hitchhiker start, Rosie/Sal/Pete and other NPCs, starter jobs, camping and the motel, chat, buying lots, building your own cabin or house | **done** (playable) |
+| 2. People | Newcomers arrive; tenants apply and pay rent; job postings and hiring (NPCs and players); residents spend; businesses compete | **done** (playable) |
+| 3. Managing | Property and business managers with rules; player managers; wages, quitting, poaching; promotions and titles; minimum wage; business strategy from the old game | **next** |
+| 4. Growth | Industry and outside money, town levels, new streets, more blueprints | |
+| 5. A living town | Services and happiness, town events, the treasury | |
+| 6. Politics | Mayor, town council, votes, zoning | |
+
+## Promotions at NPC jobs (added after phase 2)
+
+Sal's, Rosie's, Finch's and Town Hall each have a 4-rank ladder (`game/careers.js`). A rank needs shifts at that place (20/60/150), skill (3/5/8), friendship with the boss (20/45/75) and one boss-specific thing, then you ask through a dialogue menu and pitch (record, skill, friendship or bold). Each boss has a favorite pitch, which always works; others are a gamble with a 1-day cooldown (2 days and lost friendship for bold). Pay at that place rises 30%/70%/130%. At Sal's and Rosie's the job follows your rank: you pump gas (or wash dishes) until promoted, then you wrench (or cook) and can't go back. Players who could already wrench or cook were carried over as Mechanic or Line Cook.
+
+| Place | Ladder | Specific needs | Likes |
+|---|---|---|---|
+| Sal's | Gas Jockey → Mechanic → Head Mechanic → Garage Partner | boots; gloves; own a building | skill |
+| Rosie's | Dishwasher → Line Cook → Shift Lead → Diner Manager | real shoes; a bed (motel or home); a jacket | record |
+| Finch's | Stock Kid → Clerk → Buyer → Assistant Manager | clean; fitness 3; own home | friend |
+| Town Hall | Handyman → Town Carpenter → Building Inspector → Public Works Director | gloves; built something; population 20 | bold |
+
+## Phase 1 details
+
+- **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.
+- **Jobs:** odd jobs at Finch's (hustle), fishing at the creek (hustle), chopping lumber at the creek (fitness, pays in lumber), washing dishes and later cooking at Rosie's (service; needs a shower), pumping gas and later wrenching at Sal's (mechanics; wrenching needs work boots), doing repairs at Town Hall (construction; type repairs, or oddjobs while there), building on your own lot (construction).
+- **Getting clean:** a $3 shower at the motel, free with a $10/day room, or free at your own cabin. Rosie won't hire you without one.
+- **Store:** lumber, nails, shingles, glass, and a few clothes (flannel, denim jacket, jeans, work boots, work gloves, beanie). Mabel buys lumber back.
+- **Lots:** 8 to start. Price starts at $300 and rises 15% with every lot sold. Property tax of 0.5% of the price a day goes to the treasury.
+- **Blueprints:** cabin (40 lumber, 4 boxes of nails, about 2.5 hours of work), house (120 lumber, 12 nails, 10 shingles, 6 glass, about 10 hours; needs construction 5).
+- **Your home:** the first building you finish becomes your home: free showers, and a place that's yours. Name it with `rename`.
+- **Town:** `town` shows population, level, treasury and lots. The Route 9 sign shows the real population.
+- **Multiplayer:** who, say, emote, tell, shout, send (same place), top.
+
+## Phase 2 details
+
+- **Newcomers** arrive on Route 9 when there are listed rooms or open jobs (about one every few hours early on). Each has a name, skills (service, labor, trade), up to two traits, savings, and either a job out of town ($40–60/hr) or a need for local work. They stay at the motel while looking and leave after 2 days without a home, after a day of misery, or when broke.
+- **New blueprints:** bunkhouse (4 rooms, built to rent; construction 3), food cart (1 staff), café (3), shop (2, goods), bar (3, fun). Houses now have 3 rooms.
+- **Renting:** `list room <rent/day>` in your home. Newcomers apply if rent is at most 15% of their daily income. `apps`, `approve`, `reject`, `tenants`, `evict`. Rent is paid every minute, even offline; flaky tenants pay late.
+- **Businesses:** sales come from townsfolk spending 30% of income on food, 20% on goods and 15% on fun, split among open businesses by staff on duty (Rosie's and Finch's compete). Supplies cost 30% of sales. A business is open only while someone works: the owner (`work`), NPC staff (always on), or player staff on shift.
+- **Hiring:** `post job <wage> [n]` (minimum $15/hr), `board`, `apply <business>`, `approve`, `staff`, `fire`, `resign`. NPC staff are paid every minute; player staff per shift. Unpaid NPCs quit after 8 hours.
+- **Balance check:** with ~13 townsfolk, a food cart with one NPC worker clears about $236/day; a full bunkhouse brings $600/day in rent.
+- **Private homes:** only the owner and invited players can enter (`invite`, `uninvite`, `knock`). Businesses are open to everyone.
+- **Notices:** applications, hires, quits, unpaid wages and daily summaries go to `notices` and show on login.
+
+## Notes from phase 1
+
+- Lots are limited to 2 per player while the town is small.

@@ -1,0 +1,2096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bootstrap City</title>
+<style>
+:root{--bg:#000;--fg:#bbb;}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-monospace,monospace;display:flex;flex-direction:column}
+#status{background:#00007a;color:#fff;padding:3px 16px;white-space:pre;overflow:hidden;text-overflow:ellipsis;flex:none}
+#out{flex:1;overflow-y:auto;padding:10px 16px;white-space:pre-wrap;word-wrap:break-word}
+#out div{min-height:1.35em}
+#line{display:flex;padding:6px 16px 10px;flex:none;border-top:1px solid #222}
+#prompt{white-space:pre;color:#fff}
+#cmd{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:inherit;caret-color:#0f0;padding:0}
+.r{color:#c33}.R{color:#f55}.g{color:#3a3}.G{color:#5f5}.y{color:#aa0}.Y{color:#ff5}
+.b{color:#55c}.B{color:#77f}.m{color:#a3a}.M{color:#f5f}.c{color:#3aa}.C{color:#5ff}
+.w{color:#fff}.d{color:#666}.echo{color:#888}
+</style>
+</head>
+<body>
+<div id="status"></div>
+<div id="out"></div>
+<div id="line"><span id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div>
+<script>
+"use strict";
+// ================= output =================
+const $out=document.getElementById('out'),$in=document.getElementById('cmd'),$prompt=document.getElementById('prompt'),$status=document.getElementById('status');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const C=(c,t)=>`<span class="${c}">${t}</span>`;
+let QUIET=false;
+function out(html='',cls){
+  if(QUIET)return;
+  const near=$out.scrollHeight-$out.scrollTop-$out.clientHeight<60;
+  const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=html;$out.appendChild(d);
+  while($out.childNodes.length>800)$out.removeChild($out.firstChild);
+  if(near)$out.scrollTop=$out.scrollHeight;
+}
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const rf=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function money(n){
+  const a=Math.abs(n),s=n<0?'-':'';
+  if(a<100)return s+'$'+a.toFixed(2);
+  if(a<1e5)return s+'$'+Math.floor(a).toLocaleString('en-US');
+  for(const[v,l]of[[1e15,'Qa'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']])if(a>=v)return s+'$'+(a/v).toFixed(2)+l;
+}
+const $$=n=>C('Y',money(n));
+
+// ================= world =================
+// K slows the whole game: every job, business, rent and interest runs K times slower than the base numbers below.
+const K=20,OFFLINE_CAP=36*3600;
+
+// The city is a grid: x grows east, y grows south. Neighboring squares are connected automatically.
+const ROOMS={
+  // --- The Hills ---
+  hillcrest:{x:1,y:0,ab:'Hills',dist:'The Hills',n:'Hillcrest Drive',d:'A winding road of mansions behind hedges trimmed into the shapes of animals and stock tickers. Gardeners outnumber residents three to one.',
+    things:{'castle':'A replica medieval castle with a moat. The moat has a fountain. The fountain has a smaller moat.','hedges':'One hedge is shaped like a bull, for the stock market. Another is shaped like a bear, for balance.','mansion':'The big white one at the end of the drive. A brass plaque says it is for lease, if you have to ask.'}},
+  sterling:{x:2,y:0,ab:'Strlg',dist:'The Hills',n:'Sterling Estate Gates',d:'Twenty-foot iron gates worked with a giant S. Beyond them, a gravel drive climbs to the home of the richest person in Bootstrap City.',
+    things:{'gates':'Cameras swivel to watch you. A sign reads: APPOINTMENTS ONLY. NET WORTH VERIFIED AT GATE.','drive':'The gravel is raked into a pie chart.'}},
+  wellington:{x:3,y:0,ab:'Wellt',dist:'The Hills',n:'Wellington Manor',d:'A pink stucco mansion with eleven garage doors and a fountain of a man holding a trophy. That man is Chad Wellington III.',
+    things:{'statue':'A bronze statue of Chad Wellington III, a few inches taller than the real one.','garage':'Eleven garage doors. You hear a car alarm going off behind one of them. Nobody comes.'}},
+  club:{x:1,y:1,ab:'Club',dist:'The Hills',n:'Hillcrest Country Club',d:'Rolling greens, white tablecloths and men in pastel pants closing deals between swings. Members only, and the members check.',
+    things:{'clubhouse':'Portraits of past club presidents line the wall. Every one of them is named Chip.','green':'The 18th hole. Rumor says more mergers have been signed here than downtown.'}},
+  // --- Cars ---
+  gas:{x:0,y:2,ab:'Gas',dist:'Old Town',n:'Gas-N-Go & Garage',d:'Four gas pumps, a mini-mart selling hot dogs of uncertain age, and a two-bay garage where a mechanic named Sal lies under somebody\'s car.',
+    things:{'pumps':'Regular, $3.50 a gallon. There is also an electric charger, $1 a fill-up unit, in the corner.','hot dogs':'They have been rotating since before you were homeless.'}},
+  dmv:{x:3,y:1,ab:'DMV',dist:'Old Town',n:'Department of Motor Vehicles',d:'Plastic chairs, flickering lights and a number display stuck on 47. Somehow it is always 47.',
+    things:{'number display':'NOW SERVING: 47. It has said 47 for as long as anyone can remember.'}},
+  motors:{x:4,y:1,ab:'Motor',dist:'Downtown',n:'Bootstrap Motors',d:'A car lot strung with flapping flags and inflatable tube men. Used cars out front, new ones in the showroom, and Big Earl in a cowboy hat.',
+    things:{'tube men':'They wave at you with total commitment.','showroom':'A family sedan, an electric hatchback and an SUV, all gleaming.'}},
+  prestige:{x:8,y:3,ab:'Prstg',dist:'Riverside',n:'Prestige Autos',d:'A glass showroom of supercars on slowly rotating platforms. A saleswoman named Sloane, in a suit worth more than most cars, offers you sparkling water.',
+    things:{'platforms':'A supercar turns slowly, like a rotisserie chicken that costs two and a half million dollars.'}},
+  // --- University District ---
+  quad:{x:5,y:0,ab:'Quad',dist:'University District',n:'Campus Quad',d:'Students sprawl on the lawn under old oaks, pretending to study. A professor holds office hours on a bench.'},
+  univ:{x:6,y:0,ab:'Univ',dist:'University District',n:'University Library',d:'A grand stone library open to the public. Long oak tables, green lamps and every business book ever written.',
+    things:{'books':'You spot "Rich Dad, Broke Dad, Medium Dad" and "The Art of the Spreadsheet".'}},
+  dorms:{x:7,y:0,ab:'Dorms',dist:'University District',n:'Campus Housing',d:'Brick apartment blocks for students and staff. Bikes are chained to everything, including other bikes.',
+    things:{'bulletin board':'Flyers for roommates, a lost cat, a startup "seeking a technical co-founder (unpaid)" and a studio for rent.'}},
+  cafe:{x:5,y:1,ab:'Cafe',dist:'University District',n:'The Daily Grind',d:'Every table hosts a laptop and a dream. Founders pitch each other over oat lattes, and the Wi-Fi password is "hustle2026".'},
+  uniave:{x:6,y:1,ab:'U Ave',dist:'University District',n:'University Avenue',d:'A busy avenue of bookstores, bubble tea shops and copy centers, linking the campus to downtown.'},
+  // --- Old Town ---
+  park:{x:2,y:1,ab:'Park',dist:'Old Town',n:'Founders Park',d:'A shady park with a duck pond and a statue of the city\'s founder pointing confidently in the wrong direction.',
+    things:{'statue':'"Ezekiel Bootstrap, who pulled himself up." The plaque does not say up from what.','pond':'The ducks look well fed and entitled.'}},
+  oldtown:{x:1,y:2,ab:'Squar',dist:'Old Town',n:'Old Town Square',d:'Cobblestones ring a moss-green fountain. Office workers cut through on their way downtown, and some of them carry spare change.',
+    things:{'fountain':'The fountain is full of coins. You think about it. You decide not to.'}},
+  mainst:{x:2,y:2,ab:'Main',dist:'Old Town',n:'Main Street',d:'The heart of Old Town: storefronts, food carts and the office of Bootstrap Realty, with listings taped in the window.',
+    things:{'listings':'Photos of every place for rent in the city, from a room above a laundromat to an island. Type housing to read them.'}},
+  diner:{x:3,y:2,ab:'Diner',dist:'Old Town',n:'Rosie\'s Diner',d:'Chrome stools, cracked red booths and the best pancakes in the city. A HELP WANTED sign hangs crooked in the window.'},
+  laundromat:{x:1,y:3,ab:'Laund',dist:'Old Town',n:'Suds Laundromat',d:'Rows of rumbling machines and the warm smell of dryer sheets. A narrow staircase in back leads to a room upstairs.'},
+  mall:{x:2,y:3,ab:'Mall',dist:'Old Town',n:'Westgate Mall',d:'Clothing stores, a shoe store, an electronics store and a bike shop under one skylight. A salesperson eyes you, deciding whether you are a customer.'},
+  pawn:{x:3,y:3,ab:'Pawn',dist:'Old Town',n:'Lucky\'s Pawn Shop',d:'Guitars on the walls, bikes hanging from the ceiling and a glass case of watches with stories. Everything is used and cheap.'},
+  // --- Downtown ---
+  cityhall:{x:4,y:2,ab:'CtyHl',dist:'Downtown',n:'City Hall',d:'Marble floors, long lines and the Business Permits Office, where you open and expand businesses and hire managers.'},
+  plaza:{x:5,y:2,ab:'Plaza',dist:'Downtown',n:'Downtown Plaza',d:'The crossroads of the city. Suits stride past food trucks, and a giant screen shows the stock ticker.'},
+  tower:{x:6,y:2,ab:'Tower',dist:'Downtown',n:'Office Tower',d:'Glass and steel, forty floors up. A coworking space with contract work on the 3rd floor and a sales call center on the 7th.'},
+  bank:{x:4,y:3,ab:'Bank',dist:'Downtown',n:'First Bootstrap Bank',d:'Quiet carpet, cold air and a loan officer who looks at you like a spreadsheet.'},
+  exchange:{x:5,y:3,ab:'Exchg',dist:'Downtown',n:'Bootstrap Stock Exchange',d:'Tickers scroll across every wall. Traders shout, phones ring, and an analyst research desk sits in the corner.'},
+  skyline:{x:6,y:3,ab:'Skyln',dist:'Downtown',n:'Skyline Tower',d:'The tallest building in the city. A doorman in white gloves guards a lobby of black marble and a gold elevator.',
+    things:{'elevator':'Gold doors. The button for the penthouse needs a key.'}},
+  // --- Riverside ---
+  riverwalk:{x:7,y:2,ab:'RivWk',dist:'Riverside',n:'Riverside Walk',d:'A paved path along the river, lined with new glass condos, joggers and dogs that cost more than cars.',
+    things:{'river':'The Bootstrap River, brown and determined.','condos':'Floor-to-ceiling windows. Someone on the fourth floor is doing yoga at you.'}},
+  lofts:{x:7,y:3,ab:'Lofts',dist:'Riverside',n:'Riverside Lofts',d:'An old brick cannery turned into lofts, with exposed beams, exposed ducts and residents with exposed opinions about coffee.'},
+  boutique:{x:8,y:2,ab:'Btq',dist:'Riverside',n:'Maison Lumière',d:'A hushed luxury boutique with three items per wall, white orchids and a salesman named Étienne who judges your shoes before your face.',
+    things:{'orchids':'Real orchids. Watered with sparkling water, apparently.','price tags':'There are none. If you have to ask, Étienne will tell you, slowly.'}},
+  // --- Skid Row ---
+  overpass:{x:0,y:4,ab:'Ovrps',dist:'Skid Row',n:'Under the Overpass',d:'Concrete pillars, a row of tents and the constant rumble of traffic overhead. A barrel fire keeps the regulars warm.',
+    things:{'tents':'A row of patched tents. Old Pete\'s has a welcome mat.','fire':'A barrel fire. Someone is roasting a hot dog on a coat hanger.','cart':'A shopping cart with a blanket, a radio with no batteries and a notebook titled BUSINESS IDEAS.'}},
+  railyard:{x:1,y:4,ab:'Rail',dist:'Skid Row',n:'Rail Yard',d:'Rusting boxcars and weeds between the tracks. Commuters toss cans and bottles from the platform, and the recycling center pays cash.'},
+  thrift:{x:0,y:3,ab:'Thrft',dist:'Skid Row',n:'Second Chances Thrift',d:'Racks of donated clothes sorted by color and hope. A bell jingles over the door, and a hand-lettered sign says EVERYTHING DESERVES A SECOND CHANCE.',
+    things:{'racks':'Flannel, khakis, a wedding dress and one suspiciously good blazer.','sign':'EVERYTHING DESERVES A SECOND CHANCE. Underneath, smaller: NO RETURNS.'}},
+  soupkitchen:{x:2,y:4,ab:'Soup',dist:'Skid Row',n:'St. Agnes Soup Kitchen',d:'Long tables, steaming pots and a hand-painted sign: EVERYONE EATS. Volunteers in aprons serve a line out the door.'},
+  // --- Elm Street ---
+  elm_n:{x:3,y:4,ab:'ElmN',dist:'Elm Street',n:'Elm Street',d:'Small wooden houses with chain-link fences and porches. Kids ride bikes in the street, and somebody is always grilling.',
+    things:{'no. 12':'A tidy yellow house with roses and the neatest lawn on the street. The mailbox reads ALVAREZ.','no. 18':'A sagging porch with a couch on it and a sign: NO SOLICITING (EXCEPT PIZZA).','no. 21':'Boarded windows and a FOR SALE sign so faded it is more of a suggestion.','no. 9':'A narrow house split into apartments. A sign in the window: STUDIO FOR RENT.'}},
+  gym:{x:4,y:4,ab:'Gym',dist:'Elm Street',n:'Iron Works Gym',d:'Clanking weights and motivational posters behind a turnstile. A bored kid at the front desk guards the entrance, and members only means members only.'},
+  elm_s:{x:3,y:5,ab:'ElmS',dist:'Elm Street',n:'Lower Elm Street',d:'Bigger houses here, with real yards. A church bake sale is set up on a folding table.',
+    things:{'no. 40':'A duplex with two front doors painted two different colors by two stubborn neighbors. One side is for rent.','no. 47':'Wind chimes, garden gnomes and a small dog with strong opinions about you.','bake sale':'Brownies, $1. Lemon bars, $1. Advice from the church ladies, free and constant.'}},
+  // --- Maple Heights ---
+  maple_n:{x:5,y:4,ab:'MplAv',dist:'Maple Heights',n:'Maple Avenue',d:'The suburbs: two-story houses, SUVs, sprinklers and an endless supply of lawns that need mowing.',
+    things:{'no. 3':'A colonial with a flag, a basketball hoop and a lawn that is a little too long.','no. 9':'A three-car garage and a sign: LIVE LAUGH LEASE.','lawns':'Acres of grass. The neighborhood pays well to keep it short.'}},
+  maplepark:{x:6,y:4,ab:'MPark',dist:'Maple Heights',n:'Maple Heights Park',d:'A playground, tennis courts and a farmers market on weekends. Parents with strollers talk about property values.'},
+  maple_s:{x:4,y:5,ab:'MplCt',dist:'Maple Heights',n:'Maple Court',d:'A quiet cul-de-sac of big family houses with porches, picket fences and garages full of power tools.',
+    things:{'no. 1':'A big house with a fleet of spotless cars in the drive. The mailbox says RUIZ, shaped like a tiny car wash.','no. 4':'A blue two-story house with a big yard and a FOR RENT sign staked by the mailbox.','no. 7':'Christmas lights, still up. It is November, so that is fair.'}},
+  // --- Industrial Flats ---
+  junkyard:{x:0,y:5,ab:'Junk',dist:'Industrial Flats',n:'Junkyard',d:'Mountains of rusted cars and dead appliances. The scrap dealer pays by the pound, and the junkyard dog judges by the look.'},
+  factory:{x:1,y:5,ab:'Fctry',dist:'Industrial Flats',n:'Bootstrap Bottling Plant',d:'A roaring bottling line fills ten thousand sodas an hour. The shift manager hires anyone with an address and two working hands.'},
+  gighub:{x:2,y:5,ab:'GigHb',dist:'Industrial Flats',n:'Gig Hub Warehouse',d:'Packages stack to the ceiling. A screen flashes delivery orders, and a dispatcher yells names into a megaphone.'},
+  // --- The Harbor ---
+  harborrd:{x:5,y:5,ab:'HbrRd',dist:'The Harbor',n:'Harbor Road',d:'A salty road sloping down to the water, past seafood shacks and shipping offices. Gulls fight over a french fry.'},
+  boardwalk:{x:6,y:5,ab:'Brdwk',dist:'The Harbor',n:'The Boardwalk',d:'Wooden planks over the beach, arcades, a Ferris wheel and tourists with money to spend on anyone who can carry a tune.'},
+  fishmarket:{x:7,y:5,ab:'FishM',dist:'The Harbor',n:'Fish Market',d:'Ice, scales and shouting. Fishmongers need hands to clean the morning catch, as long as you have boots that can take it.'},
+  docks:{x:5,y:6,ab:'Docks',dist:'The Harbor',n:'Harbor Docks',d:'Cranes swing shipping containers off cargo ships. A foreman hires day laborers for cash, as long as they have proper boots.'},
+  boarding:{x:6,y:6,ab:'Inn',dist:'The Harbor',n:'Sailor\'s Rest Boarding House',d:'A creaky old boarding house for dockhands and drifters. Rooms by the week, no questions asked, breakfast at six sharp.'},
+  pier:{x:7,y:6,ab:'Pier',dist:'The Harbor',n:'Ferry Pier',d:'The ferry to Gull Island bobs at the end of a long pier. A weathered captain sits on a crate, waiting.'},
+  island:{x:7,y:7,ab:'Isle',dist:'Gull Island',n:'Gull Island',d:'A private island of white sand, palm trees and a villa with a runway. The ferry ride back to the city takes twenty minutes.',
+    things:{'villa':'Twelve bedrooms, an infinity pool and a lagoon shaped like a dollar sign.','runway':'Long enough for a private jet. Currently in use by gulls.'}},
+};
+const DIRS={n:'north',s:'south',e:'east',w:'west'};
+const DIRV={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
+const AT={};
+for(const[id,r]of Object.entries(ROOMS))AT[r.x+','+r.y]=id;
+for(const r of Object.values(ROOMS)){r.ex={};for(const[d,[dx,dy]]of Object.entries(DIRV)){const t=AT[(r.x+dx)+','+(r.y+dy)];if(t)r.ex[d]=t;}}
+const MAXX=Math.max(...Object.values(ROOMS).map(r=>r.x)),MAXY=Math.max(...Object.values(ROOMS).map(r=>r.y));
+const rn=r=>ROOMS[r].n;
+
+// Places to live. Tier 1 gives you an address, tier 2 a home office; each tier speeds learning by 5%.
+// Places to live. Rentals have a deposit (cost) and rent; homes for sale have a price (sale), bought outright or with a mortgage.
+// Tier 1 gives you an address, tier 2 a home office; each tier speeds learning by 5%. utilIncl: utilities included in rent.
+const PROPS={
+  laundry:  {n:'Room above the Laundromat',room:'laundromat',tier:1,cost:150,rent:.02,utilIncl:true,d:'A tiny room that smells of dryer sheets: a mattress, a hot plate and a door that locks. Best of all, it has a mailing address.'},
+  boarding: {n:'Boarding House Room',room:'boarding',tier:1,cost:100,rent:.03,utilIncl:true,d:'A narrow room with a porthole window and a landlady who bangs a pot at six for breakfast. Cheap to get into, pricier by the week.'},
+  elmstudio:{n:'Elm Street Studio',room:'elm_n',tier:2,cost:2500,rent:.2,d:'A cramped studio in No. 9 with a folding desk and a whiteboard covered in big ideas and bigger arrows. It doubles as your home office.'},
+  campus:   {n:'Campus Studio',room:'dorms',tier:2,cost:3200,rent:.17,d:'A bright studio in campus housing, with a desk by the window and students partying next door every Thursday.'},
+  duplex:   {n:'Elm Street Duplex',room:'elm_s',tier:3,sale:60000,d:'Your half of No. 40: two floors, a porch swing and a neighbor who paints his door a new color every spring.'},
+  maplect:  {n:'4 Maple Court',room:'maple_s',tier:3,sale:90000,d:'A blue two-story family house with a big yard, a garage and a home office overlooking the cul-de-sac.'},
+  condo:    {n:'Riverside Condo',room:'riverwalk',tier:4,cost:75000,rent:3,d:'Floor-to-ceiling windows over the river, a real office and a doorman who calls you by name.'},
+  loft:     {n:'Riverside Loft',room:'lofts',tier:4,sale:400000,d:'A huge brick loft in the old cannery, with twenty-foot ceilings and a conference table you eat cereal at.'},
+  penthouse:{n:'Skyline Penthouse',room:'skyline',tier:5,sale:15e6,d:'The top floor of the tallest tower. A private elevator, a home theater and a boardroom with a view of the whole city.'},
+  mansion:  {n:'Hillcrest Mansion',room:'hillcrest',tier:6,sale:4e8,d:'Twelve bedrooms, a staff of twenty and a garage full of cars you forget you own. There is a helipad. You do not have a helicopter. Yet.'},
+  island:   {n:'Gull Island',room:'island',tier:7,sale:8e9,d:'Your own island, with a villa, a runway and a lagoon shaped like a dollar sign. You run your empire from a hammock.'},
+};
+// utilities in $ per hour by tier; property tax is a share of the home's value per day; mortgages run 14 days at 0.5% a day
+const theN=p=>/^\d/.test(p.n)?p.n:'the '+p.n,TheN=p=>/^\d/.test(p.n)?p.n:'The '+p.n;
+const UTIL=[0,1,3,8,20,150,1500,12000];
+const TAX_PER_DAY=.006,MORT_DAILY=.005,MORT_DAYS=14,MORT_DOWN=.2,CLOSING=.02,REALTOR_FEE=.05;
+const MORT_R=MORT_DAILY/86400,MORT_N=MORT_DAYS*86400;
+function mortPay(bal){return bal*MORT_R/(1-Math.pow(1+MORT_R,-MORT_N));}
+const OLD_DEPOSIT={duplex:20000,maplect:32000,loft:110000,penthouse:3e6,mansion:8e7,island:3e9}; // what older saves paid when these were rentals
+const TIER_NAME=['nothing','a room','a studio','a house','a condo or loft','a penthouse','a mansion','an island'];
+const propAt=r=>Object.keys(PROPS).find(k=>PROPS[k].room===r);
+
+const SKILLS=['hustle','fitness','design','coding','sales','networking','knowledge','investing','management','driving','mechanics'];
+const SKILL_NOTE={knowledge:'+3% learning speed per level',fitness:'+1% speed on all work per level',networking:'-1% business costs per level (max 40%)',management:'+3% business income per level',investing:'better stock outlooks, lower fees',driving:'fewer tickets and breakdowns, easier DMV test, better rideshare pay',mechanics:'cheaper repairs, slower wear; level 10: repair your own car anywhere'};
+
+const GEAR={
+  vehicle: [null,{n:'bike',p:120,b:1},{n:'scooter',p:900,b:1.6}],
+  guitar:  [null,{n:'guitar',p:150,b:1},{n:'electric guitar',p:1200,b:1.8}],
+  phone:   [null,{n:'smartphone',p:300,b:1},{n:'flagship phone',p:1500,b:1.6}],
+  laptop:  [null,{n:'laptop',p:600,b:1},{n:'pro laptop',p:3000,b:1.8}],
+  terminal:[null,{n:'data terminal',p:5000,b:2}],
+};
+const SLOT_USE={vehicle:'deliveries',guitar:'busking on the boardwalk',phone:'cold calls, and trading stocks anywhere',laptop:'freelancing and coding',terminal:'stock research'};
+const PAWN_RATE=.65; // Lucky's sells used first-tier gear at 65% of the mall price
+
+// Clothes. slot: top, outer (a layer worn over the top or a suit), legs, feet, extra, or suit (fills top and legs). style 0-6 sets how you look.
+// tp: thrift-store price when the thrift store also sells it. work: counts as boots. speed: work speed. formal: club dress code.
+const CLOTHES={
+  'stained t-shirt':   {slot:'top',style:0,p:0,d:'A t-shirt with a stain shaped like Ohio.'},
+  'torn jeans':        {slot:'legs',style:0,p:0,d:'Torn, and not in the fashionable way.'},
+  'worn-out sneakers': {slot:'feet',style:0,p:0,d:'Your toes have met the world.'},
+  'flannel shirt':     {slot:'top',style:1,p:8,shop:['thrift'],d:'Soft red plaid that smells faintly of someone else\'s cabin.'},
+  'old blazer':        {slot:'outer',style:2,p:25,shop:['thrift'],d:'Patched elbows. Very professorial.'},
+  'khakis':            {slot:'legs',style:1,p:10,shop:['thrift'],d:'Pleated khakis from a decade that has not come back.'},
+  'secondhand loafers':{slot:'feet',style:2,p:15,shop:['thrift'],d:'Scuffed brown loafers. Someone loved them once.'},
+  'cardigan':          {slot:'outer',style:1,p:12,shop:['thrift'],d:'A moth-nibbled wool cardigan with leather buttons.'},
+  'denim jacket':      {slot:'outer',style:1,p:18,shop:['thrift'],d:'A faded denim jacket with somebody\'s band pin still on it.'},
+  'knit beanie':       {slot:'extra',style:1,p:3,shop:['thrift'],d:'A knit beanie with a pom-pom.'},
+  'work boots':        {slot:'feet',style:1,p:60,tp:39,shop:['mall','thrift'],work:true,speed:1,d:'Sturdy leather work boots. The foreman at the docks approves.'},
+  'steel-toe boots':   {slot:'feet',style:1,p:400,shop:['mall'],work:true,speed:1.6,d:'Steel-toe boots. You can drop a crate on them, and you will.'},
+  'graphic tee':       {slot:'top',style:1,p:20,shop:['mall'],d:'A t-shirt that says DISRUPT in big letters.'},
+  'polo shirt':        {slot:'top',style:2,p:35,shop:['mall'],d:'A navy polo. Business casual, emphasis on casual.'},
+  'dress shirt':       {slot:'top',style:3,p:60,shop:['mall'],d:'A crisp white dress shirt.'},
+  'jeans':             {slot:'legs',style:1,p:40,shop:['mall'],d:'Plain dark jeans with no holes.'},
+  'chinos':            {slot:'legs',style:2,p:50,shop:['mall'],d:'Tan chinos. The uniform of the startup world.'},
+  'slacks':            {slot:'legs',style:3,p:70,shop:['mall'],d:'Pressed gray slacks.'},
+  'sneakers':          {slot:'feet',style:1,p:60,shop:['mall'],d:'Clean white sneakers.'},
+  'oxfords':           {slot:'feet',style:3,p:120,shop:['mall'],d:'Polished black oxfords.'},
+  'hoodie':            {slot:'outer',style:1,p:30,shop:['mall'],d:'A gray zip-up hoodie. The official uniform of people who code.'},
+  'leather jacket':    {slot:'outer',style:3,p:250,shop:['mall'],d:'A black leather jacket. You feel like you own a motorcycle.'},
+  'navy blazer':       {slot:'outer',style:3,p:180,shop:['mall'],d:'A sharp navy blazer with brass buttons.'},
+  'peacoat':           {slot:'outer',style:3,p:220,shop:['mall'],d:'A double-breasted wool peacoat. Very harbor chic.'},
+  'baseball cap':      {slot:'extra',style:1,p:15,shop:['mall'],d:'A baseball cap for a team you have never watched.'},
+  'sunglasses':        {slot:'extra',style:2,p:90,shop:['mall'],d:'Aviator sunglasses. Instantly mysterious.'},
+  'wristwatch':        {slot:'extra',style:2,p:150,shop:['mall'],d:'A sensible steel wristwatch.'},
+  'business suit':     {slot:'suit',style:4,p:800,shop:['mall'],d:'A charcoal business suit with a tie.'},
+  'cashmere sweater':  {slot:'top',style:4,p:900,shop:['boutique'],d:'A cashmere sweater so soft it feels like a compliment.'},
+  'silk shirt':        {slot:'top',style:4,p:1200,shop:['boutique'],d:'A silk shirt that catches the light.'},
+  'designer jeans':    {slot:'legs',style:3,p:600,shop:['boutique'],d:'Jeans that look exactly like normal jeans and cost ten times more.'},
+  'italian loafers':   {slot:'feet',style:5,p:2500,shop:['boutique'],d:'Handmade Italian loafers. You walk differently in them.'},
+  'trench coat':       {slot:'outer',style:4,p:1800,shop:['boutique'],d:'A belted khaki trench coat. Mysterious in any weather.'},
+  'camel overcoat':    {slot:'outer',style:5,p:4500,shop:['boutique'],d:'A long camel-hair overcoat that makes every entrance an event.'},
+  'designer sunglasses':{slot:'extra',style:4,p:1500,shop:['boutique'],d:'Sunglasses with a logo you can see from space.'},
+  'tailored suit':     {slot:'suit',style:5,p:6000,shop:['boutique'],formal:true,d:'A navy suit tailored to the millimeter. The country club approves.'},
+  'gold watch':        {slot:'extra',style:5,p:25000,shop:['boutique'],d:'A heavy gold watch. It also tells time.'},
+  'tuxedo':            {slot:'suit',style:6,p:40000,shop:['boutique'],formal:true,d:'A midnight-blue tuxedo. Black tie, every day.'},
+  'diamond cufflinks': {slot:'extra',style:6,p:250000,shop:['boutique'],d:'Diamond cufflinks. Victoria Sterling has a pair just like them.'},
+};
+const STARTER_CLOTHES=['stained t-shirt','torn jeans','worn-out sneakers'];
+const LOOKS=[[.5,'ragged'],[1.5,'scruffy'],[2.5,'casual'],[3.5,'smart'],[4.5,'sharp'],[99,'dressed to kill']];
+const DRESSY={coldcall:1,network:1,freelance:1,tutor:1,golf:1};
+const clothPrice=(id,room)=>Math.round((room==='thrift'&&CLOTHES[id].tp?CLOTHES[id].tp:CLOTHES[id].p)*(room==='thrift'?perkDisc('marge'):room==='boutique'?perkDisc('etienne'):1)*100)/100;
+
+// Cars. spd: delivery speed (a bike is 1); wear: condition lost per block; tank: blocks of range come from tank/use;
+// use: tank used per block; lot: where it's sold; fast: draws speeding tickets.
+const CARS={
+  'beater sedan':       {p:1500,style:0,spd:2,wear:3,tank:12,use:.35,lot:'motors',cond:55,d:'A dented sedan with three hubcaps and a check-engine light that has seen things.'},
+  'used pickup':        {p:3500,style:1,spd:2.5,wear:1.5,tank:18,use:.5,lot:'motors',cond:70,d:'A rusty pickup truck with a bed full of potential.'},
+  'compact hatchback':  {p:6000,style:1,spd:2.4,wear:1,tank:11,use:.25,lot:'motors',cond:80,d:'A zippy little hatchback. Parks anywhere.'},
+  'family sedan':       {p:24000,style:2,spd:2.8,wear:.5,tank:15,use:.3,lot:'motors',cond:100,isNew:true,d:'A brand-new sedan that smells like a brand-new sedan.'},
+  'electric hatchback': {p:32000,style:3,spd:2.8,wear:.3,tank:10,use:.2,lot:'motors',cond:100,isNew:true,elec:true,d:'Silent, quick and a little smug. Charges for pennies.'},
+  'SUV':                {p:45000,style:3,spd:3,wear:.4,tank:20,use:.5,lot:'motors',cond:100,isNew:true,d:'A big shiny SUV. You can see over everyone, and everyone can see you.'},
+  'luxury sedan':       {p:120000,style:5,spd:3,wear:.2,tank:18,use:.45,lot:'prestige',cond:100,isNew:true,d:'A German luxury sedan with massaging seats and a dashboard that greets you by name.'},
+  'sports car':         {p:250000,style:5,spd:3.5,wear:.3,tank:16,use:.6,lot:'prestige',cond:100,isNew:true,fast:true,d:'Low, red and loud. The police know this car by sound.'},
+  'vintage convertible':{p:400000,style:6,spd:3,wear:.8,tank:14,use:.6,lot:'prestige',cond:100,d:'A cherry-red 1960s convertible. It breaks down with dignity.'},
+  'limousine':          {p:900000,style:6,spd:3,wear:.3,tank:25,use:.8,lot:'prestige',cond:100,isNew:true,d:'A stretch limo with a minibar and a partition you can raise dramatically.'},
+  'supercar':           {p:2.5e6,style:6,spd:4,wear:.3,tank:16,use:.9,lot:'prestige',cond:100,isNew:true,fast:true,d:'A carbon-fiber supercar with doors that open upward and a top speed that is mostly theoretical in the city.'},
+};
+const GAS_PRICE=3.5,CHARGE_PRICE=1,TOW_FEE=120,DMV_FEE=35;
+
+// ---------- friendships and romance ----------
+const REL_LABEL=['stranger','acquaintance','friend','close friend'],REL_AT=[20,45,75];
+const TALK_COOLDOWN=8*3600,FLIRT_COOLDOWN=4*3600;
+const GIFTS={
+  'coffee':         {p:4,v:4,shop:'cafe',d:'A hot coffee from the Daily Grind.'},
+  'paperback':      {p:2,v:3,shop:'thrift',d:'A dog-eared paperback with a promising cover.'},
+  'chocolates':     {p:15,v:7,shop:'mall',d:'A heart-shaped box of chocolates.'},
+  'flowers':        {p:20,v:8,shop:'mall',d:'A bouquet of tulips.'},
+  'wine':           {p:40,v:10,shop:'mall',d:'A decent bottle of red.'},
+  'perfume':        {p:300,v:15,shop:'boutique',d:'A small, absurdly expensive bottle of perfume.'},
+  'engagement ring':{p:1000,v:0,ring:1,shop:'mall',d:'A simple gold engagement ring.'},
+  'diamond ring':   {p:25000,v:0,ring:2,shop:'boutique',d:'A diamond ring that catches every light in the room.'},
+};
+const FAV={pete:'coffee',agnes:'chocolates',rosie:'flowers',alvarez:'flowers',lucky:'wine',dana:'wine',okafor:'paperback',kyle:'coffee',gus:'wine',brenda:'chocolates',mo:'coffee',chad:'perfume',victoria:'perfume',marge:'paperback',etienne:'perfume',earl:'coffee',sloane:'wine',sal:'coffee',doris:'chocolates',hank:'coffee',mei:'flowers',dez:'coffee',pruitt:'paperback',janet:'wine',priya:'chocolates'};
+const PERKS={lucky:'15% off at the pawn shop (25% as close friends)',marge:'15% off at the thrift shop (25%)',etienne:'15% off at Maison Lumière (25%)',earl:'15% off cars at Bootstrap Motors (25%)',sloane:'15% off at Prestige Autos (25%)',sal:'15% off repairs (25%)',dana:'15% off rental deposits (25%), and no fee when you sell a home',
+  rosie:'25% more for washing dishes (50%)',alvarez:'25% more for mowing (50%)',agnes:'50% more networking from volunteering (double)',okafor:'25% faster studying (50%) and 25% more for tutoring',doris:'an easier driving test',
+  pete:'Old Pete watches your car on Skid Row',brenda:'stock outlooks, even without investing skill',gus:'Gus co-signs loans: credit limit x1.5 (x2)',mo:'a 30-second ferry ride',kyle:'Kyle lets you invest in his app',chad:'networking at Chad\'s parties',victoria:'business income +5% (+10%)'};
+// who can be romanced, and what they need first
+const ROMANCE={
+  rosie:{need:()=>true},
+  kyle:{need:()=>true},
+  mo:{need:()=>true},
+  mei:{need:()=>true},
+  dez:{need:()=>true},
+  dana:{need:()=>tier()>=1,why:'Dana only dates people with an address.'},
+  brenda:{need:()=>S.debt<=0,why:'Brenda will not date anyone carrying debt.'},
+  etienne:{need:()=>lookScore()>=3.5,picky:true,why:'Étienne only dates people who dress sharp.'},
+  okafor:{need:()=>lvl('knowledge')>=10,why:'Professor Okafor wants someone who can keep up (knowledge 10).'},
+  sloane:{need:()=>netWorth()>=1e6,picky:true,why:'Sloane dates millionaires. Mostly.'},
+  chad:{need:()=>netWorth()>=1e9,picky:true,why:'Chad only dates billionaires. It says so on his dating profile.'},
+};
+const DATES=[[0,5,'a walk around the duck pond in Founders Park'],[100,40,'pancakes at the diner and a movie'],[2000,150,'dinner on the boardwalk and a ride on the Ferris wheel'],[50000,800,'a rooftop dinner downtown'],[1e6,20000,'a private jet to Gull Island for the sunset']];
+// Job promotions: work shifts, level the skill, befriend the boss, wear the right gear, then ask the boss.
+const RANK_SHIFTS=[0,20,60,150],RANK_SKILL=[0,4,8,12],RANK_FRIEND=[0,20,45,75],RANK_MULT=[1,1.3,1.7,2.3];
+const PITCHES=[['record','My record speaks for itself.'],['skill','I\'ve gotten really good at this.'],['friend','We\'ve always gotten along, haven\'t we?'],['bold','Promote me, or I\'ll find a job that will.']];
+const wearingSuit=()=>!!(S.worn.top&&CLOTHES[S.worn.top]&&CLOTHES[S.worn.top].slot==='suit');
+const hasCar=()=>S.cars.length>0;
+const CAREERS={
+  dishwash:{boss:'rosie',likes:'record',value:'Around here, showing up every shift is what counts.',ranks:['Dishwasher',
+    {t:'Line Cook',ok:()=>S.worn.feet!=='worn-out sneakers',no:'Can\'t have you sliding around my grill in those sneakers. Get real shoes.'},
+    {t:'Shift Lead',ok:()=>gearT('phone')>=1,no:'A shift lead has to be reachable when the morning cook calls in sick. Get a phone.'},
+    {t:'Diner Manager',ok:()=>lookScore()>=2.5,no:'The manager greets every customer. You need to look smart, hon.'}]},
+  labor:{boss:'hank',likes:'bold',value:'I respect a worker who speaks up for themself.',ranks:['Dockhand',
+    {t:'Forklift Operator',ok:()=>S.license,no:'Nobody drives my forklift without a driver\'s license. DMV\'s in Old Town.'},
+    {t:'Crane Operator',ok:()=>S.worn.feet==='steel-toe boots',no:'Up on the crane, you wear steel toes. No exceptions.'},
+    {t:'Dock Foreman',ok:()=>gearT('phone')>=1,no:'A foreman\'s on call when the boats come in at 3 a.m. Get a phone.'}]},
+  gut:{boss:'mei',likes:'friend',value:'The people I promote are people I trust.',ranks:['Fish Cleaner',
+    {t:'Fish Cutter',ok:()=>['knit beanie','baseball cap'].includes(S.worn.extra),no:'Cutters work the front counter. Health code says cover your hair. A beanie, a cap, something.'},
+    {t:'Fish Buyer',ok:()=>hasCar()&&S.license,no:'Buyers drive to the dawn auction up the coast. You need a car and a license.'},
+    {t:'Market Manager',ok:()=>gearT('phone')>=1,no:'Restaurants call the manager all day. You need a phone.'}]},
+  deliver:{boss:'dez',likes:'skill',value:'Fastest courier gets the best routes. It\'s all about skill.',ranks:['Courier',
+    {t:'Priority Courier',ok:()=>gearT('vehicle')>=2||hasCar(),no:'Priority orders need speed. Get a scooter or a car. The bike won\'t cut it.'},
+    {t:'Fleet Lead',ok:()=>gearT('phone')>=1,no:'Fleet leads run the group chat. Get a phone.'},
+    {t:'Dispatch Manager',ok:()=>gearT('laptop')>=1,no:'Dispatch runs on spreadsheets. You need a laptop.'}]},
+  wrench:{boss:'sal',likes:'skill',value:'Your hands tell me everything I need to know. Skill, kid.',ranks:['Grease Monkey',
+    {t:'Mechanic',ok:()=>S.license,no:'Mechanics test drive the cars. Get a driver\'s license.'},
+    {t:'Head Mechanic',ok:()=>S.worn.feet==='steel-toe boots',no:'A head mechanic works under the lift all day. Steel-toe boots, or no deal.'},
+    {t:'Shop Foreman',ok:()=>gearT('phone')>=1,no:'The foreman takes the customer calls. Get yourself a phone.'}]},
+  assembly:{boss:'pruitt',likes:'record',value:'I value reliability above all else. My log never lies.',ranks:['Line Worker',
+    {t:'Machine Operator',ok:()=>wearingBoots(),no:'Operators work near heavy machinery. Work boots, please.'},
+    {t:'Line Supervisor',ok:()=>gearT('phone')>=1,no:'Supervisors must be reachable at all hours. A phone is required.'},
+    {t:'Plant Manager',ok:()=>lookScore()>=2.5,no:'A plant manager meets the board. You must look smart.'}]},
+  tutor:{boss:'okafor',likes:'skill',skill:3,value:'Knowledge is the only thing I promote for.',ranks:['Tutor',
+    {t:'Teaching Assistant',ok:()=>gearT('laptop')>=1,no:'My TAs grade online. You will need a laptop.'},
+    {t:'Lecturer',ok:()=>lookScore()>=1.5,no:'You will stand in front of a lecture hall. Please, at least look casual.'},
+    {t:'Adjunct Professor',ok:()=>!!S.worn.outer,no:'A professor wears a jacket. Elbow patches are optional, but strongly encouraged.'}]},
+  coldcall:{boss:'janet',likes:'bold',value:'Nobody ever got promoted by asking politely.',ranks:['Cold Caller',
+    {t:'Account Executive',ok:()=>lookScore()>=1.5,no:'Account execs meet clients. You have to look at least casual.'},
+    {t:'Sales Manager',ok:()=>lookScore()>=2.5&&gearT('phone')>=2,no:'Managers look smart and carry a flagship phone. Image is everything.'},
+    {t:'VP of Sales',ok:()=>wearingSuit()&&hasCar(),no:'A VP wears a suit and drives to client dinners. Get both.'}]},
+  code:{boss:'priya',likes:'record',value:'I promote people who ship, week after week.',ranks:['Contractor',
+    {t:'Developer',ok:()=>gearT('laptop')>=2,no:'Our builds would melt that laptop. You need a pro laptop.'},
+    {t:'Senior Developer',ok:()=>gearT('phone')>=1,no:'Seniors are on call when production breaks. Get a phone.'},
+    {t:'Lead Engineer',ok:()=>S.worn.outer==='hoodie',no:'Every lead engineer I\'ve ever met wears the hoodie. It\'s not a rule. It\'s a rule.'}]},
+};
+function job(a){S.jobs=S.jobs||{};return S.jobs[a]||(S.jobs[a]={sh:0,r:0,ask:0});}
+const jobRank=a=>CAREERS[a]&&S.jobs&&S.jobs[a]?S.jobs[a].r:0;
+const rankMult=a=>CAREERS[a]?RANK_MULT[jobRank(a)]:1;
+const rankTitle=a=>{const R=CAREERS[a].ranks[jobRank(a)];return typeof R==='string'?R:R.t;};
+function rankNeeds(a){ // what's missing for the next rank, in the boss's words
+  const c=CAREERS[a],j=job(a),n=j.r+1,R=c.ranks[n],A=ACTS[a],miss=[];if(!R)return null;
+  const sk=RANK_SKILL[n]+(c.skill||0);
+  if(j.sh<RANK_SHIFTS[n])miss.push(['shifts',`You've only put in ${j.sh} shifts. I need to see more from you first.`]);
+  if(lvl(A.skill)<sk)miss.push(['skill',`Your ${A.skill} isn't there yet. Get better at the work.`]);
+  if(rel(c.boss).f<RANK_FRIEND[n])miss.push(['friend',`Honestly? I don't feel like I know you well enough yet.`]);
+  if(!R.ok())miss.push(['gear',R.no]);
+  return miss;
+}
+let DLG=null; // the open dialogue menu: {npc, opts:[[label, fn]]}
+function dlgMenu(npc,opts){DLG={npc,opts};opts.forEach(([t],i)=>out(`  ${C('w',(i+1)+')')} ${esc(t)}`));out(C('d','  (type a number; anything else ends the conversation)'));}
+function dlgPick(i){const d=DLG;DLG=null;const o=d.opts[i-1];if(!o){out('You trail off. The conversation ends.');return;}out(C('echo',`You: "${esc(o[0])}"`));o[1]();}
+function bossOf(id){return Object.keys(CAREERS).find(a=>CAREERS[a].boss===id);}
+function bossMenu(id){
+  const a=bossOf(id),c=CAREERS[a],n=NPCS[id],j=job(a),next=c.ranks[j.r+1],nt=next&&next.t;
+  const back=()=>bossMenu(id),opts=[];
+  if(!j.sh)opts.push(['Are you hiring?',()=>{const b=blocker(a);say(n,b?'Always. But first: ':`Sure. Start whenever you like. Type ${a}.`);if(b)out(C('d','  '+b));}]);
+  else{
+    opts.push(['How am I doing?',()=>{
+      const miss=next?rankNeeds(a):[];
+      if(!next)say(n,pick(['You\'re running the place. What else is there?','Best hire I ever made.']));
+      else if(!miss.length)say(n,`Honestly? I think you're ready for more. Maybe you should ask me.`);
+      else{say(n,`You're a good ${rankTitle(a).toLowerCase()}. ${miss[0][1]}`);if(miss.length>1)out(C('d',`  ${n.n} has ${miss.length-1} other ${miss.length>2?'concerns':'concern'}, but doesn't go into it.`));}
+      if(Math.random()<.6)out(C('d',`  ${n.n} adds: "${esc(c.value)}"`));
+      back();}]);
+    if(next)opts.push(['I\'d like a promotion.',()=>askPromo(id,a)]);
+    if(next)opts.push(['What\'s the next step up?',()=>{say(n,`Next step up is ${nt}. Pays about ${Math.round((RANK_MULT[j.r+1]/RANK_MULT[j.r]-1)*100)}% more than you make now.`);back();}]);
+  }
+  opts.push(['Goodbye.',()=>out(`You say goodbye to ${n.n}.`)]);
+  dlgMenu(id,opts);
+}
+function askPromo(id,a){
+  const c=CAREERS[a],n=NPCS[id],j=job(a),nt=c.ranks[j.r+1].t;
+  if(clock()<j.ask){say(n,`We talked about this. Ask me again in ${fmtT(j.ask-clock())}.`);return;}
+  const miss=rankNeeds(a);
+  if(miss.length){say(n,`Not yet. ${miss[0][1]}`);return;}
+  say(n,`The ${nt} job? Alright. Convince me. Why you?`);
+  dlgMenu(id,PITCHES.map(([k,t])=>[k==='record'?`${t} ${j.sh} shifts.`:t,()=>pitch(id,a,k)]));
+}
+function pitch(id,a,k){
+  const c=CAREERS[a],n=NPCS[id],j=job(a),nx=j.r+1,nt=c.ranks[nx].t,A=ACTS[a];
+  let ch;
+  if(k===c.likes)ch=1;
+  else if(k==='record')ch=.3+Math.min(.4,(j.sh/RANK_SHIFTS[nx]-1)*.4);
+  else if(k==='skill')ch=.3+Math.min(.4,(lvl(A.skill)-RANK_SKILL[nx]-(c.skill||0))*.06);
+  else if(k==='friend')ch=.3+Math.min(.4,(rel(c.boss).f-RANK_FRIEND[nx])/60);
+  else ch=.15;
+  if(Math.random()<ch){
+    j.r=nx;
+    say(n,k===c.likes?pick(['That\'s exactly what I wanted to hear.','Now that\'s the answer I was waiting for.']):pick(['...You know what? Fine. You\'ve earned it.','I had my doubts. Not anymore.']));
+    out(C('Y',`*** You've been promoted to ${nt}! Your pay for ${a} goes up ${Math.round((RANK_MULT[nx]/RANK_MULT[nx-1]-1)*100)}%. ***`));
+    addF(id,3);
+    if(k==='bold'){const b=rateFor(a)*2;earn(b);out(C('G',`${n.n} likes your nerve and throws in a signing bonus. +${money(b)}`));}
+    return;}
+  j.ask=clock()+(k==='bold'?2:1)*86400;addF(id,k==='bold'?-8:-2);
+  const why={record:'Lots of people show up. That doesn\'t make them leaders.',skill:'Being good at the work isn\'t the same as running it.',friend:'Liking you and promoting you are different things.',bold:'Is that a threat? Get back to work before I change my mind about keeping you.'}[k];
+  say(n,`${why} Not this time.`);
+  out(C('d',`  You can ask again in ${k==='bold'?'2 days':'a day'}. Maybe chat with ${n.n} more and figure out what they value.`));
+}
+function cmdCareer(){
+  const ids=Object.keys(CAREERS).filter(a=>S.jobs&&S.jobs[a]&&S.jobs[a].sh);
+  if(!ids.length){out('You haven\'t worked for a boss yet. Jobs with a boss: '+Object.keys(CAREERS).map(a=>`${C('w',a)} (${NPCS[CAREERS[a].boss].n})`).join(', ')+'.');return;}
+  out(C('C','Your career')+C('d','   (talk to the boss to ask for a promotion)'));
+  for(const a of ids){const j=S.jobs[a],c=CAREERS[a];
+    out(`  ${C(j.r?'Y':'w',rankTitle(a).padEnd(20))} ${C('d',(a+' for '+NPCS[c.boss].n).padEnd(34))} ${String(j.sh).padStart(4)} shifts   pay x${RANK_MULT[j.r]}${j.r>=3?C('G','  top rank'):''}`);}
+}
+function npcId(n){return Object.keys(NPCS).find(k=>NPCS[k]===n);}
+function rel(id){return S.rel[id]||(S.rel[id]={f:0,r:0,last:-1e9,gift:-1e9,flirt:-1e9,date:-1e9});}
+function fr(id){const f=S.rel&&S.rel[id]?S.rel[id].f:0;return f>=REL_AT[2]?3:f>=REL_AT[1]?2:f>=REL_AT[0]?1:0;}
+function perkDisc(id){return fr(id)>=3?.75:fr(id)>=2?.85:1;}
+function perkMult(id,a,b){return fr(id)>=3?b:fr(id)>=2?a:1;}
+const married=()=>!!(S.partner&&S.partner.stage==='married');
+const partnerName=()=>S.partner?NPCS[S.partner.id].n:null;
+function addF(id,amt){
+  const r=rel(id),old=fr(id);r.f=Math.max(0,Math.min(100,r.f+amt));const now=fr(id);
+  if(now>old&&now>=1)out(C('G',`You and ${NPCS[id].n} are now ${now===1?'acquaintances':now===2?'friends':'close friends'}.`)+(now>=2&&PERKS[id]?C('d',` Perk: ${PERKS[id]}.`):''));
+}
+function addR(id,amt){const r=rel(id);r.r=Math.max(0,Math.min(100,r.r+amt));}
+function relTag(n){const id=npcId(n);if(!S.rel[id])return '';if(S.partner&&S.partner.id===id)return C('M',' ♥');const t=fr(id);return t>=1?C('d',` (${REL_LABEL[t]})`):'';}
+function relXpMult(sk){let m=1;if(S.act==='study'&&sk==='knowledge')m*=perkMult('okafor',1.25,1.5);if(S.act==='volunteer'&&sk==='networking')m*=perkMult('agnes',1.5,2);if(married())m*=1.05;return m;}
+function seeOutlook(){return lvl('investing')>4||fr('brenda')>=2;}
+function depositFor(p){return p.cost*perkDisc('dana');}
+function carPrice(k){const M=CARS[k];return M.p*perkDisc(M.lot==='motors'?'earl':'sloane');}
+function relHourly(){
+  for(const[id,r]of Object.entries(S.rel)){
+    const lastI=Math.max(r.last,r.gift,r.date);
+    if(clock()-lastI>3*86400&&r.f>0)r.f=Math.max(0,r.f-.25);
+    if(S.partner&&S.partner.id===id){
+      if(!married()&&clock()-lastI>86400){r.r-=1.5;
+        if(r.r<15){const n=NPCS[id].n;S.partner=null;r.r=10;r.f=Math.max(0,r.f-15);news(C('R',`${n} breaks up with you. "You were never around."`));}}
+      else if(married()&&clock()-lastI>4*86400)r.r=Math.max(30,r.r-.5);
+    }
+  }
+}
+const findCarModel=w=>{w=norm(w).trim();if(!w)return null;return Object.keys(CARS).find(k=>norm(k)===w)||Object.keys(CARS).find(k=>norm(k).startsWith(w))||null;};
+const TRAFFIC=['You hit every red light on the way.','A bus cuts you off. You let it go.','You find a perfect parking spot. A small miracle.','Someone honks at you for no reason. You honk back for no reason.','You sing along to the radio at a stoplight. Someone sees.','A pigeon refuses to move. You wait. The pigeon wins.'];
+
+// Jobs. need: gear slot; addr: needs an address; home: min housing tier; clean: needs a shower (gym or a home);
+// flag: something you must be given first; boots: must wear work boots; formal: must wear a tailored suit. room 'HOME' means wherever you live.
+const ACTS={
+  panhandle:{room:'oldtown',skill:'sales',time:5,pay:[.5,2],ing:'panhandling',
+    lines:['A businessman drops a quarter without looking up.','Someone hands you a dollar and half a sandwich.','A tourist takes your photo and tips you for it.','A kid gives you a sticker. Not money, but nice.','A woman gives you a five and says "get a job". You plan to.']},
+  cans:{room:'railyard',skill:'hustle',time:8,pay:[1,2.5],ing:'collecting cans',
+    lines:['You fill a trash bag with cans and cash them in.','You find a crate of bottles behind a boxcar.','You beat a rival can collector to a recycling bin.','The recycling clerk nods. You are a regular now.']},
+  scrap:{room:'junkyard',skill:'fitness',time:14,pay:[2,5],ing:'hauling scrap',
+    lines:['You drag a rusted radiator to the scale.','You strip copper wire out of a dead washing machine.','The junkyard dog lets you pass today.','You find a bowling ball. The dealer pays for it anyway.']},
+  volunteer:{room:'soupkitchen',skill:'networking',time:10,pay:[0,0],ing:'volunteering',
+    lines:['You ladle soup for a hundred people.','You wash a mountain of trays.','A regular tells you about a job opening.','Sister Agnes calls you "a good egg". It means a lot.']},
+  dishwash:{room:'diner',skill:'hustle',clean:true,time:8,pay:[4,7],ing:'washing dishes',
+    lines:['You scrub a tower of syrupy plates.','Rosie slides you a free pancake.','A waiter splits his tips with you.','You break one glass. Rosie pretends not to see.']},
+  mow:{room:'maple_n',skill:'fitness',flag:'mower',time:12,pay:[3,6],ing:'mowing lawns',
+    lines:['You mow a lawn in perfect stripes.','A homeowner brings you lemonade.','You mow around a garden gnome with great respect.','A dad critiques your technique, then tips well.']},
+  labor:{room:'docks',skill:'fitness',boots:true,time:8,pay:[6,10],ing:'unloading cargo',
+    lines:['You haul crates until your arms go numb.','The foreman nods at you. High praise.','You unload a container of rubber ducks.','You get paid in cash, counted twice.']},
+  gut:{room:'fishmarket',skill:'hustle',boots:true,time:9,pay:[7,11],ing:'cleaning fish',
+    lines:['You clean a crate of cod. You will smell like it for days.','A fishmonger teaches you a faster cut.','A seagull steals a fish. You let it go.','You fillet a swordfish. The crowd applauds.']},
+  deliver:{room:'gighub',skill:'hustle',need:'vehicle',time:6,pay:[5,10],ing:'making deliveries',
+    lines:['You drop off a pizza. Five stars.','You deliver a mystery box to a nervous man.','You hand off a package and get a tip.','You deliver 40 lbs of cat litter up four flights of stairs.']},
+  wrench:{room:'gas',skill:'mechanics',boots:true,time:9,pay:[8,13],ing:'wrenching in Sal\'s garage',
+    lines:['You change the oil on a minivan.','You replace a set of brake pads. Sal grunts approval.','You find a family of mice living in an air filter. You relocate them.','You diagnose a rattle in ten seconds. Sal pretends not to be impressed.','You rotate four tires and one tire rotates you.']},
+  restore:{room:'junkyard',skill:'mechanics',boots:true,req:{mechanics:5},time:30,pay:[30,70],ing:'flipping junk cars',
+    lines:['You rebuild a rusted coupe and Big Earl buys it, no questions asked.','You get a dead pickup running again and sell it to a farmer.','You swap the engine in a junked sedan. It purrs. You sell it.','You restore a hatchback with three different colored doors. Somebody loves it.']},
+  rideshare:{room:'plaza',skill:'driving',car:true,time:8,pay:[10,22],ing:'driving for a rideshare app',
+    lines:['You drive a tourist to the boardwalk. Five stars.','A passenger tells you their whole life story. Tips well.','You drive a nervous intern to a job interview.','A drunk finance guy offers you stock tips. You decline.','Your passenger falls asleep. You let them.']},
+  assembly:{room:'factory',skill:'fitness',addr:true,time:9,pay:[9,14],ing:'working the bottling line',
+    lines:['Ten thousand bottles pass you. You remember none of them.','The line jams. You fix it. The manager notices.','You get a free soda. It is warm.']},
+  busk:{room:'boardwalk',skill:'sales',need:'guitar',time:8,pay:[3,12],ing:'busking',
+    lines:['You play a sea shanty. Tourists sing along.','A kid dances to your song. The parents tip.','You play your one song again. It still works.','A couple asks for a love song. You make one up.']},
+  workout:{room:'gym',skill:'fitness',member:true,time:8,pay:[0,0],ing:'working out',
+    lines:['You hit a personal best.','You do burpees. You regret burpees.','You run on the treadmill to nowhere, efficiently.','You take a hot shower afterward. Luxury.']},
+  study:{room:'univ',skill:'knowledge',time:8,pay:[0,0],ing:'studying',
+    lines:['You read about supply and demand.','You read "The Lean Startup" and feel very lean.','You study accounting. Debits on the left. You think.','You learn what EBITDA stands for. Then forget.']},
+  tutor:{room:'quad',skill:'knowledge',req:{knowledge:5},time:10,pay:[15,30],ing:'tutoring',
+    lines:['You explain compound interest to a freshman. Their eyes light up.','You help a student cram for finals.','A student pays you in cash and gratitude.']},
+  freelance:{room:'cafe',skill:'design',need:'laptop',addr:true,time:10,pay:[12,28],ing:'freelancing',
+    lines:['You design a logo for a dog bakery.','You redo a menu for the third time. The client wants it "more pop".','You finish a website mockup. The client loves it.','You design a wedding invitation in Comic Sans, by request.']},
+  network:{room:'cafe',skill:'networking',addr:true,time:9,pay:[0,0],ing:'networking',
+    lines:['You trade business cards with a "visionary".','You listen to a pitch for Uber, but for ladders.','You make a genuine connection. Rare.','Someone adds you on LinkedIn mid-conversation.']},
+  coldcall:{room:'tower',skill:'sales',need:'phone',addr:true,time:7,pay:[25,70],ing:'cold calling',lines:[]},
+  code:{room:'tower',skill:'coding',need:'laptop',addr:true,time:12,pay:[20,45],ing:'coding contracts',req:{knowledge:3},
+    lines:['You fix a bug that was holding up a launch.','You ship a feature. Nobody notices, which means it works.','You write an app that tells you whether it is Tuesday.','You refactor legacy code and stare into the abyss.']},
+  research:{room:'exchange',skill:'investing',tool:'terminal',time:10,pay:[0,0],ing:'researching stocks',
+    lines:['You read a 10-K filing cover to cover.','You build a spreadsheet with 400 tabs.','You watch the tape. The tape watches back.','You chart a pattern called "the double hamburger".']},
+  golf:{room:'club',skill:'networking',formal:true,home:4,time:12,pay:[0,0],ing:'golfing with executives',
+    lines:['You let a CEO win. He remembers your name.','You sink a long putt. A banker asks for your card.','Talk on the 9th hole turns to a merger.','You lose a ball in the pond. A hedge fund manager lends you one.']},
+  manage:{room:'HOME',skill:'management',home:2,time:10,pay:[0,0],ing:'managing your businesses',
+    lines:['You review the books and trim waste.','You hold a meeting that could have been an email.','You fix the schedule for next week.','You negotiate a better supplier deal.']},
+};
+const ALIAS={beg:'panhandle',recycle:'cans',collect:'cans',junk:'scrap',dishes:'dishwash',wash:'dishwash',lawn:'mow',lawns:'mow',mowing:'mow',work:'labor',haul:'labor',fish:'gut',gig:'deliver',uber:'rideshare',taxi:'rideshare',mechanic:'wrench',flip:'restore',salvage:'restore',factory:'assembly',play:'busk',sing:'busk',perform:'busk',lift:'workout',exercise:'workout',train:'workout',read:'study',learn:'study',teach:'tutor',call:'coldcall',mingle:'network',program:'code',design:'freelance',analyze:'research'};
+
+const NPCS={
+  pete:{n:'Old Pete',room:'overpass',talk(){
+    if(netWorth()>=1e6)return say(this,'A millionaire, from right here under this bridge. Spare a dollar for old times?');
+    if(lookScore()>=3.5)return say(this,pick(['Fancy threads! You going to a wedding or a funeral?','Look at you, all dressed up. Don\'t forget where you came from.']));
+    if(tier()>=1)return say(this,pick(['Look at you, with a door and everything. Don\'t forget us down here.','Rent\'s a monster. Keep feeding it or it eats you.']));
+    if(!S.flags.pete){S.flags.pete=1;return say(this,'New here? Cans at the Rail Yard, just east, pay a little. The junkyard south pays more if your back can take it. And Sister Agnes up the road feeds anybody.');}
+    say(this,pick(['Office folks in Old Town Square give more on paydays.','Rosie at the diner hires anyone who\'s clean. Gym on Elm Street has showers.','Mrs. Alvarez on Elm Street has a lawn mower she can\'t push anymore.','Lucky\'s Pawn sells used boots cheap. Docks pay real money if you\'ve got boots.','Get yourself an address. Changes everything.']));}},
+  agnes:{n:'Sister Agnes',room:'soupkitchen',talk(){
+    if(!S.flags.agnes){S.flags.agnes=1;earn(5);return say(this,'Eat something, child.')+out(C('G','She hands you a bowl of stew and a five-dollar bill. +$5.00'));}
+    say(this,pick(['Volunteering opens doors. Half this city\'s bosses ate at my table once.','Pride is expensive. Soup is free.','Come help on the line when you can. People remember who showed up.']));}},
+  rosie:{n:'Rosie',room:'diner',talk(){
+    if(!isClean())return say(this,'No offense, hon, but you can\'t wash my dishes smelling like that. Get a shower first. The gym on Elm Street has \'em, or get yourself a room.');
+    say(this,pick(['Apron\'s on the hook, dishes are in the sink, pay\'s in cash. (type dishwash)','Everybody starts at the sink. I did.','You want a pancake? You look like you want a pancake.']));}},
+  alvarez:{n:'Mrs. Alvarez',room:'elm_n',talk(){
+    if(!S.flags.mower){S.flags.mower=1;say(this,'My knees can\'t push that mower anymore, and the whole of Maple Avenue needs mowing. Take it. Tell them Rosa sent you. Bring it back clean someday.');
+      return out(C('M','Mrs. Alvarez lends you her lawn mower. You can now mow lawns on Maple Avenue (east of the gym).'));}
+    say(this,pick(['Keep that mower oiled, mijo.','My grandson says you should buy index funds. I don\'t know what that means.','You look thinner. Here, take a tamale.']));}},
+  lucky:{n:'Lucky',room:'pawn',talk(){say(this,pick(['Everything\'s used. Nothing\'s stolen. Mostly. (type shop)','Boots, bikes, phones, laptops, guitars. All a third off the mall price.','I knew a guy who bought a guitar here and ended up famous. Or arrested. One of those.']));}},
+  marge:{n:'Marge',room:'thrift',talk(){say(this,pick(['Everything here had a life before you. Give it a good second one.','Work boots, $39. Nobody ever got turned away from the docks in boots.','Dress for the job you want, hon. Rags for begging, a blazer for the office.','That blazer in the back? Belonged to a banker. Or a magician. Hard to say.']));}},
+  etienne:{n:'Étienne',room:'boutique',talk(){
+    if(lookScore()<2.5)return say(this,'Are you lost? The thrift shop is... very far from here. Come back when you look at least smart.');
+    say(this,pick(['Ah. Someone with taste. Finally.','The country club requires a tailored suit. It is not negotiable. Like my prices.','Diamond cufflinks. Ms. Sterling owns the other pair.','You are standing near the cashmere. Breathe on it gently.']));}},
+  earl:{n:'Big Earl',room:'motors',talk(){say(this,pick(['Every car on this lot was driven by a little old lady, to church, on Sundays. Every single one.','Beater sedan, fifteen hundred. Runs great. Mostly runs.','You\'ll want a license to drive it off the lot legal-like. DMV\'s right next door, west.','New cars are in the showroom. Smell that? That\'s financing.']));}},
+  sloane:{n:'Sloane',room:'prestige',talk(){
+    if(lookScore()<3.5)return out(C('d','Sloane glances at your outfit and goes back to her phone. (Look sharp to be served here.)'));
+    say(this,pick(['The supercar? Excellent choice. Shall I have the seats stitched with your initials?','Our clients don\'t ask about mileage. Or price.','The limousine comes with a minibar. The minibar comes with a smaller minibar.']));}},
+  sal:{n:'Sal',room:'gas',talk(){
+    if(S.flags.garage)return say(this,pick(['Partner! Your cut\'s in the account. Like clockwork.','Business is good. People keep driving like maniacs.']));
+    if(lvl('mechanics')>=15&&!S.offer){
+      const cost=20000;say(this,'You\'re the best wrench I\'ve ever had. I\'m getting old. Buy in, and a share of this garage is yours. Twenty grand.');
+      S.offer={t:`Buy a share of Sal's garage for ${$$(cost)}. It pays you every hour, forever.`,until:clock()+60,go(){if(S.cash<cost){out(C('y',`You need ${money(cost)}.`));return false;}S.cash-=cost;S.flags.garage=1;out(C('G','You and Sal shake on it with greasy hands. You own part of Gas-N-Go.'));}};
+      return out(C('M','[OFFER] ')+S.offer.t+C('w','  accept')+' or '+C('w','decline')+C('d',' (60s)'));}
+    if(lvl('mechanics')<5&&!S.flags.salTip){S.flags.salTip=1;return say(this,'Need work? Boots on, grab a wrench. Type wrench. I pay fair, and you\'ll learn.');}
+    if(lvl('mechanics')>=5&&!S.flags.salFlip){S.flags.salFlip=1;return say(this,'You\'ve got the hands for it now. The junkyard\'s full of cars that just need love. Fix \'em up and Earl will buy \'em.');}
+    say(this,pick(['Gas is $3.50 a gallon. Repairs depend on how bad you treated her.','That beater\'s check-engine light? Put tape over it. That\'s what I do.','Tow\'s $120 from anywhere in the city. I don\'t ask how it got there.','Park downtown and you\'ll get tickets. Park on Skid Row overnight and you might not have a car.']));}},
+  doris:{n:'Doris',room:'dmv',talk(){
+    if(S.license)return say(this,'You already have a license. Please stop coming here. Please.');
+    say(this,pick([`Driving test is ${money(DMV_FEE)}. Proof of address required. Type license when you're ready.`,'Take a number. It\'s 47. It\'s always 47.','Study the handbook at the library if you\'re nervous. Or don\'t. I\'m not your mother.']));}},
+  dana:{n:'Dana the realtor',room:'mainst',talk(){say(this,pick(['Every place for rent in the city is in my book. Type housing, then go see a place and rent it there.','Location, location, location. The Harbor is cheap, Riverside has the views.','An address is the first rung of the ladder. The room above the laundromat is a steal.']));}},
+  okafor:{n:'Professor Okafor',room:'quad',talk(){
+    if(lvl('knowledge')<5)return say(this,'Study at the library next door. When you really know your stuff, knowledge 5, come tutor my freshmen. I pay.');
+    say(this,'My freshmen need you. The pay is decent and the gratitude is real. (type tutor)');}},
+  kyle:{n:'Kyle',room:'cafe',talk(){say(this,pick(['It\'s like Uber, but for other apps.','I\'m pre-revenue. Pre-product, too. Very early.','Want to invest? No? Cool, cool. Totally cool.','My app has six users. Four are my mom\'s phones.']));}},
+  gus:{n:'Gus Ruiz',room:'maple_s',talk(){say(this,pick(['I started with one car wash. Now I have ninety. You need management 3 for that permit, kid.','Hire a manager the day you can afford one. A manager doubles everything.','Ten of anything doubles your income. Twenty-five doubles it again. Scale!']));}},
+  brenda:{n:'Brenda',room:'riverwalk',talk(){say(this,pick(['I\'m in accounting. Here\'s free advice: never carry debt you can\'t cover in a day.','Stocks go up, stocks go down. Businesses pay every second.','Buy the condo when the rent stops hurting. Not before.']));}},
+  mo:{n:'Captain Mo',room:'pier',talk(){say(this,pick(['Ferry runs to Gull Island, just south. Island\'s for rent, if you\'ve got three billion lying around.','Forty years on this ferry. Seen fortunes made and lost on the crossing.']));}},
+  chad:{n:'Chad Wellington III',room:'wellington',talk(){
+    const nw=netWorth();
+    if(nw<1e9&&S.cars.some(c=>CARS[c.m].style>=5))return say(this,pick(['Nice car. Is it a rental?','My third-favorite car is that same car. In a nicer color.']));
+    if(nw<1e9&&lookScore()>=4.5)return say(this,'Is that from Maison Lumière? Ugh. Fine. You can stand there. Not too close.');
+    if(nw<1e6)return say(this,'Ew. Who let you up the hill? Security!');
+    if(nw<1e9)return say(this,'Oh, you\'re new money. That\'s adorable. My great-grandfather was new money once.');
+    say(this,'How are you richer than me? Daddy is going to be so upset.');}},
+  victoria:{n:'Victoria Sterling',room:'sterling',talk(){
+    const nw=netWorth();
+    if(nw<1e8)return out(C('d','A guard steps out of the gatehouse: "Ms. Sterling receives guests worth one hundred million dollars or more. Good day."'));
+    if(nw<1e9)return say(this,'You remind me of me, forty years ago. Diversify. And buy the bank before it buys you.');
+    if(!S.flags.victoria){S.flags.victoria=1;say(this,'Welcome to the club. Few people climb all the way from the bottom. Fewer stay up here.');return out(C('Y','She hands you a gold card engraved with your name. You are one of them now.'));}
+    say(this,'Bored yet? The interesting part is doing it twice. Sell out and climb again.');}},
+};
+Object.assign(NPCS,{
+  hank:{n:'Foreman Hank',room:'docks',talk(){say(this,pick(['Boots on, back straight, crates off the boat. That\'s the job. (type labor)','Thirty years on these docks. My knees remember every one.','I respect a worker who speaks up. Can\'t stand a mouse.']));}},
+  mei:{n:'Mei Chen',room:'fishmarket',talk(){say(this,pick(['Fish don\'t wait and neither do I. Grab a knife. (type gut)','My grandmother ran this stall. I run it better. Don\'t tell her.','The people I trust here, I\'ve known for years. Trust takes time.']));}},
+  dez:{n:'Dez the dispatcher',room:'gighub',talk(){say(this,pick(['Got wheels? Got orders. (type deliver)','The app says I\'m a "logistics coordinator." I\'m a guy with a headset.','Fastest courier gets the best routes. Simple as that.']));}},
+  pruitt:{n:'Mr. Pruitt',room:'factory',talk(){say(this,pick(['The line runs at six. Not six-oh-one. (type assembly, if you have an address)','I keep a log of every shift every worker has ever done. It is my favorite book.','Reliability, young person. Reliability is everything.']));}},
+  janet:{n:'Janet Kwan',room:'tower',talk(){say(this,pick(['Phones ring, you close. Phones don\'t ring, you call. (type coldcall)','Nobody ever got promoted by waiting politely.','I closed my first deal at nineteen. On a pay phone. Uphill.']));}},
+  priya:{n:'Priya',room:'tower',talk(){say(this,pick(['Contracts are on the board. Ship clean code and I keep sending them. (type code)','I don\'t care how clever you are. I care that you ship, every week.','Our office has a kombucha tap. Nobody knows who installed it.']));}},
+});
+function say(npc,t){out(`${C('w',npc.n)} says, "${esc(t)}"`);return '';}
+
+const BIZ=[
+  {id:'lemonade stand',c:25,i:0.4,req:{}},
+  {id:'vending machine',c:300,i:2.5,req:{}},
+  {id:'food truck',c:2500,i:16,req:{hustle:5}},
+  {id:'car wash',c:15000,i:80,req:{management:3}},
+  {id:'coffee shop',c:80000,i:360,req:{management:6}},
+  {id:'fitness studio',c:400000,i:1600,req:{management:8,fitness:10}},
+  {id:'restaurant',c:2e6,i:7500,req:{management:12}},
+  {id:'software company',c:1.2e7,i:38000,req:{coding:15,management:12}},
+  {id:'real estate firm',c:8e7,i:2.1e5,req:{investing:15,management:15}},
+  {id:'shipping line',c:6e8,i:1.3e6,req:{management:20}},
+  {id:'bank',c:5e9,i:9e6,req:{investing:25,management:25}},
+];
+const MILESTONES=[10,25,50,100,200,300,400];
+const STOCKS=[
+  {s:'PEAR',n:'Pear Computer',p:180,v:.02},
+  {s:'GLOBO',n:'Globomart Retail',p:55,v:.015},
+  {s:'FIZZ',n:'Fizzco Beverages',p:42,v:.012},
+  {s:'OILY',n:'Oily Petroleum',p:90,v:.025},
+  {s:'RKT',n:'Rocketship Aerospace',p:12,v:.05},
+  {s:'MEME',n:'MemeStonk Holdings',p:4,v:.09},
+];
+const TITLES=[[0,'Homeless'],[100,'Getting By'],[1000,'Working Stiff'],[1e4,'Side Hustler'],[1e5,'Small Business Owner'],[1e6,'Millionaire'],[1e7,'Executive'],[1e8,'Tycoon'],[1e9,'Billionaire'],[1e11,'Titan of Industry']];
+
+// ================= state =================
+const SAVE_KEY='bootstrap-city-save-v2';
+function fresh(keep){
+  return Object.assign({name:null,room:'overpass',homeProp:null,cash:0,debt:0,biz:{},mgr:{},shares:{},costBasis:{},
+    stocks:STOCKS.map(s=>({s:s.s,p:s.p,last:s.p,trend:0,hint:0})),
+    skills:{},gear:{},flags:{},act:null,prog:0,fx:[],news:[],offer:null,nextEvent:300,legacy:0,billionaire:false,millionaire:false,gym:false,ins:{health:false},own:null,hpi:1,travel:null,rel:{},jobs:{},partner:null,gifts:{},cars:[],license:false,wardrobe:STARTER_CLOTHES.slice(),worn:{top:'stained t-shirt',outer:null,legs:'torn jeans',feet:'worn-out sneakers',extra:null},outfits:{},
+    stats:{earned:0,passive:0,played:0,born:Date.now(),best:0,sellouts:0,evictions:0,taxes:0,bills:0},last:Date.now()},keep||{});
+}
+let S=fresh();
+const lvl=sk=>(S.skills[sk]&&S.skills[sk].l)||1;
+const xpNeed=l=>Math.floor(40*Math.pow(l,1.7));
+const gearT=slot=>S.gear[slot]||0;
+const gearB=slot=>{const t=gearT(slot);return t?GEAR[slot][t].b:1;};
+const legacyMult=()=>1+S.legacy*0.1;
+const discount=()=>Math.min(.4,(lvl('networking')-1)*.01);
+const fee=()=>Math.max(.001,.01-(lvl('investing')-1)*.0004);
+const findStock=s=>S.stocks.find(x=>x.s===s.toUpperCase());
+const stockInfo=s=>STOCKS.find(x=>x.s===s);
+const clock=()=>S.stats.played;
+const prop=()=>S.homeProp?PROPS[S.homeProp]:null;
+const tier=()=>prop()?prop().tier:0;
+const homeRoom=()=>prop()?prop().room:'overpass';
+const homeName=()=>prop()?prop().n:'a cardboard box under the overpass';
+const share=()=>married()?.5:1;
+const homeVal=()=>prop()&&prop().sale?prop().sale*(S.hpi||1):0;
+const rentPS=()=>prop()&&!S.own?prop().rent/K:0;
+const utilPS=()=>prop()&&!prop().utilIncl?UTIL[prop().tier]/3600:0;
+const taxPS=()=>S.own?homeVal()*TAX_PER_DAY/86400:0;
+const mortPS=()=>S.own&&S.own.bal>0?S.own.pay:0;
+const housingPS=()=>(rentPS()+utilPS()+taxPS()+mortPS())*share();
+const rent=()=>rentPS()*share();
+const GYM_FEE=40,GYM_DUES=.01/K;
+const dues=()=>S.gym&&!S.biz['fitness studio']?GYM_DUES:0;
+const upkeep=()=>housingPS()+dues();
+const isClean=()=>S.gym||tier()>=1;
+const actRoom=a=>ACTS[a].room==='HOME'?homeRoom():ACTS[a].room;
+const wornStyle=k=>S.worn[k]&&CLOTHES[S.worn[k]]?CLOTHES[S.worn[k]].style:0;
+function upperStyle(){const t=wornStyle('top');return S.worn.outer&&CLOTHES[S.worn.outer]?Math.min(6,t*.4+wornStyle('outer')*.6+.25):t;}
+function lookScore(){return Math.min(6,(upperStyle()+wornStyle('legs')+wornStyle('feet'))/3+wornStyle('extra')*.25);}
+function lookName(){const v=lookScore();return LOOKS.find(([t])=>v<t)[1];}
+const wearingBoots=()=>!!(S.worn.feet&&CLOTHES[S.worn.feet]&&CLOTHES[S.worn.feet].work);
+const bootSpeed=()=>wearingBoots()?(CLOTHES[S.worn.feet].speed||1):1;
+const ownsBoots=()=>S.wardrobe.some(c=>CLOTHES[c]&&CLOTHES[c].work);
+const wearingFormal=()=>!!(S.worn.top&&CLOTHES[S.worn.top]&&CLOTHES[S.worn.top].formal);
+const panMult=()=>Math.max(.3,1.4-.25*lookScore());
+const dressMult=()=>Math.max(.7,1+.08*(lookScore()-2));
+const carHere=()=>S.cars.find(c=>c.room===S.room)||null;
+const usableCar=()=>S.cars.find(c=>c.room===S.room&&c.cond>0&&c.fuel>=CARS[c.m].use)||null;
+const deliverSpeed=()=>Math.max(gearT('vehicle')?gearB('vehicle'):0,usableCar()?CARS[usableCar().m].spd:0)||1;
+const carValue=()=>S.cars.reduce((a,c)=>a+CARS[c.m].p*.5*Math.max(.1,c.cond/100),0);
+const tankPct=c=>Math.round(c.fuel/CARS[c.m].tank*100);
+function carStatus(c){return C('d',`(${CARS[c.m].elec?'charge':'gas'} ${tankPct(c)}%, condition ${Math.round(c.cond)}%${c.cond<=0?', BROKEN DOWN':''})`);}
+function burn(c,blocks,wearMult){const M=CARS[c.m];c.fuel=Math.max(0,c.fuel-M.use*blocks);c.cond=Math.max(0,c.cond-M.wear*blocks*wearMult*(1-.01*(lvl('driving')-1))*Math.max(.5,1-.015*(lvl('mechanics')-1)));}
+function fine(amount,why){const f=Math.min(amount,Math.max(0,S.cash));S.cash-=f;out(C('R',why+(f?` Fine: -${money(f)}.`:' You can\'t pay, so they let you off with a warning.')));}
+function carHourly(){
+  for(const c of S.cars.slice()){
+    if(prop()&&c.room===homeRoom())continue;
+    const d=ROOMS[c.room].dist;
+    if(d==='Downtown'&&Math.random()<.25){const f=Math.min(45,Math.max(0,S.cash));S.cash-=f;news(`Your ${c.m} gets a parking ticket on ${rn(c.room)}. ${C('R','-'+money(f))}`);}
+    if(d==='Skid Row'&&S.room!==c.room&&fr('pete')<2&&CARS[c.m].p>=3000&&Math.random()<.01){S.cars.splice(S.cars.indexOf(c),1);const pay=c.ins?CARS[c.m].p*.8:0;if(pay)earn(pay);news(C('R',`Your ${c.m} was stolen from ${rn(c.room)}!`)+(pay?` Insurance pays you ${$$(pay)}.`:C('d',' It was not insured.')));}
+  }
+}
+
+// ---------- business strategy ----------
+// Each kind of business has a price level, a reputation, quality and efficiency upgrades, ad campaigns and rivals.
+const PRICES={
+  budget:  {inc:.9, opex:1.1, rep:8,  d:'more customers, thin margins; wins in a recession'},
+  standard:{inc:1,  opex:1,   rep:0,  d:'the safe middle'},
+  premium: {inc:1.25,opex:.95,rep:-5, need:60,low:.9, d:'fat margins, if your reputation is 60+'},
+  luxury:  {inc:1.6, opex:.9, rep:-10,need:80,low:.75,d:'huge margins for a reputation of 80+; booms love it, recessions hate it'},
+};
+const SYNERGIES=[
+  {a:'lemonade stand',b:'coffee shop',boost:{'lemonade stand':1.25},d:'your coffee shops supply the lemonade stands'},
+  {a:'vending machine',b:'fitness studio',boost:{'vending machine':1.3},d:'a vending machine in every gym'},
+  {a:'food truck',b:'restaurant',boost:{'food truck':1.25},d:'restaurant kitchens prep for the food trucks'},
+  {a:'coffee shop',b:'restaurant',boost:{'coffee shop':1.1,'restaurant':1.1},d:'shared suppliers and cross-promotion'},
+  {a:'car wash',b:'real estate firm',boost:{'car wash':1.2},d:'car washes on lots you already own'},
+  {a:'software company',b:'bank',boost:{'software company':1.15,'bank':1.15},d:'your own fintech'},
+  {a:'real estate firm',b:null,opexAll:.9,d:'you own the buildings: every business pays 10% less to run'},
+  {a:'shipping line',b:null,opexFood:.85,d:'cheap freight: food businesses pay 15% less to run'},
+];
+const FOOD_BIZ={'lemonade stand':1,'food truck':1,'coffee shop':1,'restaurant':1};
+const SYN_MIN=5; // locations of each side needed for a synergy
+function strat(id){S.bstrat=S.bstrat||{};return S.bstrat[id]||(S.bstrat[id]={price:'standard',q:0,e:0,rep:50,strain:0,ad:-1e9,rival:0});}
+const econ=()=>{let r='normal';for(const f of S.fx)if(f.until>clock()&&f.k==='all'){if(f.m<=.75)r='recession';else if(f.m>=1.3&&r!=='recession')r='boom';}return r;};
+function priceInc(b){const st=strat(b.id),P=PRICES[st.price]||PRICES.standard,e=econ();let m=P.need&&st.rep<P.need?P.low:P.inc;
+  if(e==='recession')m*=({budget:1.4,premium:.8,luxury:.6}[st.price]||1);if(e==='boom')m*=({luxury:1.3,budget:.9}[st.price]||1);return m;}
+const repMult=b=>.7+strat(b.id).rep*.006;
+function synergyOn(x){return (S.biz[x.a]||0)>=SYN_MIN&&(!x.b||(S.biz[x.b]||0)>=SYN_MIN);}
+function synergyInc(b){let m=1;for(const x of SYNERGIES)if(x.boost&&x.boost[b.id]&&synergyOn(x))m*=x.boost[b.id];return m;}
+function synergyOpex(b){let m=1;for(const x of SYNERGIES)if(synergyOn(x)){if(x.opexAll)m*=x.opexAll;if(x.opexFood&&FOOD_BIZ[b.id])m*=x.opexFood;}return m;}
+const diversity=()=>BIZ.filter(b=>(S.biz[b.id]||0)>=10).length;
+const diversityMult=()=>1+.04*Math.max(0,diversity()-1);
+const rivalMult=b=>strat(b.id).rival>clock()?(strat(b.id).price==='budget'?.9:.75):1;
+function stratMult(b){return priceInc(b)*repMult(b)*synergyInc(b)*rivalMult(b);}
+function opexMult(b){const st=strat(b.id);return (PRICES[st.price]||PRICES.standard).opex*Math.pow(.88,st.e)*synergyOpex(b);}
+function repTarget(b){const st=strat(b.id);return Math.max(0,Math.min(100,50+8*st.q+(S.mgr[b.id]?8:0)+(PRICES[st.price]||PRICES.standard).rep-st.strain));}
+function stratTick(){ // once a game minute
+  for(const b of ownedBiz()){const st=strat(b.id),t=repTarget(b);st.rep+=(t-st.rep)*.02;st.strain*=.9983;if(st.strain<.05)st.strain=0;}
+}
+function upgradeCost(b,kind){const st=strat(b.id),L=kind==='quality'?st.q:st.e;return b.c*Math.max(1,S.biz[b.id]||0)*(kind==='quality'?.6:.3)*Math.pow(1.8,L);}
+function adCost(b){return Math.max(20,bizRate(b)*3600);}
+function fxMult(key){let m=1;for(const f of S.fx)if(f.until>clock()&&(f.k===key||f.k==='all'))m*=f.m;return m;}
+function bizCost(b,owned){return b.c*Math.pow(1.13,owned)*(1-discount())*(1+.1*((S.bstrat&&S.bstrat[b.id]&&S.bstrat[b.id].q)||0));}
+function mileMult(n){let m=1;for(const x of MILESTONES)if(n>=x)m*=2;return m;}
+function bizRate(b){const n=S.biz[b.id]||0;if(!n)return 0;return b.i/K*n*mileMult(n)*(S.mgr[b.id]?2:1)*(1+(lvl('management')-1)*.03)*legacyMult()*fxMult(b.id)*(fr('victoria')>=3?1.1:fr('victoria')>=2?1.05:1)*stratMult(b)*diversityMult();}
+const GARAGE_RATE=60; // base income of a share in Sal's garage, before the K slowdown
+function income(){return BIZ.reduce((a,b)=>a+bizRate(b),0)+(S.flags&&S.flags.garage?GARAGE_RATE/K*(1+(lvl('management')-1)*.03)*legacyMult()*fxMult('all'):0);}
+// ---------- the cost of living ----------
+const LIVING=[0,1,2.5,5,10,40,300,1500]; // food and living, $ per hour, by home tier (the homeless eat free at St. Agnes)
+const HEALTH_PREM=2;                     // health insurance, $ per hour
+const OPEX=.35,MGR_WAGE=4;               // each location costs 35% of its base income to run; a manager earns 4 locations' base income
+const CAR_REG=.005,CAR_INS=.015;         // per day, as a share of the car's price
+const CASH_JOBS={panhandle:1,cans:1,scrap:1,volunteer:1,dishwash:1,mow:1,labor:1,gut:1,busk:1}; // paid in cash, never taxed
+const TAX_BRACKETS=[[1000,.10],[10000,.15],[100000,.22],[1e6,.30],[Infinity,.37]];             // by business profit per hour
+function opexPS(){let c=0;for(const b of BIZ){const n=S.biz[b.id]||0;if(n)c+=b.i/K*n*OPEX*opexMult(b);}return c;}
+function wagesPS(){let c=0;for(const b of BIZ)if(S.biz[b.id]&&S.mgr[b.id])c+=b.i/K*MGR_WAGE;return c;}
+function bizCostsPS(){return opexPS()+wagesPS();}
+function taxRate(){const hr=Math.max(0,income()-bizCostsPS())*3600;let r=.37;for(const[t,x]of TAX_BRACKETS)if(hr<t){r=x;break;}return Math.max(.05,r-(lvl('investing')-1)*.005);}
+function bizTaxPS(){return Math.max(0,income()-bizCostsPS())*taxRate();}
+function afterTax(a,pay){if(CASH_JOBS[a]||pay<=0)return pay;const t=pay*taxRate();S.stats.taxes=(S.stats.taxes||0)+t;return pay-t;}
+function livingPS(){return LIVING[tier()]/3600;}
+function carRegPS(c){return CARS[c.m].p*CAR_REG/86400;}
+function carInsPS(c){return c.ins?CARS[c.m].p*CAR_INS/86400:0;}
+function insurancePS(){return (S.ins&&S.ins.health?HEALTH_PREM/3600:0)+S.cars.reduce((a,c)=>a+carInsPS(c),0);}
+function registrationPS(){return S.cars.reduce((a,c)=>a+carRegPS(c),0);}
+function anyInsured(){return !!((S.ins&&S.ins.health)||S.cars.some(c=>c.ins));}
+function lapseInsurance(){S.ins.health=false;for(const c of S.cars)c.ins=false;out(C('R','*** Your insurance payments bounced. Your policies have lapsed. ***'));}
+function personalBillsPS(){return housingPS()+dues()+livingPS()+insurancePS()+registrationPS();}
+function netPS(){return income()-bizCostsPS()-bizTaxPS()-personalBillsPS();}
+function jobPS(){return S.act&&!S.travel&&!blocker(S.act)?rateFor(S.act)/3600:0;}
+function bizValue(){let v=0;for(const b of BIZ){const n=S.biz[b.id]||0;for(let k=0;k<n;k++)v+=b.c*Math.pow(1.13,k)*.5;}return v;}
+function stockValue(){return S.stocks.reduce((a,x)=>a+(S.shares[x.s]||0)*x.p,0);}
+function homeValue(){return !prop()?0:S.own?homeVal()-S.own.bal:prop().cost*.5;}
+function netWorth(){return S.cash+bizValue()+stockValue()+homeValue()+carValue()-S.debt;}
+function creditLimit(){return tier()<1?0:Math.floor((200+Math.max(0,S.cash+bizValue()+stockValue()+homeValue())*.3)*(1+.05*lookScore())*(fr('gus')>=3?2:fr('gus')>=2?1.5:1));}
+function title(){let t=TITLES[0][1];const nw=netWorth();for(const[n,x]of TITLES)if(nw>=n)t=x;if(tier()===0&&t!=='Homeless'&&nw<1e4)t='Homeless '+t;return t;}
+function earn(n){S.cash+=n;if(n>0)S.stats.earned+=n;}
+function meets(req){return Object.entries(req).every(([k,v])=>lvl(k)>=v);}
+function reqText(req){return Object.entries(req).map(([k,v])=>C(lvl(k)>=v?'g':'r',`${k} ${v}`)).join(', ');}
+
+function gainXp(sk,n){
+  const s=S.skills[sk]||(S.skills[sk]={l:1,x:0});
+  s.x+=n*(1+(lvl('knowledge')-1)*0.03)*legacyMult()*(1+tier()*.05)*relXpMult(sk);
+  while(s.x>=xpNeed(s.l)){
+    s.x-=xpNeed(s.l);s.l++;
+    out(C('Y',`*** Your ${sk} skill is now level ${s.l}! ***`));
+    for(const b of BIZ)if(b.req[sk]&&meets(b.req)&&!S.biz[b.id])out(C('M',`You now qualify to open a ${b.id}. (City Hall)`));
+    for(const[a,A]of Object.entries(ACTS))if(A.req&&A.req[sk]===s.l)out(C('M',`You can now ${a} at ${rn(actRoom(a))}.`));
+  }
+}
+
+// ================= activities =================
+function actName(){return S.act?ACTS[S.act].ing:'idle';}
+function actTime(a){const A=ACTS[a];const slot=A.need||A.tool;const sp=(A.need==='vehicle'?deliverSpeed():slot?gearB(slot):1)*(A.boots?bootSpeed():1)*(1+0.03*(lvl(A.skill)-1))*(1+0.01*(lvl('fitness')-1));return Math.max(1,A.time*K/sp);}
+function stopAct(msg){if(msg)out(msg);S.act=null;S.prog=0;}
+function payFor(A){const L=lvl(A.skill),a=Object.keys(ACTS).find(k=>ACTS[k]===A);return rf(A.pay[0],A.pay[1])*(1+.15*(L-1))*legacyMult()*fxMult('pay')*rankMult(a);}
+function blocker(a){
+  const A=ACTS[a];
+  if(A.member&&!S.gym)return `Members only. Type ${C('w','join')} at the front desk (${money(GYM_FEE)} sign-up, ${money(GYM_DUES*3600)}/hr dues).`;
+  if(A.flag==='mower'&&!S.flags.mower)return 'You would need a lawn mower. Maybe someone on Elm Street has one to lend.';
+  if(A.clean&&!isClean())return 'Rosie takes one sniff and shakes her head. Get a shower first: a gym membership, or a place of your own.';
+  if(A.boots&&!wearingBoots())return ownsBoots()?`The foreman points at your feet. "Boots, or go home." (${C('w','wear work boots')})`:`The foreman points at your feet. "Boots, or go home." Work boots are $39 at the thrift shop, $60 at the mall.`;
+  if(A.formal&&!wearingFormal())return `The club's dress code calls for a ${C('w','tailored suit')} or better (Maison Lumière, in Riverside).`;
+  if(A.car){const c=carHere();
+    if(!c)return S.cars.length?`Rideshare needs your car here. It's parked at ${rn(S.cars[0].room)}. (${C('w','drive plaza')} from there)`:`Rideshare needs a car. Bootstrap Motors, north of City Hall, has a beater sedan for ${money(CARS['beater sedan'].p)}.`;
+    if(!S.license)return 'Rideshare apps require a driver\'s license. (DMV, north of the diner)';
+    if(c.cond<=0)return `Your ${c.m} is broken down. Tow it to Gas-N-Go: ${C('w','tow')}.`;
+    if(c.fuel<CARS[c.m].use*2)return `Your ${c.m} is out of ${CARS[c.m].elec?'charge':'gas'}.`;}
+  if(A.need==='vehicle'&&!gearT('vehicle')&&!usableCar())return `You need a bike, a scooter, or a car parked here for deliveries. Bikes: mall ${money(GEAR.vehicle[1].p)}, used at Lucky's Pawn. Cars: Bootstrap Motors.`;
+  if(A.need&&A.need!=='vehicle'&&!gearT(A.need))return `You need ${GEAR[A.need][1].n.match(/^[aeiou]/)?'an':'a'} ${C('w',GEAR[A.need][1].n)} for that (${money(GEAR[A.need][1].p)} at the mall${A.need in PAWN_SLOTS?', less used at Lucky\'s Pawn':''}).`;
+  if(A.addr&&tier()<1)return `Nobody will hire you without an address. Rent a room first (${C('w','housing')} lists them).`;
+  if(A.home&&tier()<A.home)return a==='golf'?`Members only. The club requires a home address of ${TIER_NAME[A.home]} or better.`:`You need a home office for that: ${TIER_NAME[A.home]} or better.`;
+  if(A.req&&!meets(A.req))return `You need ${Object.entries(A.req).map(([k,v])=>k+' '+v).join(', ')} for that. Try studying at the University Library.`;
+  if(a==='manage'&&!income())return 'You have no businesses to manage yet. Open one at City Hall.';
+  if(a==='study'&&S.cash<tuition())return `Tuition is ${money(tuition())} a class${tier()<1?' (half price with financial aid)':''}. You have ${money(S.cash)}.`;
+  return null;
+}
+const PAWN_SLOTS={vehicle:1,guitar:1,phone:1,laptop:1};
+
+function finish(a){
+  const A=ACTS[a],L=lvl(A.skill);if(CAREERS[a])job(a).sh++;
+  let msg=pick(A.lines.length?A.lines:['You work.']),pay=0;
+  switch(a){
+    case 'coldcall':{
+      const ch=Math.min(.9,(.25+.02*L)*dressMult());
+      if(Math.random()<ch){pay=payFor(A);msg=pick(['You close a deal on office printers.','You sell a three-year software contract.','A dentist agrees to buy "the premium package".','You land a big account. The floor applauds.']);}
+      else msg=C('d',pick(['They hang up on you.','"Who gave you this number?"','Voicemail. Again.','They say "send me an email". You know what that means.']));
+      gainXp('sales',8+L);break;}
+    case 'network':{
+      gainXp('networking',(10+L)*dressMult());
+      if(Math.random()<.12){pay=rf(20,60)*(1+.2*L)*legacyMult();msg=C('G','A contact sends you a referral fee!');}
+      else if(Math.random()<.04&&!S.offer&&!QUIET){out(msg);offerEvent();return;}
+      break;}
+    case 'golf':{
+      gainXp('networking',(30+L*3)*dressMult());
+      if(Math.random()<.25){pay=rf(500,2000)*(1+.1*L)*legacyMult();msg=C('G','A deal struck on the back nine pays you a finder\'s fee!');}
+      else if(Math.random()<.06&&!S.offer&&!QUIET){out(msg);offerEvent();return;}
+      break;}
+    case 'rideshare':{
+      const c=carHere(),M=CARS[c.m];pay=payFor(A)*(1+.1*M.style);gainXp('driving',9+L);burn(c,2,.5);
+      if(M.style>=5)msg+=C('d',' The passenger takes a selfie in your '+c.m+'.');
+      if(c.fuel<M.use*2||c.cond<=0){pay=afterTax(a,pay);earn(pay);out(msg+' '+C('Y','+'+money(pay)));stopAct(C('y',`Your ${c.m} needs ${c.cond<=0?'a mechanic':M.elec?'a charge':'gas'}. You log off the app.`));return;}
+      break;}
+    case 'deliver':{
+      pay=payFor(A);gainXp('hustle',9+L);
+      const c=usableCar();
+      if(c&&CARS[c.m].spd>(gearT('vehicle')?gearB('vehicle'):0)){burn(c,1,.3);if(!usableCar())msg+=C('y',` Your ${c.m} is ${c.cond<=0?'broken down':'out of gas'}.`);}
+      if(!gearT('vehicle')&&!usableCar()){pay=afterTax(a,pay);earn(pay);out(msg+' '+C('Y','+'+money(pay)));stopAct(C('y','With no working vehicle, you stop making deliveries.'));return;}
+      break;}
+    case 'study':{
+      const t=tuition();S.cash-=t;S.stats.bills=(S.stats.bills||0)+t;gainXp('knowledge',9+L);msg+=C('d',` Tuition: -${money(t)}.`);
+      if(S.cash<tuition()){out(msg);stopAct(C('y','You can\'t cover the next class. The registrar politely shows you out.'));return;}
+      break;}
+    case 'volunteer':{
+      gainXp('networking',9+L);
+      if(Math.random()<.1){pay=rf(5,20)*legacyMult();msg=C('G','A donor notices how hard you work and presses some cash into your hand.');}
+      break;}
+    case 'manage':{
+      const inc=income();
+      if(!inc){stopAct(C('y','You have no businesses to manage.'));return;}
+      pay=inc*rf(10,25)*K;gainXp('management',12+L*1.5);break;}
+    case 'panhandle':{
+      pay=payFor(A)*panMult();gainXp('sales',6+L);
+      if(tier()>0&&Math.random()<.3){msg=C('d','People give less now that you look like you have a home.');pay*=.5;}break;}
+    default:
+      if(A.pay[1])pay=payFor(A);
+      gainXp(A.skill,9+L);
+  }
+  if(a==='dishwash')pay*=perkMult('rosie',1.25,1.5);
+  if(a==='mow')pay*=perkMult('alvarez',1.25,1.5);
+  if(a==='tutor')pay*=perkMult('okafor',1.25,1.25);
+  for(const[id,n]of Object.entries(NPCS))if(n.room===S.room&&S.rel[id])addF(id,.4);
+  if(pay>0&&DRESSY[a])pay*=dressMult();
+  if(pay>0){pay=afterTax(a,pay);earn(pay);}
+  out(msg+(pay>0?' '+C('Y','+'+money(pay)):''));
+}
+function tuition(){return (2+.5*(lvl('knowledge')-1))*(tier()<1?.5:1);}
+function rateFor(a){
+  if(a==='study')return -tuition()/actTime(a)*3600;
+  const A=ACTS[a],L=lvl(A.skill);let avg=0;
+  if(a==='manage')avg=income()*17.5*K;
+  else if(A.pay[1]){avg=(A.pay[0]+A.pay[1])/2*(1+.15*(L-1))*legacyMult();if(a==='coldcall')avg*=Math.min(.9,(.25+.02*L)*dressMult());if(a==='panhandle')avg*=panMult();if(DRESSY[a])avg*=dressMult();}
+  return avg/actTime(a)*3600*(CASH_JOBS[a]?1:1-taxRate())*rankMult(a);
+}
+function startAct(a){
+  const A=ACTS[a],where=actRoom(a);
+  if(S.travel){out(`You're on your way to ${rn(S.travel.to)}. (${C('w','stop')} halts you here)`);return;}
+  if(where!==S.room){
+    if(a==='manage'&&tier()<2){out(C('y',blocker(a)));return;}
+    out(`You can't ${a} here. That's at ${C('w',rn(where))} (${C('w','goto '+where)}).`);return;}
+  if(S.act===a){out(`You're already ${A.ing}.`);return;}
+  const b=blocker(a);if(b){out(C('y',b));return;}
+  S.act=a;S.prog=0;
+  out(C('G',`You start ${A.ing}.`)+C('d',' (this keeps going on its own; type stop to quit)'));
+  const r=rateFor(a);
+  out(C('d',`Each round takes about ${fmtT(actTime(a))}.${r<0?` Tuition is ${money(tuition())} a class${tier()<1?' with financial aid':''}, about ${money(-r)}/hr.`:r?` At your level it earns about ${money(r)}/hr.`:''} It keeps going while the page is closed, for up to 36 hours.`));
+  if(A.tool&&!gearT(A.tool))out(C('d',`Tip: a ${GEAR[A.tool][1].n} from the mall would make this better.`));
+}
+
+// ================= economy tick =================
+function stockTick(){
+  const acc=Math.min(.95,.5+.03*(lvl('investing')-1));
+  for(const x of S.stocks){
+    const info=stockInfo(x.s);
+    if(Math.random()<.06)x.trend=rf(-.002,.0021);
+    x.last=x.p;
+    x.p=Math.max(.5,x.p*(1+x.trend+(Math.random()+Math.random()-1)*info.v*.5));
+    x.hint=Math.random()<acc?Math.sign(x.trend):-Math.sign(x.trend);
+  }
+}
+function housingTick(){
+  if(S.own&&S.own.bal>0){S.own.bal=Math.max(0,S.own.bal*(1+MORT_R)-S.own.pay);
+    if(S.own.bal<.01){S.own.bal=0;news(C('G',`You paid off the mortgage on ${theN(prop())}! It's all yours.`));}}
+  S.cash-=housingPS();S.stats.bills=(S.stats.bills||0)+housingPS();
+}
+function housingShortfall(){
+  if(S.own&&S.own.bal>0){foreclose();return;}
+  if(S.own){S.debt+=-S.cash;S.cash=0;
+    if(!S.flags.lien){S.flags.lien=1;out(C('R',`*** You can't cover your property taxes and utilities. The unpaid bills go onto your bank debt. ***`));}
+    return;}
+  evict();
+}
+function foreclose(){
+  const p=prop(),back=Math.max(0,homeVal()*.85-S.own.bal);
+  S.stats.evictions++;S.own=null;S.homeProp=null;S.cash=Math.max(0,S.cash)+back;
+  if(S.act&&blocker(S.act))stopAct();
+  out(C('R',`*** You missed your mortgage payments. The bank forecloses on ${theN(p)}! ***`));
+  out(C('d',back?`After the bank sells it, you get back ${money(back)} of your share.`:'After the bank sells it, there is nothing left for you.'));
+}
+function evict(){
+  S.stats.evictions++;const was=prop().n;S.homeProp=null;S.own=null;S.cash=Math.max(0,S.cash);
+  if(S.act&&blocker(S.act))stopAct();
+  out(C('R',`*** You can't make rent. You've been evicted from the ${was}! ***`));
+  out(C('d','You push a shopping cart back to the overpass. You\'ve been here before. You know the way up.'));
+}
+function tick(){
+  S.stats.played++;
+  const inc=income();
+  if(inc){S.cash+=inc;S.stats.earned+=inc;S.stats.passive+=inc;}
+  const bc=bizCostsPS();if(bc){S.cash-=bc;S.stats.bills+=bc;const bt=Math.max(0,inc-bc)*taxRate();S.cash-=bt;S.stats.taxes+=bt;}
+  else if(inc){const bt=inc*taxRate();S.cash-=bt;S.stats.taxes+=bt;}
+  const lc=livingPS()+insurancePS()+registrationPS();if(lc){S.cash-=lc;S.stats.bills+=lc;}
+  if(prop())housingTick();
+  if(S.gym)S.cash-=dues();
+  if(S.cash<0&&dues()){S.gym=false;if(S.act==='workout')stopAct();
+    out(C('R','*** Your gym membership dues bounced. Membership cancelled. ***'));if(!prop())S.cash=0;}
+  if(S.cash<0&&anyInsured())lapseInsurance();
+  if(S.cash<0&&prop())housingShortfall();
+  else if(S.cash<0){S.debt+=-S.cash;S.cash=0;}
+  if(S.debt>0)S.debt*=1+0.00002/K;
+  if(clock()%120===0)stockTick();
+  if(clock()%60===0)stratTick();
+  if(clock()%3600===0&&S.cars.length)carHourly();
+  if(clock()%3600===0)relHourly();
+  if(clock()%3600===0)S.hpi=(S.hpi||1)*(1+rf(-.0002,.0004));
+  S.fx=S.fx.filter(f=>f.until>clock());
+  if(S.offer&&clock()>S.offer.until){out(C('d','The offer expires.'));S.offer=null;}
+  if(clock()>=S.nextEvent){S.nextEvent=clock()+rnd(1200,3600);randomEvent();}
+  const nw=(!QUIET||clock()%60===0)?netWorth():0;if(nw>S.stats.best)S.stats.best=nw;
+  if(!S.millionaire&&nw>=1e6){S.millionaire=true;out(C('Y','*** You are a MILLIONAIRE! The kid who slept under the overpass did it. ***'));}
+  if(!S.billionaire&&nw>=1e9){S.billionaire=true;
+    out(C('Y','*************************************************************'));
+    out(C('Y',`*  ${esc(S.name)} IS A BILLIONAIRE.`));
+    out(C('Y',`*  From a cardboard box to ${money(nw)} in ${playTime()}.`));
+    out(C('Y','*  Keep going, or sellout for legacy stars and do it again.'));
+    out(C('Y','*************************************************************'));}
+  if(S.travel){travelTick();return;}
+  if(!S.act)return;
+  S.prog++;const t=actTime(S.act);
+  while(S.act&&S.prog>=t){S.prog-=t;finish(S.act);}
+}
+
+// ================= events =================
+function news(t){S.newsN=(S.newsN||0)+1;S.news.push(t.replace(/<[^>]+>/g,''));if(S.news.length>12)S.news.shift();out(C('C','[NEWS] ')+t);}
+function ownedBiz(){return BIZ.filter(b=>S.biz[b.id]);}
+function randomEvent(){
+  const own=ownedBiz(),inc=income(),ev=[];
+  if(tier()===0){
+    ev.push(()=>{const g=rf(2,12);earn(g);news(`A stranger buys you breakfast and slips you ${$$(g)}. "Pay it forward someday."`);});
+    ev.push(()=>{const l=Math.min(S.cash,rf(1,8));if(l<.5)return news('It rains all night. You stay dry under the overpass. Small wins.');S.cash-=l;news(`Someone rifles through your cart while you sleep. You lose ${C('R',money(l))}.`);});
+    ev.push(()=>news(`A flyer blows past: "Room above Suds Laundromat, $150 deposit, no credit check." (${C('w','goto laundromat')})`));
+  }
+  if(tier()>0&&!own.length)ev.push(()=>news(`A neighbor swears lemonade stands are "basically printing money". (City Hall: ${C('w','open lemonade stand')})`));
+  if(S.biz['lemonade stand'])ev.push(()=>{S.fx.push({k:'lemonade stand',m:3,until:clock()+7200});news(`A heat wave hits Bootstrap City! Lemonade stands earn ${C('G','x3')} for 2 hours.`);});
+  if(own.length){
+    const big=own.filter(b=>S.biz[b.id]>=5);
+    if(big.length)ev.push(()=>{const b=pick(big),st=strat(b.id);if(st.rival>clock())return;st.rival=clock()+43200;
+      news(`A rival ${C('w',b.id)} chain opens across town. Your ${b.id} income drops ${C('R','25%')} until you win the customers back: ${C('w','advertise '+b.id)}, or switch to budget pricing to soften the blow.`);
+      if(!S.offer&&!QUIET){const cost=Math.max(100,bizRate(b)*3*3600);S.offer={t:`Buy out the rival ${b.id} chain for ${$$(cost)}. You absorb 2 of their locations.`,until:clock()+60,go(){if(S.cash<cost){out(C('y','You can\'t afford it.'));return false;}S.cash-=cost;st.rival=0;S.biz[b.id]+=2;out(C('G',`The rival sells out to you. You now own ${S.biz[b.id]} ${b.id} locations.`));}};
+        out(C('M','[OFFER] ')+S.offer.t+C('w','  accept')+' or '+C('w','decline')+C('d',' (60s)'));}});
+    ev.push(()=>{const b=pick(own),st=strat(b.id);
+      if(st.q<2&&Math.random()<.7){st.rep=Math.max(0,st.rep-12);news(`A ${pick(['health inspector','scathing online review','local news exposé'])} slams your ${C('w',b.id)} locations. Reputation ${C('R','-12')}. ${C('d','(quality upgrades prevent this)')}`);}
+      else if(st.rep>=75){S.fx.push({k:b.id,m:1.5,until:clock()+10800});news(`A famous critic raves about your ${C('w',b.id)}. ${C('G','+50%')} income for 3 hours.`);}
+      else{st.rep=Math.min(100,st.rep+4);news(`Word of mouth is good for your ${C('w',b.id)}. Reputation ${C('G','+4')}.`);}});
+    ev.push(()=>{const b=pick(own);S.fx.push({k:b.id,m:2,until:clock()+10800});news(`A video about your ${C('w',b.id)} goes viral! It earns ${C('G','x2')} for 3 hours.`);});
+    ev.push(()=>{const b=pick(own);const f=Math.min(S.cash*.1,inc*800);if(f<1)return;S.cash-=f;news(`A ${pick(['health inspector','fire marshal','zoning officer','tax auditor'])} fines your ${C('w',b.id)} ${C('R',money(f))}.`);});
+    ev.push(()=>offerEvent());ev.push(()=>offerEvent());
+    ev.push(()=>{S.fx.push({k:'all',m:.7,until:clock()+9000});for(const x of S.stocks)x.p*=.92;news(`${C('R','Recession fears!')} Business income drops 30% for 2.5 hours and stocks slide.`);});
+    ev.push(()=>{S.fx.push({k:'all',m:1.4,until:clock()+9000});news(`${C('G','The economy is booming!')} Business income is up 40% for 2.5 hours.`);});
+  }
+  ev.push(()=>{S.fx.push({k:'pay',m:1.5,until:clock()+7200});news(`It's payday downtown and everyone is generous. Work pays ${C('G','50% more')} for 2 hours.`);});
+  ev.push(()=>{const x=pick(S.stocks),up=Math.random()<.5,pc=rf(.08,.25);x.p*=up?1+pc:1-pc;const inf=stockInfo(x.s);
+    news(`${inf.n} (${C('w',x.s)}) ${up?pick(['beats earnings','announces a hit product','gets a buyout offer']):pick(['misses earnings','recalls a product','loses its CEO to a yacht accident'])}. ${C(up?'G':'R',(up?'+':'-')+(pc*100).toFixed(0)+'%')}`);});
+  ev.push(()=>news(pick(['Chad Wellington III crashes his fourth sports car this year. He is fine. The car is not.','Victoria Sterling buys a hockey team "as a birthday present to herself".','Rosie\'s Diner wins "Best Pancakes" for the ninth year running.','The Gull Island ferry is delayed by an unusually confident seagull.','Students at the university protest the price of textbooks. Textbook prices rise.','Kyle\'s app gets its seventh user.'])));
+  ev.push(()=>{const bill=rf(150,1500),ins=S.ins&&S.ins.health,pay=ins?bill*.1:bill;
+    const what=pick(['You catch a nasty flu','You sprain an ankle on a curb','You chip a tooth on a pretzel','You throw your back out','You get food poisoning from a mini-mart hot dog']);
+    if(!ins&&tier()===0&&S.cash<pay)return news(`${what}. The free clinic at St. Agnes patches you up. No charge.`);
+    if(S.cash>=pay)S.cash-=pay;else{S.debt+=pay-Math.max(0,S.cash);S.cash=0;}
+    S.stats.bills=(S.stats.bills||0)+pay;
+    news(`${what}. The doctor's bill is ${money(bill)}${ins?`; insurance covers most of it and you pay ${C('R',money(pay))}`:`, and you pay ${C('R',money(pay))}`}.`+(ins?'':C('d',' (Health insurance is sold at the bank.)')));});
+  const pals=Object.keys(S.rel||{}).filter(id=>fr(id)>=2);
+  if(pals.length)ev.push(()=>{const id=pick(pals);addF(id,3);news(`${NPCS[id].n} ${pick(['invites you over for dinner','calls just to catch up','saves you a slice of pie','sends you a funny photo of a pigeon','asks how you\'re doing, for real'])}. ${C('G','You two are closer.')}`);});
+  if(S.partner)ev.push(()=>{addR(S.partner.id,3);news(`${married()?'Your spouse':partnerName()} ${pick(['leaves you a sweet note','texts you a heart','makes you breakfast','says they\'re proud of you'])}.`);});
+  ev.push(()=>offerEvent());
+  pick(ev)();
+}
+function offerEvent(){
+  if(S.offer||QUIET)return;
+  const own=ownedBiz(),inc=income(),opts=[];
+  if(tier()===0)opts.push(()=>({t:`A food truck owner needs help for a shift. They'll pay ${$$(25)} cash, but you'll have to stop what you're doing.`,go(){stopAct();earn(25);gainXp('hustle',30);out(C('G','You work the shift. The owner says to come back anytime. +$25.00'));}}));
+  opts.push(()=>{const amt=Math.max(20,Math.floor(S.cash*.1));if(S.cash<amt)return null;
+    return{t:`A guy at the bus stop wants ${$$(amt)} for a "sure thing" crypto venture.`,go(){S.cash-=amt;if(Math.random()<.35){earn(amt*3);out(C('G',`Incredibly, it works! He pays you back ${money(amt*3)}.`));}else out(C('R','The venture collapses. You never see him again.'));}};});
+  if(fr('kyle')>=2)opts.push(()=>{const amt=Math.max(50,Math.floor(S.cash*.05));if(S.cash<amt)return null;
+    return{t:`Kyle wants ${$$(amt)} for 1% of his app. "This is the one. I can feel it."`,go(){S.cash-=amt;if(Math.random()<.12){earn(amt*10);out(C('G',`Kyle's app gets acquired! Your 1% pays ${money(amt*10)}.`));}else out(C('d','Kyle\'s app pivots to crypto, then to nothing. Kyle buys you a coffee as an apology.'));}};});
+  if(own.length)opts.push(()=>{const b=pick(own),n=rnd(2,5),owned=S.biz[b.id];let cost=0;for(let k=0;k<n;k++)cost+=bizCost(b,owned+k);cost*=.6;
+    return{t:`A struggling competitor will sell you ${n} ${b.id} locations for ${$$(cost)} (40% off).`,go(){if(S.cash<cost){out(C('y',"You can't afford it."));return false;}S.cash-=cost;S.biz[b.id]+=n;out(C('G',`You now own ${S.biz[b.id]} ${b.id} locations.`));}};});
+  if(inc>0)opts.push(()=>{const amt=inc*14400;
+    return{t:`An angel investor offers ${$$(amt)} now, for 20% of your business income over the next 10 hours.`,go(){earn(amt);S.fx.push({k:'all',m:.8,until:clock()+36000});out(C('G',`The money hits your account. ${money(amt)}.`));}};});
+  if(tier()>0)opts.push(()=>{const cost=Math.max(200,Math.floor(netWorth()*.05));if(S.cash<cost)return null;
+    return{t:`A business coach offers an intensive weekend course for ${$$(cost)}. (big boost to a random skill)`,go(){S.cash-=cost;const sk=pick(SKILLS);gainXp(sk,xpNeed(lvl(sk))*1.5);out(C('G',`You learn a lot about ${sk}.`));}};});
+  if(tier()>0)opts.push(()=>{const pay=Math.max(150,income()*3600+rnd(100,400));
+    return{t:`A local company wants you to consult for a day. They'll pay ${$$(pay)}, but you'll have to drop whatever you're doing.`,go(){stopAct();earn(pay);gainXp('networking',40);out(C('G',`You consult, impress everyone and get paid ${money(pay)}.`));}};});
+  for(let i=0;i<6;i++){const o=pick(opts)();if(o){S.offer={...o,until:clock()+60};out(C('M','[OFFER] ')+o.t+C('w','  accept')+' or '+C('w','decline')+C('d',' (60s)'));return;}}
+}
+
+// ================= commands =================
+function look(){
+  const r=S.room,R=ROOMS[r];
+  out(C('C',R.n)+(R.dist!==R.n?C('d','  ·  '+R.dist):''));
+  out(R.d);
+  const pk=propAt(r);
+  if(pk&&S.homeProp===pk){out(C('G','This is your home. ')+PROPS[pk].d);if(married())out(C('M',`${partnerName()}'s things are everywhere now. It feels like home.`));}
+  else if(pk)out(listingLine(pk));
+  if(r==='overpass'&&!prop())out(C('G','This is where you sleep, for now.'));
+  for(const c of S.cars.filter(c=>c.room===r))out(C('B','Parked here: ')+C('w','your '+c.m)+' '+carStatus(c));
+  if(S.cars.some(c=>c.room===r)){
+    if(ROOMS[r].dist==='Downtown'&&!(prop()&&homeRoom()===r))out(C('d','Downtown parking gets ticketed. Expect a few if you leave it here.'));
+    if(ROOMS[r].dist==='Skid Row')out(C('d','Leaving a car on Skid Row overnight is risky.'));
+    if(!prop())out(C('d','You could sleep in your car tonight. Better than the box.'));}
+  if(R.things)out(C('d','You notice: ')+Object.keys(R.things).map(t=>C('w',t)).join(', ')+C('d','  (look <thing>)'.replace('<','&lt;').replace('>','&gt;')));
+  const ppl=Object.values(NPCS).filter(n=>n.room===r);
+  if(ppl.length)out(C('d','People here: ')+ppl.map(n=>C('Y',n.n)+relTag(n)).join(', ')+C('d','  (talk &lt;name&gt;)'));
+  const acts=Object.keys(ACTS).filter(a=>actRoom(a)===r&&!(a==='manage'&&tier()<2));
+  if(acts.length)out(C('m','You could: ')+acts.map(a=>C(blocker(a)?'d':'M',a)).join(', '));
+  const gymTxt=S.gym?(dues()?`You're a member (${money(GYM_DUES*3600)}/hr). Type ${C('w','cancel')} to quit.`:'You\'re a member for free, a perk of owning a fitness studio.'):`Membership: ${money(GYM_FEE)} sign-up, ${money(GYM_DUES*3600)}/hr dues. Type ${C('w','join')}.`;
+  const extra={gas:'Type '+C('w','refuel')+' to fill up ($3.50/gal) or '+C('w','repair')+' for Sal to fix your car. '+C('w','tow')+' brings a car here from anywhere.',dmv:S.license?'You have your driver\'s license.':'Type '+C('w','license')+' to take the driving test ('+money(DMV_FEE)+', proof of address required).',motors:'Type '+C('w','shop')+' to see the lot.',prestige:'Type '+C('w','shop')+' to see the showroom, if Sloane looks up.',thrift:'Type '+C('w','shop')+' to browse the racks.',boutique:'Type '+C('w','shop')+' to see the collection, if Étienne allows it.',mall:'Type '+C('w','shop')+' to see what\'s for sale.',pawn:'Type '+C('w','shop')+' to see Lucky\'s used gear.',gym:gymTxt,mainst:'Bootstrap Realty is here. Type '+C('w','housing')+' to see every place for rent.',
+    cityhall:'Type '+C('w','biz')+' to see businesses, then '+C('w','open')+', '+C('w','expand')+' or '+C('w','hire')+'.',exchange:'Type '+C('w','stocks')+' to see the market.',
+    bank:tier()<1?'The loan officer won\'t lend to someone without an address.':'Type '+C('w','loan &lt;amount&gt;')+' or '+C('w','repay &lt;amount&gt;')+'. Your credit limit is '+money(creditLimit())+'.',
+    pier:'The ferry to Gull Island leaves from here. Go '+C('w','south')+' to ride it.'};
+  if(extra[r])out(C('m','» ')+extra[r]);
+  out(C('g','Exits: ')+Object.entries(R.ex).map(([d,t])=>`${DIRS[d]} ${C('d','('+rn(t)+')')}`).join(', '));
+}
+// Walking takes real time: WALK_SECS per block on foot, half on a bike, a third on a scooter. The ferry is FERRY_SECS.
+const WALK_SECS=10,FERRY_SECS=90;
+function travelMode(){return gearT('vehicle')>=2?'scooter':gearT('vehicle')>=1?'bike':'foot';}
+function travelVerb(){return {foot:'walking',bike:'cycling',scooter:'scooting'}[travelMode()];}
+function stepSecs(from,to){
+  if(from==='island'||to==='island')return fr('mo')>=2?30:FERRY_SECS;
+  const m={foot:1,bike:2,scooter:3}[travelMode()];
+  return Math.max(3,Math.round(WALK_SECS/(m*(1+.01*(lvl('fitness')-1)))));
+}
+function routeSecs(path){let r=S.room,t=0;for(const d of path){const n=ROOMS[r].ex[d];t+=stepSecs(r,n);r=n;}return t;}
+function travelLeft(){
+  const T=S.travel;let r=S.room,t=0;
+  for(let i=T.i;i<T.path.length;i++){const n=ROOMS[r].ex[T.path[i]];t+=stepSecs(r,n);r=n;}
+  return Math.max(0,t-T.prog);
+}
+function startTravel(path,dest){
+  if(S.act)stopAct(C('d',`You stop ${actName()}.`));
+  const t=routeSecs(path);
+  S.travel={to:dest,path,i:0,prog:0,total:t};
+  const how={foot:'on foot',bike:'on your bike',scooter:'on your scooter'}[travelMode()];
+  out(C('G',`You set off ${how} toward ${rn(dest)}`)+`: ${path.length} block${path.length>1?'s':''}, about ${fmtT(t)}.`+C('d',S.cars.some(c=>c.room===S.room)?' (your car is right here: drive is instant)':' (stop halts you; driving is instant)'));
+}
+function travelTick(){
+  const T=S.travel,next=ROOMS[S.room].ex[T.path[T.i]];
+  if(!next){S.travel=null;return;}
+  T.prog++;
+  if(T.prog<stepSecs(S.room,next))return;
+  T.prog=0;
+  if(next==='island')out(C('d','The ferry bumps against the Gull Island dock. Gulls follow you off, hopeful.'));
+  S.room=next;T.i++;
+  if(T.i>=T.path.length){S.travel=null;out(C('G',`You arrive at ${rn(S.room)}.`));look();}
+  else out(C('d','...'+rn(S.room)));
+}
+function move(dir){
+  const to=ROOMS[S.room].ex[dir];
+  if(!to){out("You can't go that way.");return false;}
+  startTravel([dir],to);return true;
+}
+function pathTo(dest){
+  const prev={[S.room]:null},q=[S.room];
+  while(q.length){const r=q.shift();if(r===dest)break;for(const[d,n]of Object.entries(ROOMS[r].ex))if(!(n in prev)){prev[n]=[r,d];q.push(n);}}
+  if(!(dest in prev))return null;
+  const p=[];let c=dest;while(prev[c]){p.unshift(prev[c][1]);c=prev[c][0];}return p;
+}
+function findRoom(w){
+  w=w.toLowerCase().trim();if(!w)return null;
+  if(/^(home|house|my place|bed)$/.test(w))return homeRoom();
+  if(/^(car|my car)$/.test(w)&&S.cars.length)return S.cars[0].room;
+  const syn={overpass:'overpass',bridge:'overpass',shelter:'soupkitchen',soup:'soupkitchen',kitchen:'soupkitchen',agnes:'soupkitchen',rail:'railyard',tracks:'railyard',square:'oldtown','old town':'oldtown',fountain:'oldtown',
+    main:'mainst','main street':'mainst',realtor:'mainst',realty:'mainst',diner:'diner',rosie:'diner',laundry:'laundromat',suds:'laundromat',shop:'mall',store:'mall',pawnshop:'pawn',lucky:'pawn',
+    hall:'cityhall','city hall':'cityhall',permits:'cityhall',city:'cityhall',downtown:'plaza',office:'tower',offices:'tower',stocks:'exchange',market:'exchange','stock market':'exchange',
+    library:'univ',university:'univ',school:'univ',college:'univ',campus:'quad',professor:'quad',coffee:'cafe',grind:'cafe',dorm:'dorms',avenue:'uniave',
+    elm:'elm_n','elm street':'elm_n',alvarez:'elm_n','lower elm':'elm_s',maple:'maple_n','maple avenue':'maple_n','maple court':'maple_s',court:'maple_s',gus:'maple_s',
+    junk:'junkyard',scrap:'junkyard',bottling:'factory',plant:'factory',gig:'gighub',warehouse:'gighub',harbor:'harborrd',beach:'boardwalk',fish:'fishmarket',
+    inn:'boarding','boarding house':'boarding',ferry:'pier',hills:'hillcrest',mansions:'hillcrest',country:'club',golf:'club',river:'riverwalk',riverside:'riverwalk',
+    victoria:'sterling',chad:'wellington',gas:'gas','gas station':'gas',garage:'gas',sal:'gas',dmv:'dmv',dealer:'motors',dealership:'motors','car lot':'motors',lot:'motors',earl:'motors',prestige:'prestige',supercars:'prestige',sloane:'prestige',doris:'dmv',thrift:'thrift','thrift shop':'thrift',goodwill:'thrift',marge:'thrift',boutique:'boutique',lumiere:'boutique',etienne:'boutique',clothes:'mall',penthouse:'skyline',skyline:'skyline',condo:'riverwalk',loft:'lofts'};
+  if(syn[w])return syn[w];
+  if(ROOMS[w])return w;
+  const byAb=Object.keys(ROOMS).find(k=>ROOMS[k].ab.toLowerCase()===w);if(byAb)return byAb;
+  const byName=Object.keys(ROOMS).find(k=>norm(ROOMS[k].n).includes(norm(w)));if(byName)return byName;
+  const byProp=Object.values(PROPS).find(p=>p.n.toLowerCase().includes(w));if(byProp)return byProp.room;
+  const byNpc=Object.values(NPCS).find(n=>norm(n.n).includes(norm(w)));if(byNpc)return byNpc.room;
+  return Object.keys(ROOMS).find(k=>k.startsWith(w))||null;
+}
+function needRoom(r,why){if(S.room!==r){out(`${why||'You need to be at'} ${C('w',rn(r))}. (${C('w','goto '+r)})`);return false;}return true;}
+function parseQty(args){
+  let q=1,parts=args.split(/\s+/).filter(Boolean),set=false;
+  const isQ=s=>/^(\$?\d+(\.\d+)?[km]?|all|max)$/i.test(s||'');
+  const val=s=>{s=s.toLowerCase().replace('$','');if(s==='all'||s==='max')return Infinity;let m=1;if(s.endsWith('k'))m=1e3;if(s.endsWith('m'))m=1e6;return parseFloat(s)*m;};
+  if(isQ(parts[0])){q=val(parts.shift());set=true;}
+  else if(isQ(parts[parts.length-1])){q=val(parts.pop());set=true;}
+  return{q,name:parts.join(' '),set};
+}
+function findBiz(w){w=w.toLowerCase().trim();if(!w)return null;return BIZ.find(b=>b.id===w)||BIZ.find(b=>b.id.startsWith(w))||BIZ.find(b=>b.id.includes(w))||(w.endsWith('s')?findBiz(w.slice(0,-1)):null);}
+
+function cmdLookAt(w){
+  w=w.toLowerCase().replace(/^(at|the)\s+/,'').trim();
+  const R=ROOMS[S.room];
+  const t=R.things&&(Object.keys(R.things).find(k=>k===w)||Object.keys(R.things).find(k=>k.includes(w)||w.includes(k)));
+  if(t){out(R.things[t]);return;}
+  const npc=Object.values(NPCS).find(n=>n.room===S.room&&norm(n.n).includes(norm(w)));
+  if(npc){out(`You look at ${C('Y',npc.n)}. ${npc.n.split(' ')[0]==='Old'?'Three coats, two hats, one excellent beard.':'They look back, a little puzzled.'}`);return;}
+  if(/^(map|city)$/.test(w)){cmdMap('');return;}
+  if(/^(me|self|myself|outfit|clothes|mirror)$/.test(w)){describeOutfit();return;}
+  const mc=S.cars.find(c=>c.room===S.room&&(w==='car'||norm(c.m).includes(norm(w))));
+  if(mc){out(CARS[mc.m].d+' '+carStatus(mc));return;}
+  const cm=findCarModel(w);if(cm&&(S.room==='motors'||S.room==='prestige')){out(CARS[cm].d);return;}
+  const cl=Object.keys(CLOTHES).find(k=>k===w||(S.wardrobe.includes(k)&&k.includes(w)));
+  if(cl){out(CLOTHES[cl].d);return;}
+  out(`You look at the ${esc(w)}. You wonder if it could be monetized.`);
+}
+function cmdTalk(w){
+  const here=Object.values(NPCS).filter(n=>n.room===S.room);
+  if(!here.length){out(pick(['Nobody here wants to chat.','You talk to yourself. Good listener.']));return;}
+  const n=w?here.find(x=>norm(x.n).includes(norm(w))):here[0];
+  if(!n){out(`There's no one called "${esc(w)}" here. Here: ${here.map(x=>x.n).join(', ')}.`);return;}
+  const id=npcId(n),r=rel(id);
+  const gated=(id==='victoria'&&netWorth()<1e8)||(id==='sloane'&&lookScore()<3.5)||(id==='etienne'&&lookScore()<2.5);
+  n.talk();
+  if(gated)return;
+  if(clock()-r.last>=TALK_COOLDOWN){r.last=clock();addF(id,r.f===0?4:6);
+    if(S.partner&&S.partner.id===id)addR(id,3);
+    if(id==='chad'&&fr('chad')>=2){gainXp('networking',20);out(C('d','Chad drags you to a party on his roof. You meet three hedge fund managers and a guy who owns a hockey team.'));}}
+  if(bossOf(id)&&!QUIET){bossMenu(id);}
+  if(S.partner&&S.partner.id===id&&Math.random()<.5)out(C('M',pick([`${n.n} gives you a quick kiss.`,`${n.n} squeezes your hand.`,`${n.n} smiles like you're the best part of their day.`])));
+  else if(fr(id)>=2&&Math.random()<.35)out(C('d',pick([`${n.n} is clearly happy to see you.`,`${n.n} asks how you've been, and actually listens.`,`${n.n} saves you a spot.`])));
+}
+function findHere(w){const here=Object.values(NPCS).filter(n=>n.room===S.room);if(!w)return here[0]||null;return here.find(x=>norm(x.n).includes(norm(w)))||null;}
+function findGift(w){w=norm(w||'').trim();if(!w)return null;return Object.keys(GIFTS).find(k=>k===w)||Object.keys(GIFTS).find(k=>k.startsWith(w))||Object.keys(GIFTS).find(k=>k.includes(w.replace(/s$/,'')))||null;}
+function cmdGive(args){
+  let a=args.trim(),gw,nw;const m=a.match(/^(.+?)\s+to\s+(.+)$/i);
+  if(m){gw=m[1];nw=m[2];}else{const n0=Object.values(NPCS).filter(n=>n.room===S.room).find(n=>norm(a).startsWith(norm(n.n.split(' ')[0])));if(n0){nw=n0.n.split(' ')[0];gw=a.slice(nw.length).trim();}else{gw=a;nw='';}}
+  const g=findGift(gw);
+  if(!g){out(`Give what? Gifts: coffee (cafe), paperback (thrift), chocolates, flowers, wine (mall), perfume (boutique).`);return;}
+  if(!S.gifts[g]){out(`You don't have any ${g}. (${C('w','shop')} where it's sold)`);return;}
+  if(GIFTS[g].ring){out('Save the ring for a proposal. (propose)');return;}
+  const n=findHere(nw);if(!n){out('There is no one here by that name.');return;}
+  const id=npcId(n),r=rel(id),fav=FAV[id]===g,fresh=clock()-r.gift>=TALK_COOLDOWN;
+  S.gifts[g]--;if(!S.gifts[g])delete S.gifts[g];
+  const v=GIFTS[g].v*(fav?2:1)*(fresh?1:.25);r.gift=clock();
+  out(fav?`${C('Y',n.n)} lights up. "How did you know? I love ${g}!"`:`${C('Y',n.n)} thanks you for the ${g}.`);
+  addF(id,v);if(ROMANCE[id]&&(fr(id)>=1||(S.partner&&S.partner.id===id)))addR(id,v/2);
+}
+function cmdFlirt(w){
+  const n=findHere(w);if(!n){out(w?'There is no one here by that name.':'There is no one here to flirt with.');return;}
+  const id=npcId(n),r=rel(id);
+  if(!ROMANCE[id]){out(`${C('Y',n.n)} laughs it off kindly. They see you as a friend.`);return;}
+  if(S.partner&&S.partner.id!==id){out(`You're seeing ${partnerName()}. That would end badly.`);return;}
+  if(r.f<REL_AT[0]){out(`${C('Y',n.n)} barely knows you. Talk a few times first.`);return;}
+  const ch=Math.min(.9,.3+.08*lookScore()+.004*r.f);
+  if(Math.random()<ch){out(`${pick(['You tell a joke','You pay a genuine compliment','You hold eye contact a beat too long','You remember a detail from last time'])}. ${C('Y',n.n)} ${pick(['blushes and laughs.','smiles and looks away.','flirts right back.','says "Oh, stop." They do not mean it.'])}`);
+    if(clock()-r.flirt>=FLIRT_COOLDOWN){addR(id,8);r.flirt=clock();}}
+  else{out(`${C('Y',n.n)} gives you a polite, confused smile.`);addF(id,-1);}
+}
+function cmdDate(w){
+  const n=findHere(w)||(S.partner&&NPCS[S.partner.id].room===S.room?NPCS[S.partner.id]:null);
+  if(!n){out(S.partner?`${partnerName()} is at ${rn(NPCS[S.partner.id].room)}. Go find them.`:'Date who? They need to be here.');return;}
+  const id=npcId(n),r=rel(id),R0=ROMANCE[id];
+  if(!R0){out(`${C('Y',n.n)} laughs. "You're sweet. But no."`);return;}
+  if(S.partner&&S.partner.id!==id){out(`You're seeing ${partnerName()}.`);return;}
+  if(!S.partner){
+    if(!R0.need()){out(C('y',R0.why));return;}
+    if(r.f<REL_AT[1]){out(`${C('Y',n.n)} likes you, but you're not close enough yet. Be friends first.`);return;}
+    if(r.r<25){out(`${C('Y',n.n)} hesitates. "I don't see you that way. Yet." (Flirt a little.)`);return;}
+    S.partner={id,stage:'dating',since:clock()};r.date=clock();addR(id,10);
+    out(C('M',`You ask ${n.n} out. They say yes! You're dating ${n.n}.`));
+    out(C('d','Spend time together: talk, flirt, give gifts and go on dates. Ignore them for a day and things cool off.'));return;}
+  if(clock()-r.date<TALK_COOLDOWN){out(`You went out recently. ${n.n} has a life too. Try again in ${fmtT(TALK_COOLDOWN-(clock()-r.date))}.`);return;}
+  let d=DATES[0];for(const x of DATES)if(S.cash>=x[0]&&S.cash>=x[1])d=x;
+  const cost=Math.min(d[1],Math.max(0,S.cash));S.cash-=cost;r.date=clock();addR(id,15);addF(id,4);
+  out(C('M',`You take ${n.n} on ${d[2]}.`)+(cost?` ${$$(cost)}`:'')+' '+pick(['You talk for hours.','You both laugh until it hurts.','It is the best night in a long time.','Neither of you checks a phone once.']));
+}
+function cmdPropose(){
+  if(!S.partner){out('You need to be seeing someone first.');return;}
+  const id=S.partner.id,n=NPCS[id],r=rel(id);
+  if(S.partner.stage!=='dating'){out(married()?`You're already married to ${n.n}.`:`You're already engaged to ${n.n}. Plan the wedding.`);return;}
+  if(n.room!==S.room){out(`${n.n} is at ${rn(n.room)}. Propose in person.`);return;}
+  const ring=S.gifts['diamond ring']?'diamond ring':S.gifts['engagement ring']?'engagement ring':null;
+  if(!ring){out('You need a ring: an engagement ring at the mall, or a diamond ring at Maison Lumière.');return;}
+  if(ROMANCE[id].picky&&ring!=='diamond ring'){out(`${n.n} looks at the ring, then at you. "Is that... from the mall?" (They expect a diamond ring.)`);return;}
+  if(clock()-S.partner.since<2*86400||r.r<90){out(`${n.n} takes your hands. "I love this. I love us. But it's too soon." (Keep dating; romance ${Math.round(r.r)}/90, together ${fmtT(clock()-S.partner.since)} of 2 days.)`);return;}
+  S.gifts[ring]--;if(!S.gifts[ring])delete S.gifts[ring];
+  S.partner.stage='engaged';addR(id,10);
+  out(C('Y',`You get down on one knee with the ${ring}. ${n.n} says YES!`));
+  out(C('d','Plan the wedding: type wedding.'));
+}
+function cmdWedding(){
+  if(!S.partner||S.partner.stage!=='engaged'){out(married()?'You are already married.':'You need to be engaged first.');return;}
+  const n=NPCS[S.partner.id];const big=S.cash>=200000;const cost=big?50000:500;
+  if(S.cash<cost){out(C('y',`Even a small wedding in Founders Park costs ${money(cost)}. You have ${money(S.cash)}.`));return;}
+  S.cash-=cost;S.partner.stage='married';S.partner.wed=clock();addR(S.partner.id,20);addF(S.partner.id,20);
+  out(C('Y',big?`You marry ${n.n} at the Hillcrest Country Club. A string quartet plays. Chad cries.`:`You marry ${n.n} under the oak trees in Founders Park. Old Pete gives a toast. Sister Agnes officiates.`)+` ${$$(cost)}`);
+  out(tier()>=1?C('G',`${n.n} moves in with you. Splitting the bills halves your housing costs, and you learn a little faster together.`):C('G',`${n.n} says you'll find a place together. Married couples split the bills, once you have a place.`));
+}
+function cmdBreakup(){
+  if(!S.partner){out('You are not seeing anyone.');return;}
+  const id=S.partner.id,n=NPCS[id].n;S.partner=null;const r=rel(id);r.r=10;addF(id,-15);
+  out(`You end things with ${n}. It hurts. ${n} needs some space.`);
+}
+function cmdFriends(){
+  const ids=Object.keys(S.rel);
+  if(!ids.length){out('You don\'t know anyone yet. Talk to people: talk <name>.'.replace('<','&lt;').replace('>','&gt;'));return;}
+  out(C('C','People you know')+C('d','   (talk once every 8 hours, gifts, working at their place)'));
+  for(const id of ids.sort((a,b)=>S.rel[b].f-S.rel[a].f)){
+    const n=NPCS[id],r=S.rel[id],t=fr(id),isP=S.partner&&S.partner.id===id;
+    const heart=isP?C('M',` ♥ ${S.partner.stage}`):ROMANCE[id]?C('m',' ♡'):'';
+    out(`  ${C(t>=2?'Y':'w',n.n.padEnd(20))} ${C('d',rn(n.room).padEnd(28))} ${REL_LABEL[t].padEnd(13)} [${bar(r.f/100)}]${heart}${t>=2&&PERKS[id]?C('d','  '+PERKS[id]):''}`);
+  }
+  const g=Object.entries(S.gifts);if(g.length)out(C('d','  Carrying: ')+g.map(([k,q])=>`${q} ${k}`).join(', '));
+  out(C('d','  ♡ = could be romanced (flirt, date, propose). Everyone has a favorite gift.'));
+}
+function buyGift(g,q){
+  const G=GIFTS[g];
+  if(G.shop!==S.room){out(`${cap(g)} ${/s$/.test(g)?'are':'is'} sold at ${rn(G.shop)}.`);return;}
+  if(S.room==='boutique'&&lookScore()<2.5){out(C('d','Étienne looks at your shoes and decides you are not there.'));return;}
+  const n=q===Infinity?Math.floor(S.cash/G.p):Math.max(1,Math.floor(q||1));
+  if(n<1||S.cash<G.p*n){out(C('y',`That costs ${money(G.p*Math.max(1,n))}. You have ${money(S.cash)}.`));return;}
+  S.cash-=G.p*n;S.gifts[g]=(S.gifts[g]||0)+n;
+  out(`You buy ${n>1?n+' ':G.ring?'an ':'some '}${C('w',g)} for ${$$(G.p*n)}.${G.ring?C('d',' (propose when the time is right)'):C('d',' (give '+g+' to <name>)'.replace('<','&lt;').replace('>','&gt;'))}`);
+}
+function giftLines(){
+  const here=Object.keys(GIFTS).filter(k=>GIFTS[k].shop===S.room);if(!here.length)return;
+  out(C('Y','Gifts'));
+  for(const k of here)out(`  ${k.padEnd(20)}${C('Y',money(GIFTS[k].p).padStart(10))}  ${C('d',GIFTS[k].ring?'for proposing':'a gift')}${S.gifts[k]?C('d',` (carrying ${S.gifts[k]})`):''}`);
+}
+function listingLine(k){
+  const p=PROPS[k];
+  if(!p.sale)return C('m','» For rent: ')+C('w',p.n)+` (${TIER_NAME[p.tier]}): deposit ${$$(depositFor(p))}, rent ${C('R',money(p.rent/K*3600)+'/hr')}${p.utilIncl?C('d',' (utilities included)'):' + utilities '+C('R',money(UTIL[p.tier])+'/hr')}. Type ${C('w','rent')} to move in.`;
+  const price=p.sale*(S.hpi||1),tax=price*TAX_PER_DAY/24;
+  return C('m','» For sale: ')+C('w',p.n)+` (${TIER_NAME[p.tier]}): ${$$(price)}. ${C('w','buy home')} pays it all, or ${C('w','mortgage')} puts ${money(price*(MORT_DOWN+CLOSING))} down and ${C('R',money(mortPay(price*(1-MORT_DOWN))*3600)+'/hr')} for ${MORT_DAYS} days. Taxes ${C('R',money(tax)+'/hr')}, utilities ${C('R',money(UTIL[p.tier])+'/hr')}.`;
+}
+function cmdHousing(){
+  out(C('Y','Bootstrap Realty listings')+C('d','  (go see a place: rent it there, or buy it outright or with a mortgage)'));
+  out(C('d','  place                       kind            where        deal  price          costs per hour'));
+  for(const[k,p]of Object.entries(PROPS)){const cur=S.homeProp===k;
+    const price=p.sale?p.sale*(S.hpi||1):depositFor(p);
+    const costs=p.sale?`taxes ${money(price*TAX_PER_DAY/24)} + utilities ${money(UTIL[p.tier])} (+ ${money(mortPay(price*(1-MORT_DOWN))*3600)} with a mortgage)`:`rent ${money(p.rent/K*3600)}${p.utilIncl?', utilities included':' + utilities '+money(UTIL[p.tier])}`;
+    out(`  ${C(cur?'G':'w',p.n.padEnd(27))} ${TIER_NAME[p.tier].padEnd(15)} ${p.room.padEnd(11)} ${(p.sale?'buy':'rent').padEnd(5)} ${C('Y',money(price).padStart(12))}   ${C('R',costs)}${cur?C('G','  (home)'):''}`);}
+  out(C('d','  A room gives you an address (jobs, permits, loans). A studio gives you a home office. Each step up speeds learning 5%.'));
+  out(C('d',`  Mortgages: ${MORT_DOWN*100}% down plus ${CLOSING*100}% closing, ${MORT_DAYS} days of payments at ${MORT_DAILY*100}% interest a day. Home values slowly rise.`));
+  out(C('d','  Run out of cash while renting and you are evicted; behind on a mortgage and the bank forecloses.'));
+}
+function tierUnlocks(old,t){
+  if(old<1&&t>=1)out(C('M','You have an address! Now you can apply for real jobs, get permits at City Hall and borrow from the bank.'));
+  if(old<2&&t>=2)out(C('M','You have a home office. You can now manage your businesses from home.'));
+  if(old<4&&t>=4)out(C('M','With an address like this, the Hillcrest Country Club will let you in. Bring a tailored suit.'));
+}
+function cmdRent(){
+  const k=propAt(S.room);
+  if(!k){out(`There's nothing for rent here. (${C('w','housing')} lists every place, ${C('w','goto')} one to see it)`);return;}
+  if(S.homeProp===k){out('You already live here.');return;}
+  const p=PROPS[k];
+  if(p.sale){out(`This home is for sale, not for rent. ${C('w','buy home')} buys it outright; ${C('w','mortgage')} buys it with a loan.`);return;}
+  if(S.own){out(`You own ${theN(prop())}. Sell it first (${C('w','sell home')}).`);return;}
+  const dep=depositFor(p);
+  if(S.cash<dep+p.rent/K*600){out(C('y',`${TheN(p)} needs a ${money(dep)} deposit, plus a little cash on hand for rent. You have ${money(S.cash)}.`));return;}
+  const old=tier();S.cash-=dep;S.homeProp=k;
+  out(C('G',`You sign the lease on ${theN(p)}.`)+` Deposit ${$$(dep)}, rent ${C('R',money(p.rent/K*3600)+'/hr')}${p.utilIncl?C('d',', utilities included'):', plus utilities '+C('R',money(UTIL[p.tier])+'/hr')}.`);
+  tierUnlocks(old,p.tier);
+}
+function buyHome(k,useMortgage){
+  const p=PROPS[k];
+  if(!p.sale){out(`${TheN(p)} is rent-only. Type ${C('w','rent')}.`);return;}
+  if(S.homeProp===k){out(S.own&&S.own.bal>0?`You already live here. Pay the mortgage down at the bank (${C('w','pay mortgage <amount>'.replace('<','&lt;').replace('>','&gt;'))}).`:'You already own this place.');return;}
+  if(S.own){out(`You already own ${theN(prop())}. Sell it first (${C('w','sell home')}).`);return;}
+  const price=p.sale*(S.hpi||1),old=tier(),lease=prop()&&!S.own?prop():null;
+  if(useMortgage){
+    if(tier()<1){out(C('y','The bank needs a current address for a mortgage. Rent somewhere first.'));return;}
+    const down=price*(MORT_DOWN+CLOSING),bal=price*(1-MORT_DOWN),pay=mortPay(bal);
+    if(S.cash<down){out(C('y',`A mortgage on ${theN(p)} needs ${money(down)} down (20% plus 2% closing). You have ${money(S.cash)}.`));return;}
+    S.cash-=down;S.own={bal,pay,since:clock()};S.homeProp=k;
+    out(C('G',`The bank approves your mortgage. You get the keys to ${theN(p)}!`)+` Down payment ${$$(down)}, then ${C('R',money(pay*3600)+'/hr')} for ${MORT_DAYS} days on ${money(bal)}.`);
+  }else{
+    const cost=price*(1+CLOSING);
+    if(S.cash<cost){out(C('y',`${TheN(p)} costs ${money(cost)} with closing costs. You have ${money(S.cash)}. (Or try ${C('w','mortgage')}.)`));return;}
+    S.cash-=cost;S.own={bal:0,pay:0,since:clock()};S.homeProp=k;
+    out(C('G',`You buy ${theN(p)} outright for ${money(cost)}. No mortgage, no landlord. It's yours.`));
+  }
+  if(lease)out(C('d',`You give up your lease on ${theN(lease)}.`));
+  out(C('d',`You'll pay property taxes (${money(taxPS()*3600)}/hr) and utilities (${money(utilPS()*3600)}/hr). Fall too far behind and the bank steps in.`));
+  tierUnlocks(old,p.tier);
+}
+function sellHome(){
+  if(!S.own){out(prop()?'You rent this place. To leave, type moveout.':'You don\'t own a home.');return;}
+  if(S.room!=='mainst'&&S.room!==homeRoom()){out(`Sell through Bootstrap Realty on Main Street, or from the house itself.`);return;}
+  const fee=fr('dana')>=2?0:REALTOR_FEE,v=homeVal(),net=v*(1-fee)-S.own.bal;
+  if(net<0){out(C('y',`You'd still owe ${money(-net)} after selling. Pay down the mortgage first.`));return;}
+  const n=theN(prop());S.own=null;S.homeProp=null;earn(net);if(S.act&&blocker(S.act))stopAct();
+  out(`You sell ${n} for ${money(v)}${fee?` (minus Dana's ${fee*100}% fee)`:', and Dana waives her fee for a friend'}${net<v*(1-fee)?', pay off the mortgage,':''} and walk away with ${$$(net)}.`);
+  out(C('d','You have nowhere to live now. housing lists what\'s available.'));
+}
+function payMortgage(args){
+  if(!S.own||S.own.bal<=0){out('You don\'t have a mortgage.');return;}
+  if(!needRoom('bank','Mortgage payments are made at'))return;
+  const{q}=parseQty(args.trim()||'all');const amt=Math.min(S.own.bal,S.cash,q);
+  if(!(amt>0)){out('You don\'t have any cash to pay with.');return;}
+  S.own.bal-=amt;S.cash-=amt;if(S.own.bal<.01)S.own.bal=0;
+  out(`You pay ${$$(amt)} toward the mortgage. ${S.own.bal?'Still owed: '+C('R',money(S.own.bal))+'.':C('G','The '+prop().n+' is paid off. It\'s all yours!')}`);
+}
+function cmdMortgage(args){
+  if(/^pay/i.test(args.trim())){payMortgage(args.replace(/^pay\s*/i,''));return;}
+  const k=propAt(S.room);
+  if((!S.own||S.homeProp!==k)&&k&&PROPS[k].sale){buyHome(k,true);return;}
+  if(!S.own||S.own.bal<=0){out(`You don't have a mortgage. To get one, go to a home for sale (${C('w','housing')}) and type ${C('w','mortgage')}.`);return;}
+  out(C('C',`Mortgage on ${theN(prop())}`));
+  out(`  Still owed ${C('R',money(S.own.bal))}   payment ${C('R',money(S.own.pay*3600)+'/hr')}   about ${fmtT(S.own.bal/S.own.pay)} left`);
+  out(`  Home value ${$$(homeVal())}   your share ${$$(Math.max(0,homeVal()-S.own.bal))}`);
+  out(C('d',`  Pay extra at the bank: pay mortgage <amount> (or all).`.replace('<','&lt;').replace('>','&gt;')));
+}
+function cmdMoveOut(){
+  if(!prop()){out('You don\'t have a place to move out of.');return;}
+  if(S.own){out(`You own ${theN(prop())}. To leave, sell it (${C('w','sell home')}).`);return;}
+  const n=theN(prop());S.homeProp=null;if(S.act&&blocker(S.act))stopAct();
+  out(`You hand back the keys to ${n} and push a shopping cart to the overpass. Bold.`);
+}
+function describeOutfit(){
+  const w=S.worn,parts=[];
+  const a=k=>(plural(k)?'':/^[aeiou]/.test(k)?'an ':'a ')+C('w',k);
+  const top=w.top?a(w.top)+(w.outer?' under '+a(w.outer):''):(w.outer?a(w.outer):'');
+  if(w.top&&w.top===w.legs)parts.push(top);else{if(top)parts.push(top);if(w.legs)parts.push(a(w.legs));}
+  if(w.feet)parts.push(a(w.feet));if(w.extra)parts.push(a(w.extra));
+  out(`You're wearing ${parts.slice(0,-1).join(', ')}${parts.length>1?' and ':''}${parts[parts.length-1]}. Overall, you look ${C('M',lookName())}.`);
+  const v=lookScore();
+  out(C('d',v<1.5?'Great for panhandling. Not great for anything with a desk.':v<2.5?'Fine for most jobs. Offices and clubs expect more.':v<4.5?'Office jobs, sales and networking pay better dressed like this.':'People with money treat you like one of them.'));
+}
+const plural=k=>/(s)$/.test(k)&&!/(dress|cashmere)$/.test(k);
+function buyClothes(k){
+  const c=CLOTHES[k],price=clothPrice(k,S.room);
+  if(S.room==='boutique'&&lookScore()<2.5){out(C('d','Étienne looks at your shoes and decides you are not there. (Look at least smart to shop here.)'));return;}
+  if(S.wardrobe.includes(k)){out(`You already own ${plural(k)?'':/^[aeiou]/.test(k)?'an ':'a '}${k}.`);return;}
+  if(S.cash<price){out(C('y',`The ${k} ${plural(k)?'cost':'costs'} ${money(price)}. You have ${money(S.cash)}.`));return;}
+  S.cash-=price;S.wardrobe.push(k);
+  out(`You buy ${plural(k)?'':'a '}${S.room==='thrift'?'secondhand ':''}${C('w',k)} for ${$$(price)}.`);
+  const slots=c.slot==='suit'?['top','legs']:[c.slot];
+  if(slots.some(sl=>!S.worn[sl]||STARTER_CLOTHES.includes(S.worn[sl]))||(c.work&&!wearingBoots())){wearItem(k,true);}
+  else out(C('d',`Put it on with: wear ${k}`));
+}
+function bestFor(slot){let best=null;for(const k of S.wardrobe){const c=CLOTHES[k];if(c&&c.slot===slot&&(!best||c.style>CLOTHES[best].style))best=k;}return best;}
+function wearItem(k,quiet){
+  const c=CLOTHES[k];
+  if(c.slot==='suit'){S.worn.top=k;S.worn.legs=k;}
+  else{
+    if((c.slot==='top'||c.slot==='legs')&&S.worn.top&&S.worn.top===S.worn.legs&&CLOTHES[S.worn.top].slot==='suit'){
+      const other=c.slot==='top'?'legs':'top';S.worn[other]=bestFor(other)||(other==='top'?'stained t-shirt':'torn jeans');}
+    S.worn[c.slot]=k;}
+  if(S.act&&blocker(S.act)){stopAct(C('d',`You can't keep ${actName()} dressed like that.`));}
+  out(`${quiet?(plural(k)?'You put them on':'You put it on'):tier()<1?'You change behind a dumpster':'You change'}. You look ${C('M',lookName())}.`);
+}
+function cmdWear(w){
+  w=w.toLowerCase().trim();if(!w){describeOutfit();return;}
+  const k=S.wardrobe.find(x=>x===w)||S.wardrobe.find(x=>x.startsWith(w))||S.wardrobe.find(x=>x.includes(w));
+  if(!k){out(`You don't own that. (${C('w','wardrobe')} lists your clothes)`);return;}
+  if(Object.values(S.worn).includes(k)){out(`You're already wearing the ${k}.`);return;}
+  wearItem(k);
+}
+function cmdRemove(w){
+  w=w.toLowerCase().trim();
+  if(S.worn.extra&&(!w||S.worn.extra.includes(w))){out(`You take off the ${S.worn.extra}.`);S.worn.extra=null;return;}
+  if(S.worn.outer&&(!w||S.worn.outer.includes(w)||/^(layer|jacket|coat|outer)$/.test(w))){const k=S.worn.outer;S.worn.outer=null;out(`You take off the ${k}. You look ${C('M',lookName())}.`);return;}
+  out(Object.values(S.worn).some(x=>x&&w&&x.includes(w))?'You would be arrested. Wear something else instead.':'You aren\'t wearing that.');
+}
+function cmdWardrobe(){
+  out(C('C','Your wardrobe')+C('d',`   (wear <item>; stars are style)`.replace('<','&lt;').replace('>','&gt;')));
+  const SLOT_NAME={top:'Tops',outer:'Layers (worn over a top or suit)',legs:'Legs',suit:'Suits',feet:'Feet',extra:'Extras'};
+  for(const slot of ['top','outer','legs','suit','feet','extra']){
+    const items=S.wardrobe.filter(k=>CLOTHES[k]&&CLOTHES[k].slot===slot);if(!items.length)continue;
+    out(C('w','  '+SLOT_NAME[slot]));
+    for(const k of items)out(`    ${(Object.values(S.worn).includes(k)?C('G','* '):'  ')+k.padEnd(20)} ${C('M','*'.repeat(CLOTHES[k].style))}`);
+  }
+  const names=Object.keys(S.outfits);
+  if(names.length)out(C('d','  Saved outfits: ')+names.map(n=>C('w',esc(n))).join(', '));
+  describeOutfit();
+  out(C('d','  Layer a jacket or coat over any top with wear; remove it with remove <layer>.'.replace(/</g,'&lt;').replace(/>/g,'&gt;')));
+  out(C('d','  outfit save <name> remembers what you have on; outfit <name> puts it back on.'.replace(/</g,'&lt;').replace(/>/g,'&gt;')));
+}
+function cmdOutfit(args){
+  const[a,...r]=args.trim().split(/\s+/),name=r.join(' ').toLowerCase();
+  if(!a){const n=Object.keys(S.outfits);out(n.length?'Saved outfits: '+n.map(x=>C('w',esc(x))).join(', '):'No saved outfits. Try: outfit save work');return;}
+  if(a.toLowerCase()==='save'){if(!name){out('Save it as what? (outfit save work)');return;}S.outfits[name]={...S.worn};out(`Outfit "${esc(name)}" saved.`);return;}
+  if(/^(delete|forget)$/i.test(a)){delete S.outfits[name];out(`Outfit "${esc(name)}" forgotten.`);return;}
+  const n=args.trim().toLowerCase(),o=S.outfits[n];
+  if(!o){out(`You have no outfit called "${esc(n)}".`);return;}
+  S.worn={outer:null,...o};if(S.act&&blocker(S.act))stopAct(C('d',`You can't keep ${actName()} dressed like that.`));
+  out(`${tier()<1?'You change behind a dumpster':'You change'} into your ${esc(n)} outfit. You look ${C('M',lookName())}.`);
+}
+function carShop(){
+  if(S.room==='prestige'&&lookScore()<3.5){out(C('d','Sloane glances at your outfit and goes back to her phone. (Look sharp to be served here.)'));return;}
+  out(C('Y',S.room==='motors'?'Bootstrap Motors':'Prestige Autos')+C('d','  (buy <car>; stars are style; deliveries run at the car\'s speed, a bike is x1)'.replace('<','&lt;').replace('>','&gt;')));
+  for(const[k,M]of Object.entries(CARS))if(M.lot===S.room)
+    out(`  ${k.padEnd(20)}${C('Y',money(carPrice(k)).padStart(10))}  ${C('M','*'.repeat(M.style).padEnd(6))} ${(M.isNew?'new':'used').padEnd(5)} ${C('d',`deliveries x${M.spd}, range ${Math.floor(M.tank/M.use)} blocks${M.elec?', electric':''}${M.fast?', attracts speeding tickets':''}`)}`);
+  if(!S.license)out(C('y','  You\'ll need a driver\'s license from the DMV to drive legally.'));
+}
+function buyCar(k){
+  const M=CARS[k];
+  if(M.lot!==S.room){out(`They don't sell that here. Try ${C('w',rn(M.lot))}.`);return;}
+  if(S.room==='prestige'&&lookScore()<3.5){out(C('d','Sloane glances at your outfit and goes back to her phone. (Look sharp to be served here.)'));return;}
+  const price=carPrice(k);
+  if(S.cash<price){out(C('y',`The ${k} costs ${money(price)}. You have ${money(S.cash)}.`));return;}
+  S.cash-=price;S.cars.unshift({m:k,room:S.room,fuel:M.isNew?M.tank:M.tank*.6,cond:M.cond});
+  out(`${S.room==='motors'?'Big Earl':'Sloane'} hands you the keys to ${k==='SUV'?'an':'a'} ${C('w',k)} for ${$$(price)}. It's parked out front. (${C('w','drive <place>'.replace('<','&lt;').replace('>','&gt;'))})`);
+  if(!S.license)out(C('y','You don\'t have a driver\'s license. You can drive anyway, but the police may have opinions. (DMV, next door)'));
+}
+function sellCar(c){
+  const M=CARS[c.m];let v;
+  if(S.room==='motors'||S.room==='prestige')v=Math.max(50,M.p*.5*c.cond/100);
+  else if(S.room==='junkyard')v=Math.max(150,M.p*.05);
+  else{out('You can sell a car to Bootstrap Motors, Prestige Autos or the junkyard.');return;}
+  S.cars.splice(S.cars.indexOf(c),1);earn(v);
+  out(`You sell your ${c.m} for ${$$(v)}.${S.room==='junkyard'?' The crusher makes a sound you will remember.':''}`);
+}
+function cmdCars(){
+  if(!S.cars.length){out(`You don't own a car. ${C('w','Bootstrap Motors')}, north of City Hall, has a beater sedan for ${money(CARS['beater sedan'].p)}.`);return;}
+  out(C('C','Your cars')+(S.license?C('d','   (licensed driver)'):C('y','   (no driver\'s license)')));
+  for(const c of S.cars)out(`  ${C('w',c.m.padEnd(20))} ${C('M','*'.repeat(CARS[c.m].style).padEnd(6))} at ${C('c',rn(c.room).padEnd(28))} ${carStatus(c)}`);
+  out(C('d','  drive <place> takes the car parked here. goto walks and leaves it parked.'.replace('<','&lt;').replace('>','&gt;')));
+}
+function cmdDrive(args){
+  let a=args.trim().replace(/^to\s+/i,'');
+  if(!a){out('Drive where? (drive diner, drive home)');return;}
+  let carName=null,dest=a;const m=a.match(/^(.+?)\s+to\s+(.+)$/i);if(m){carName=m[1];dest=m[2];}
+  if(!S.cars.length){out(`You don't own a car. Bootstrap Motors, north of City Hall, has a beater sedan for ${money(CARS['beater sedan'].p)}.`);return;}
+  if(S.travel&&S.cars.some(c=>c.room===S.room)){S.travel=null;out(C('d',`You stop at ${rn(S.room)} and get in your car.`));}
+  const here=S.cars.filter(c=>c.room===S.room);
+  if(!here.length){out(`Your car isn't here. ${S.cars.map(c=>`Your ${c.m} is at ${C('w',rn(c.room))}`).join('. ')}. (${C('w','goto car')} walks to it)`);return;}
+  const c=carName?here.find(x=>norm(x.m).includes(norm(carName))):here[0];
+  if(!c){out(`You don't have a ${esc(carName)} parked here.`);return;}
+  const r=findRoom(dest);
+  if(!r){out(`You don't know any place called "${esc(dest)}". (map key)`);return;}
+  if(r===S.room){out("You're already here.");return;}
+  if(r==='island'){out("The ferry doesn't take cars. Drive to the pier, then walk south onto the ferry.");return;}
+  if(c.cond<=0){out(`Your ${c.m} is broken down. Tow it to Gas-N-Go: ${C('w','tow')} (${money(TOW_FEE)}).`);return;}
+  const path=pathTo(r),M=CARS[c.m];
+  if(c.fuel<path.length*M.use){out(C('y',`Not enough ${M.elec?'charge':'gas'} to get there: it's ${path.length} blocks and you have enough for ${Math.floor(c.fuel/M.use)}. ${S.room==='gas'?'Type refuel.':`Gas-N-Go is west of Old Town Square, or ${C('w','tow')} it there.`}`));return;}
+  if(S.act)stopAct(C('d',`You stop ${actName()}.`));
+  const via=[];let broke=false;
+  for(let i=0;i<path.length;i++){
+    S.room=ROOMS[S.room].ex[path[i]];c.room=S.room;burn(c,1,1);
+    if(c.cond<=0){broke=i<path.length-1;break;}
+    if(i<path.length-1)via.push(rn(S.room));
+  }
+  S.cars.splice(S.cars.indexOf(c),1);S.cars.unshift(c);
+  gainXp('driving',3*(via.length+1));
+  out(C('d',`You drive your ${c.m} ${via.length+1} block${via.length?'s':''}${via.length?', via '+via.join(' → '):''}.`));
+  if(Math.random()<.3)out(C('d',pick(TRAFFIC)));
+  if(!S.license&&Math.random()<.12)fine(250,'Blue lights in the mirror. "License and registration?" You have neither.');
+  else if(!c.ins&&Math.random()<.06)fine(150,'Blue lights in the mirror. You have a license, but no proof of insurance.');
+  else if(M.fast&&Math.random()<Math.max(.03,.12-.004*lvl('driving')))fine(200,'You were doing 70 in a 25. The officer admires the car while writing the ticket.');
+  if(broke)out(C('R',`Your ${c.m} sputters and dies on ${rn(S.room)}.`)+` ${C('w','tow')} brings it to Gas-N-Go (${money(TOW_FEE)}).`);
+  else if(c.cond<=0)out(C('R','The engine dies the moment you park. It needs Sal at Gas-N-Go.'));
+  else if(c.cond<25)out(C('y',`Your ${c.m} is making a worrying noise. Condition ${Math.round(c.cond)}%.`));
+  if(c.fuel<M.use*4&&c.cond>0)out(C('y',`Your ${M.elec?'battery':'gas tank'} is nearly empty.`));
+  if(M.style>=5&&['club','sterling','hillcrest','wellington','skyline','boutique'].includes(S.room))out(C('d','A valet takes your keys with a little bow.'));
+  look();
+}
+function cmdRefuel(){
+  if(!needRoom('gas','You can fill up at'))return;
+  const c=carHere();if(!c){out('Your car isn\'t here.');return;}
+  const M=CARS[c.m],price=M.elec?CHARGE_PRICE:GAS_PRICE,need=M.tank-c.fuel;
+  if(need<.05){out('It\'s already full.');return;}
+  const units=Math.min(need,S.cash/price);if(units<.05){out(C('y','You can\'t afford any.'));return;}
+  c.fuel+=units;S.cash-=units*price;
+  out(`You ${M.elec?'charge':'fill up'} your ${c.m} for ${$$(units*price)}. ${carStatus(c)}`);
+}
+function repairCost(c){return Math.max(20,(100-c.cond)/100*CARS[c.m].p*.06*Math.max(.4,1-.03*(lvl('mechanics')-1))*perkDisc('sal')*(c.ins?.5:1));}
+function cmdRepair(){
+  const self=S.room!=='gas'&&lvl('mechanics')>=10;
+  if(!self&&!needRoom('gas','Sal\'s garage is at'))return;
+  const c=carHere();if(!c){out('Your car isn\'t here.');return;}
+  if(c.cond>=99.5){out(self?'You kick a tire. Nothing wrong with her.':'Sal kicks a tire. "Nothing wrong with her."');return;}
+  const cost=self?Math.max(10,repairCost(c)*.5):repairCost(c);
+  if(S.cash<cost){out(C('y',self?`You need ${money(cost)} in parts. You have ${money(S.cash)}.`:`Sal wipes his hands. "That'll be ${money(cost)} to fix." You have ${money(S.cash)}.`));return;}
+  S.cash-=cost;c.cond=100;gainXp('mechanics',8+lvl('mechanics'));
+  out(self?`You pop the hood and fix your ${c.m} yourself, right here on ${rn(S.room)}. ${C('G','Good as new.')} Parts: ${$$(cost)}`
+    :`Sal disappears under your ${c.m} for a while. ${C('G','Good as new.')} ${$$(cost)}${lvl('mechanics')>1?C('d',' (your mechanics skill knocked the price down)'):''}`);
+  if(!self&&lvl('mechanics')<2)out(C('d','You watch Sal work. You pick up a thing or two.'));
+}
+function cmdTow(args){
+  const w=norm(args||'');
+  const c=(w&&S.cars.find(x=>norm(x.m).includes(w)))||S.cars.find(x=>x.cond<=0&&x.room!=='gas')||S.cars.find(x=>x.fuel<CARS[x.m].use&&x.room!=='gas')||carHere();
+  if(!c){out('You have no car to tow.');return;}
+  if(c.room==='gas'){out(`Your ${c.m} is already at Gas-N-Go.`);return;}
+  const fee=c.ins?0:TOW_FEE;
+  if(S.cash<fee){out(C('y',`A tow costs ${money(fee)}. You have ${money(S.cash)}.`));return;}
+  S.cash-=fee;const from=rn(c.room);c.room='gas';
+  out(`A tow truck hauls your ${c.m} from ${from} to Gas-N-Go${fee?' for '+$$(fee):', free with your insurance'}.`);
+}
+function cmdLicense(){
+  if(S.license){out('You already have a driver\'s license. It\'s a terrible photo.');return;}
+  if(!needRoom('dmv','Driving tests are given at'))return;
+  if(tier()<1){out(C('y','Doris needs proof of address. "Under the overpass" does not count. Rent a room first.'));return;}
+  if(S.cash<DMV_FEE){out(C('y',`The test costs ${money(DMV_FEE)}. You have ${money(S.cash)}.`));return;}
+  S.cash-=DMV_FEE;gainXp('driving',15);
+  const ch=Math.min(.95,.55+.03*(lvl('driving')-1)+.02*(lvl('knowledge')-1)+(fr('doris')>=3?.25:fr('doris')>=2?.15:0));
+  out(C('d','You wait for number 47. Then you take the test with an examiner who sighs a lot.'));
+  if(Math.random()<ch){S.license=true;out(C('G','You pass! Doris hands you a license with a photo of you blinking.'));}
+  else out(C('R',pick(['You roll through a stop sign. Fail.','You parallel park on the curb. Fail.','You signal left and turn right. Fail.']))+` Try again for ${money(DMV_FEE)}.`);
+}
+function cmdInsurance(){
+  out(C('C','Insurance')+C('d','   (sold at First Bootstrap Bank: insure health, insure car)'));
+  out(`  Health               ${S.ins.health?C('G','insured    '):C('d','not insured')}  ${money(HEALTH_PREM)}/hr   pays 90% of doctor's bills`);
+  for(const c of S.cars)out(`  ${c.m.padEnd(20)} ${c.ins?C('G','insured    '):C('d','not insured')}  ${money(CARS[c.m].p*CAR_INS/24)}/hr   theft pays 80% of value, half-price repairs, free tows`);
+  if(!S.cars.length)out(C('d','  Car insurance: once you own a car.'));
+  out(C('d',`  Every car also pays registration automatically (${CAR_REG*100}% of its price a day). Driving uninsured can get you fined.`));
+}
+function cmdInsure(args){
+  if(!needRoom('bank','Insurance is sold at'))return;
+  if(tier()<1){out(C('y','The insurance desk needs a mailing address.'));return;}
+  const w=norm(args||'');
+  if(/health/.test(w)){if(S.ins.health){out('You already have health insurance.');return;}S.ins.health=true;out(C('G',`You sign up for health insurance: ${money(HEALTH_PREM)}/hr. Doctor's bills are mostly covered now.`));return;}
+  const list=S.cars.filter(c=>!c.ins&&(/^(car|cars|auto|all)$/.test(w)||(w&&norm(c.m).includes(w))));
+  if(/car|auto|all/.test(w)||list.length){
+    if(!list.length){out(S.cars.length?'Those cars are already insured.':'You don\'t own a car.');return;}
+    for(const c of list)c.ins=true;
+    out(C('G',`You insure your ${list.map(c=>c.m).join(', ')}: ${money(list.reduce((a,c)=>a+carInsPS(c),0)*3600)}/hr.`));return;}
+  out('Insure what? insure health, or insure car.');
+}
+function cmdUninsure(args){
+  const w=norm(args||'');
+  if(/health/.test(w)){if(!S.ins.health){out('You don\'t have health insurance.');return;}S.ins.health=false;out('You cancel your health insurance.');return;}
+  if(/car|auto/.test(w)){if(!S.cars.some(c=>c.ins)){out('None of your cars are insured.');return;}for(const c of S.cars)c.ins=false;out('You cancel your car insurance.');return;}
+  out('Cancel which? cancel health insurance, or cancel car insurance.');
+}
+function cmdExpenses(){
+  const hr=x=>x*3600,sh=share(),inc=income();
+  const rows=[['Rent',rentPS()*sh],['Utilities',utilPS()*sh],['Property taxes',taxPS()*sh],['Mortgage',mortPS()*sh],['Food and living',livingPS()],['Gym dues',dues()],
+    ['Health insurance',S.ins.health?HEALTH_PREM/3600:0],['Car insurance',S.cars.reduce((a,c)=>a+carInsPS(c),0)],['Car registration',registrationPS()],
+    ['Business running costs',opexPS()],['Manager wages',wagesPS()],['Income tax on business profit',bizTaxPS()],['Loan interest',S.debt*.00002/K]].filter(r=>r[1]>0);
+  out(C('C','Your expenses')+C('d','   (per hour, charged every second, even while you are away)'));
+  if(!rows.length)out('  Nothing. Life under the overpass is cheap: St. Agnes feeds you for free.');
+  for(const[n,v]of rows)out(`  ${n.padEnd(31)} ${C('R',(money(hr(v))+'/hr').padStart(14))}`);
+  const tot=rows.reduce((a,r)=>a+r[1],0);
+  if(rows.length)out(`  ${'Total'.padEnd(31)} ${C('R',(money(hr(tot))+'/hr').padStart(14))}${married()?C('d','  (housing split with your spouse)'):''}`);
+  out(`  ${'Business income'.padEnd(31)} ${C('G',(money(hr(inc))+'/hr').padStart(14))}`);
+  out(`  ${'Net, before job pay'.padEnd(31)} ${C(netPS()>=0?'G':'R',(money(hr(netPS()))+'/hr').padStart(14))}`);
+  if(jobPS())out(`  ${('Net, while '+actName()).slice(0,31).padEnd(31)} ${C(netPS()+jobPS()>=0?'G':'R',(money(hr(netPS()+jobPS()))+'/hr').padStart(14))}`);
+  out(C('d',`  Your income tax rate is ${Math.round(taxRate()*100)}%. On-the-books jobs are taxed; cash jobs (panhandling, cans, scrap, dishes, mowing, the docks, fish, busking) are not.`));
+  out(C('d',`  Lifetime: ${money(S.stats.taxes||0)} in taxes, ${money(S.stats.bills||0)} in bills.`));
+}
+function cmdJoin(){
+  if(!needRoom('gym','Memberships are sold at'))return;
+  if(S.gym){out('You\'re already a member. The kid at the desk waves you through.');return;}
+  const free=!!S.biz['fitness studio'];
+  if(!free&&S.cash<GYM_FEE){out(C('y',`Sign-up is ${money(GYM_FEE)}. You have ${money(S.cash)}. The kid at the desk shrugs.`));return;}
+  if(!free)S.cash-=GYM_FEE;S.gym=true;
+  out(C('G','You get a membership card with a terrible photo of you.')+(free?' Owners of a fitness studio never pay dues.':` Sign-up ${$$(GYM_FEE)}, dues ${C('R',money(GYM_DUES*3600)+'/hr')}.`));
+  out(C('d','Now you can workout, and the showers are yours. Rosie at the diner might hire you now.'));
+}
+function cmdCancel(){
+  if(!S.gym){out('You don\'t have a gym membership to cancel.');return;}
+  if(!needRoom('gym','Memberships are cancelled in person at'))return;
+  S.gym=false;if(S.act==='workout')stopAct();
+  out('You cancel your membership. The kid at the desk tries three times to talk you out of it.');
+}
+function cmdBiz(args){
+  if(args&&args.trim()){const b=findBiz(args);if(b){cmdBizDetail(b);return;}}
+  out(C('C','Businesses')+C('d','   (open/expand/hire at City Hall; biz <name> for strategy)'.replace('<','&lt;').replace('>','&gt;')));
+  out(C('d','  name               owned  next cost     earns/hr    needs'));
+  for(const b of BIZ){
+    const n=S.biz[b.id]||0,ok=meets(b.req);
+    const rate=(n?bizRate(b):b.i/K*legacyMult())*3600;
+    out(`  ${C(n?'w':ok?'c':'d',b.id.padEnd(18))} ${String(n).padStart(5)}  ${C('Y',money(bizCost(b,n)).padEnd(12))}  ${C('G',((n?'':'~')+money(rate)).padEnd(10))} ${Object.keys(b.req).length?reqText(b.req):C('g','-')}${S.mgr[b.id]?C('M',' [manager]'):''}${n?C('d',`  ${strat(b.id).price}, rep ${Math.round(strat(b.id).rep)}`)+(strat(b.id).rival>clock()?C('R',' rival!'):''):''}`);
+  }
+  out(C('d',`  Owning 10/25/50/100/... of one kind doubles its income each time. Managers double it too.`));
+  const syn=SYNERGIES.filter(synergyOn);if(syn.length)out(C('G','  Synergies: ')+syn.map(x=>x.d).join('; '));
+  if(diversity()>1)out(C('G',`  Diversified: ${diversity()} kinds with 10+ locations, +${Math.round((diversityMult()-1)*100)}% to all business income.`));
+  else if(ownedBiz().length)out(C('d','  Each extra kind of business with 10+ locations adds 4% to all business income.'));
+  if(tier()<1)out(C('y','  City Hall needs a mailing address on every permit. Rent a room first.'));
+  out(`  Total: ${C('G',money(income()*3600)+'/hr')} income, ${C('R',money(bizCostsPS()*3600)+'/hr')} running costs and wages, ${C('R',money(bizTaxPS()*3600)+'/hr')} tax`);
+  out(C('d',`  Each location costs ${OPEX*100}% of its base income to run; managers draw a wage. Profit is taxed (${Math.round(taxRate()*100)}% now).`));
+}
+function cmdOpen(args,expandOnly){
+  if(!needRoom('cityhall','Permits are issued at'))return;
+  if(tier()<1){out(C('y','The clerk asks for your mailing address. "Under the overpass" is not accepted. Rent a room first.'));return;}
+  const{q,name,set}=parseQty(args);const b=findBiz(name);
+  if(!b){out(`Which business? (${C('w','biz')} lists them)`);return;}
+  const owned=S.biz[b.id]||0;
+  if(!meets(b.req)){out(C('y',`To open a ${b.id} you need ${Object.entries(b.req).map(([k,v])=>k+' '+v).join(', ')}.`));return;}
+  if(expandOnly&&!owned){out(`You don't own a ${b.id} yet. Try ${C('w','open '+b.id)}.`);return;}
+  let n=0,cost=0;const want=set?q:1;
+  while(n<want&&n<1000){const c=bizCost(b,owned+n);if(cost+c>S.cash)break;cost+=c;n++;}
+  if(!n){out(C('y',`The next ${b.id} costs ${money(bizCost(b,owned))}. You have ${money(S.cash)}.`));return;}
+  S.cash-=cost;S.biz[b.id]=owned+n;if(owned){const st=strat(b.id);st.strain=Math.min(40,st.strain+25*n/(owned+n));}
+  out(`You open ${owned?'':'your first '}${n>1?n+' ':''}${C('w',b.id+(n>1?' locations':''))} for ${$$(cost)}. You own ${S.biz[b.id]}. ${C('G','Now '+money(bizRate(b)*3600)+'/hr')}`);
+  for(const m of MILESTONES)if(owned<m&&owned+n>=m)out(C('Y',`*** Milestone: ${m} ${b.id} locations! Income doubled. ***`));
+  if(!owned&&!ownedBiz().some(x=>x!==b))out(C('d','Businesses earn money every second, even while you do other things and while the game is closed.'));
+}
+function cmdBizDetail(b){
+  const n=S.biz[b.id]||0;
+  if(!n){out(`You don't own any ${b.id} locations. (${C('w','open '+b.id)} at City Hall)`);return;}
+  const st=strat(b.id),P=PRICES[st.price],t=repTarget(b),e=econ();
+  out(C('C',`${cap(b.id)}`)+C('d',`   ${n} location${n>1?'s':''}${S.mgr[b.id]?', with a manager':''}`));
+  out(`  Income       ${C('G',money(bizRate(b)*3600)+'/hr')}     running costs ${C('R',money(b.i/K*n*OPEX*opexMult(b)*3600)+'/hr')}`);
+  out(`  Pricing      ${C('w',st.price)}${P.need&&st.rep<P.need?C('R',`  (needs reputation ${P.need}: customers aren't buying it)`):''}${e!=='normal'?C('y',`  (${e} now)`):''}`);
+  out(`  Reputation   [${bar(st.rep/100)}] ${Math.round(st.rep)}  ${C('d',`heading to ${Math.round(t)}`)}${st.strain>1?C('y',`  (fast expansion is straining the brand: -${Math.round(st.strain)})`):''}`);
+  out(`  Quality      ${'*'.repeat(st.q)}${'.'.repeat(5-st.q)}  ${st.q<5?C('d',`next: ${money(upgradeCost(b,'quality'))}  (upgrade ${b.id} quality)`):C('G','maxed')}`);
+  out(`  Efficiency   ${'*'.repeat(st.e)}${'.'.repeat(5-st.e)}  ${st.e<5?C('d',`next: ${money(upgradeCost(b,'efficiency'))}  (upgrade ${b.id} efficiency)`):C('G','maxed')}`);
+  const adOn=S.fx.some(f=>f.k===b.id&&f.ad&&f.until>clock());
+  out(`  Advertising  ${adOn?C('G','campaign running'):C('d',`${money(adCost(b))} for a campaign  (advertise ${b.id})`)}`);
+  if(st.rival>clock())out(`  Rival        ${C('R',`a rival chain is taking customers for ${fmtT(st.rival-clock())}`)}  ${C('d','(advertise to beat them)')}`);
+  const syn=SYNERGIES.filter(x=>x.a===b.id||x.b===b.id||(x.boost&&x.boost[b.id])||(x.opexAll)||(x.opexFood&&FOOD_BIZ[b.id]));
+  if(syn.length){out('  Synergies');for(const x of syn)out(`    ${synergyOn(x)?C('G','on '):C('d','off')} ${x.d}${synergyOn(x)?'':C('d',`  (${SYN_MIN}+ ${x.a}${x.b?' and '+SYN_MIN+'+ '+x.b:''})`)}`);}
+  out(C('d',`  Prices: ${Object.entries(PRICES).map(([k,v])=>k+': '+v.d).join('; ')}.`));
+  out(C('d',`  Change with: price ${b.id} <level>`.replace('<','&lt;').replace('>','&gt;')));
+}
+function cmdPrice(args){
+  const m=args.trim().match(/^(.*?)\s+(budget|standard|premium|luxury|cheap|normal|high)$/i);
+  if(!m){out(`Usage: price &lt;business&gt; budget|standard|premium|luxury`);return;}
+  const b=findBiz(m[1]);if(!b||!S.biz[b.id]){out('You don\'t own that business.');return;}
+  const lv={cheap:'budget',normal:'standard',high:'premium'}[m[2].toLowerCase()]||m[2].toLowerCase(),st=strat(b.id);
+  if(st.price===lv){out(`Your ${b.id} locations already charge ${lv} prices.`);return;}
+  st.price=lv;const P=PRICES[lv];
+  out(`You set ${C('w',lv)} prices at every ${b.id}. ${C('d',P.d+'.')} Now ${C('G',money(bizRate(b)*3600)+'/hr')}.`);
+  if(P.need&&st.rep<P.need)out(C('y',`Your reputation is only ${Math.round(st.rep)}. Customers balk at ${lv} prices until it reaches ${P.need}.`));
+}
+function cmdUpgrade(args){
+  const m=args.trim().match(/^(.*?)\s+(quality|efficiency|q|e)$/i);
+  if(!m){out(`Usage: upgrade &lt;business&gt; quality|efficiency`);return;}
+  const b=findBiz(m[1]);if(!b||!S.biz[b.id]){out('You don\'t own that business.');return;}
+  const kind=/^q/i.test(m[2])?'quality':'efficiency',st=strat(b.id),k=kind==='quality'?'q':'e';
+  if(st[k]>=5){out(`Your ${b.id} ${kind} is already maxed.`);return;}
+  const cost=upgradeCost(b,kind);
+  if(S.cash<cost){out(C('y',`Upgrading ${kind} at all ${S.biz[b.id]} ${b.id} locations costs ${money(cost)}. You have ${money(S.cash)}.`));return;}
+  S.cash-=cost;st[k]++;
+  out(kind==='quality'?`You renovate every ${b.id}: better ${pick(['ingredients','equipment','training','decor'])} everywhere. Quality ${st.q}/5. ${$$(cost)} ${C('d','Reputation will climb. New locations now cost '+st.q*10+'% more to fit out to this standard.')}`
+    :`You streamline every ${b.id}: ${pick(['new equipment','smarter scheduling','bulk suppliers','automation'])}. Efficiency ${st.e}/5. ${$$(cost)} ${C('d','Running costs down '+Math.round((1-Math.pow(.88,st.e))*100)+'% in total.')}`);
+}
+function cmdAdvertise(args){
+  const b=findBiz(args);if(!b||!S.biz[b.id]){out(`Advertise which business? Usage: advertise &lt;business&gt;`);return;}
+  const st=strat(b.id),cost=adCost(b);
+  if(S.fx.some(f=>f.k===b.id&&f.ad&&f.until>clock())){out(`A campaign for your ${b.id} is already running.`);return;}
+  if(S.cash<cost){out(C('y',`A campaign for your ${b.id} costs ${money(cost)} (an hour of its income). You have ${money(S.cash)}.`));return;}
+  const tired=clock()-st.ad<43200,m=tired?1.2:1.5;
+  S.cash-=cost;st.ad=clock();S.fx.push({k:b.id,m,until:clock()+14400,ad:1});st.rep=Math.min(100,st.rep+(tired?1:3));
+  const beat=st.rival>clock();st.rival=0;
+  out(`You run ${pick(['billboards','radio spots','a social media blitz','a TV commercial','coupons in every mailbox'])} for your ${b.id}. ${C('G','+'+Math.round((m-1)*100)+'%')} income for 4 hours. ${$$(cost)}`);
+  if(tired)out(C('d','People have seen a lot of your ads lately. This one works less well. (wait 12 hours between campaigns)'));
+  if(beat)out(C('G','Customers come back from the rival chain.'));
+}
+function sellBiz(b,q,set,confirm){
+  if(!needRoom('cityhall','Businesses are sold through'))return;
+  const owned=S.biz[b.id]||0,n=Math.min(owned,set?(q===Infinity?owned:Math.floor(q)):1);
+  if(n<1){out('Sell how many?');return;}
+  const lost=MILESTONES.filter(m=>owned>=m&&owned-n<m);
+  if(lost.length&&!confirm){out(C('y',`Selling ${n} drops you below the ${lost.join(' and ')}-location milestone${lost.length>1?'s':''}, which halves${lost.length>1?' (more than once)':''} their income. Add "confirm" to do it anyway.`));return;}
+  let got=0;for(let k=0;k<n;k++)got+=b.c*Math.pow(1.13,owned-1-k)*.5;
+  S.biz[b.id]=owned-n;earn(got);
+  out(`You sell ${n} ${b.id} location${n>1?'s':''} for ${$$(got)}. You have ${S.biz[b.id]} left.`);
+  if(!S.biz[b.id]){delete S.biz[b.id];if(S.mgr[b.id]){delete S.mgr[b.id];out(C('d','Your manager moves on.'));}if(S.bstrat)delete S.bstrat[b.id];}
+}
+function cmdHire(args){
+  if(!needRoom('cityhall','Managers are hired through'))return;
+  const b=findBiz(args);if(!b){out('Hire a manager for which business?');return;}
+  if(!S.biz[b.id]){out(`You don't own a ${b.id}.`);return;}
+  if(S.mgr[b.id]){out(`Your ${b.id} already has a manager.`);return;}
+  const cost=b.c*40*(1-discount());
+  if(S.cash<cost){out(C('y',`A manager for your ${b.id} wants ${money(cost)} up front.`));return;}
+  S.cash-=cost;S.mgr[b.id]=1;out(`You hire ${C('w',pick(['Dana','Marcus','Priya','Kevin','Rosa','Tom','Aiko','Bill']))} to run your ${b.id} for ${$$(cost)}. ${C('G','Income doubled.')}`);
+}
+function canTrade(){return S.room==='exchange'||gearT('phone');}
+function cmdStocks(){
+  out(C('C','Bootstrap Stock Exchange')+C('d',`   (buy/sell &lt;qty&gt; &lt;ticker&gt;, fee ${(fee()*100).toFixed(2)}%)`));
+  out(C('d','  ticker  company                   price      change   owned'+(seeOutlook()?'   outlook':'')));
+  for(const x of S.stocks){
+    const inf=stockInfo(x.s),ch=(x.p/x.last-1)*100,own=S.shares[x.s]||0;
+    const hint=seeOutlook()?'   '+(x.hint>0?C('G','bullish'):x.hint<0?C('R','bearish'):C('d','flat')):'';
+    out(`  ${C('w',x.s.padEnd(6))}  ${inf.n.padEnd(24)} ${C('Y',money(x.p).padStart(9))}  ${C(ch>=0?'G':'R',((ch>=0?'+':'')+ch.toFixed(2)+'%').padStart(8))}  ${String(own).padStart(6)}${hint}`);
+  }
+  if(!seeOutlook())out(C('d','  Reach investing 5 (research at the exchange), or befriend Brenda, to see analyst outlooks.'));
+  if(!canTrade())out(C('d','  You can trade here, or anywhere once you own a smartphone.'));
+}
+function cmdPortfolio(){
+  out(C('C',`${esc(S.name)}'s Holdings`));
+  out(`  Cash          ${$$(S.cash)}`);
+  if(!prop())out(`  Home          ${C('w','Under the Overpass')}`);
+  else{out(`  Home          ${C('w',prop().n)}  ${S.own?(S.own.bal>0?C('c','owned, with a mortgage'):C('G','owned outright')):C('c','renting')}`);
+    if(S.own)out(`  Home value    ${$$(homeVal())}${S.own.bal>0?'   mortgage left '+C('R',money(S.own.bal))+'   payment '+C('R',money(S.own.pay*3600)+'/hr'):''}`);
+    const parts=[rentPS()?'rent '+money(rentPS()*3600):'',utilPS()?'utilities '+money(utilPS()*3600):prop().utilIncl?'utilities included':'',taxPS()?'taxes '+money(taxPS()*3600):'',mortPS()?'mortgage '+money(mortPS()*3600):''].filter(Boolean);
+    out(`  Housing costs ${C('R',money(housingPS()*3600)+'/hr')} ${C('d','('+parts.join(', ')+(married()?', split with your spouse':'')+')')}`);}
+  out(`  Gym           ${S.gym?C('w','member')+(dues()?'  dues '+C('R',money(dues()*3600)+'/hr'):C('d','  (free, you own a fitness studio)')):C('d','no membership')}`);
+  for(const c of S.cars)out(`  Car           ${C('w',c.m)} at ${rn(c.room)}, worth ${$$(CARS[c.m].p*.5*Math.max(.1,c.cond/100))}`);
+  if(S.debt>0)out(`  Debt          ${C('R',money(S.debt))}`);
+  const own=ownedBiz();
+  const gl=Object.entries(S.gifts||{});if(gl.length)out(`  Gifts         ${gl.map(([k,q])=>q+' '+k).join(', ')}`);
+  if(S.flags.garage)out(`  Garage share  ${C('w','Gas-N-Go, with Sal')}  ${C('G',money(GARAGE_RATE/K*3600*(1+(lvl('management')-1)*.03)*legacyMult())+'/hr')}`);
+  if(own.length){out(C('w','  Businesses'));for(const b of own)out(`    ${String(S.biz[b.id]).padStart(4)} x ${b.id.padEnd(18)} ${C('G',money(bizRate(b)*3600)+'/hr')}${S.mgr[b.id]?C('M',' [manager]'):''}`);}
+  const held=S.stocks.filter(x=>S.shares[x.s]);
+  if(held.length){out(C('w','  Stocks'));for(const x of held){const n=S.shares[x.s],v=n*x.p,basis=S.costBasis[x.s]||v,pl=v-basis;
+    out(`    ${String(n).padStart(6)} ${x.s.padEnd(6)} worth ${C('Y',money(v).padEnd(10))} ${C(pl>=0?'G':'R',(pl>=0?'+':'')+money(pl))}`);}}
+  out(`  Net worth     ${$$(netWorth())}`);
+}
+function gearPrice(slot,i){return S.room==='pawn'?Math.round(GEAR[slot][i].p*PAWN_RATE*perkDisc('lucky')):GEAR[slot][i].p;}
+function cmdBuy(args){
+  const{q,name}=parseQty(args);
+  const hk=propAt(S.room);
+  if(hk&&PROPS[hk].sale&&(!name||/^(it|this|home|house|place|property|duplex|condo|loft|penthouse|mansion|island)$/i.test(name)||norm(PROPS[hk].n).includes(norm(name)))){buyHome(hk,false);return;}
+  const x=findStock(name);
+  if(x){
+    if(!canTrade()){out(`You need to be at the ${C('w','Stock Exchange')}, or own a smartphone, to trade.`);return;}
+    const n=q===Infinity?Math.floor(S.cash/(x.p*(1+fee()))):Math.floor(q);
+    if(n<1){out(C('y','You can\'t afford any.'));return;}
+    const cost=n*x.p*(1+fee());if(cost>S.cash){out(C('y',`${n} shares of ${x.s} cost ${money(cost)}. You have ${money(S.cash)}.`));return;}
+    S.cash-=cost;S.shares[x.s]=(S.shares[x.s]||0)+n;S.costBasis[x.s]=(S.costBasis[x.s]||0)+cost;
+    out(`You buy ${C('w',n+' '+x.s)} at ${money(x.p)} for ${$$(cost)}.`);return;}
+  const gift=findGift(name);
+  if(gift&&(GIFTS[gift].shop===S.room||!findCarModel(name))){buyGift(gift,q);return;}
+  const carModel=findCarModel(name);
+  if(carModel){if(S.room==='motors'||S.room==='prestige'){buyCar(carModel);return;}
+    out(`Cars are sold at ${C('w','Bootstrap Motors')} (north of City Hall) and ${C('w','Prestige Autos')} (Riverside).`);return;}
+  const shopHere=['mall','thrift','boutique'].includes(S.room);
+  const cl=shopHere&&Object.keys(CLOTHES).filter(k=>(CLOTHES[k].shop||[]).includes(S.room)).find(k=>k===name.toLowerCase())||
+    (shopHere&&Object.keys(CLOTHES).filter(k=>(CLOTHES[k].shop||[]).includes(S.room)).find(k=>name&&k.startsWith(name.toLowerCase())));
+  if(cl){buyClothes(cl);return;}
+  if(S.room==='thrift'||S.room==='boutique'){out(`They don't sell that here. (${C('w','shop')})`);return;}
+  if(S.room!=='mall'&&S.room!=='pawn'){
+    if(name&&Object.keys(CLOTHES).some(k=>k.startsWith(name.toLowerCase()))){out(`Clothes are sold at the mall, the thrift shop on Skid Row and Maison Lumière in Riverside.`);return;}
+    if(findBiz(name)){out(`Businesses are opened at City Hall: ${C('w','open '+findBiz(name).id)}.`);return;}
+    if(/house|home|room|condo|studio|loft|mansion|island|penthouse/.test(name)){out(`Homes are rented or bought where they stand. ${C('w','housing')} lists them all.`);return;}
+    out(`Buy what? Stocks: ${C('w','buy 10 PEAR')}. Gear is sold at the mall and at Lucky's Pawn.`);return;}
+  for(const[slot,tiers]of Object.entries(GEAR))for(let i=1;i<tiers.length;i++){const t=tiers[i];
+    if(name&&t.n.startsWith(name.toLowerCase())){
+      if(S.room==='pawn'&&!(i===1&&PAWN_SLOTS[slot])){out(`Lucky shakes his head. "Don't have one of those. Try the mall."`);return;}
+      if(gearT(slot)>=i){out('You already own something as good or better.');return;}
+      const p=gearPrice(slot,i);
+      if(S.cash<p){out(C('y',`The ${t.n} costs ${money(p)}. You have ${money(S.cash)}.`));return;}
+      S.cash-=p;S.gear[slot]=i;out(`You buy ${S.room==='pawn'?'a used ':t.n.match(/s$/)?'':'a '}${C('w',t.n)} for ${$$(p)}. ${C('d','(for '+SLOT_USE[slot]+')')}`);return;}}
+  out(S.room==='pawn'?'Lucky shrugs. "Never heard of it." (shop)':`The salesperson blinks. "We don't carry that." (${C('w','shop')})`);
+}
+function cmdSell(args){
+  let confirm=false;if(/\s+confirm$/i.test(args)){confirm=true;args=args.replace(/\s+confirm$/i,'');}
+  const{q,name,set}=parseQty(args);
+  {const w=name.toLowerCase().trim(),sb=BIZ.find(b=>b.id===w||b.id+'s'===w||(w.length>=5&&b.id.startsWith(w)));if(sb&&S.biz[sb.id]){sellBiz(sb,q,set,confirm);return;}}
+  if(/^(home|house|my home|my house|place|property|it)$/i.test(name.trim())&&(S.own||!findStock(name))){sellHome();return;}
+  const myCar=name&&S.cars.find(c=>c.room===S.room&&(norm(name)==='car'||norm(c.m).includes(norm(name))));
+  if(myCar){sellCar(myCar);return;}
+  if(name&&(findCarModel(name)||norm(name)==='car')){out(S.cars.length?'Your car has to be here to sell it. Drive it to Bootstrap Motors, Prestige Autos or the junkyard.':'You don\'t own a car.');return;}
+  if(/^(all|everything)$/i.test(args.trim())){
+    if(!canTrade()){out('You need the exchange or a smartphone to trade.');return;}
+    let tot=0;for(const x of S.stocks){const n=S.shares[x.s]||0;if(n){tot+=n*x.p*(1-fee());delete S.shares[x.s];delete S.costBasis[x.s];}}
+    if(!tot){out('You own no stocks.');return;}earn(tot);out(`You sell your whole portfolio for ${$$(tot)}.`);return;}
+  const x=findStock(name);
+  if(!x){out(`Sell what? You can sell stocks: ${C('w','sell 10 PEAR')} or ${C('w','sell all PEAR')}.`);return;}
+  if(!canTrade()){out(`You need to be at the ${C('w','Stock Exchange')}, or own a smartphone, to trade.`);return;}
+  const have=S.shares[x.s]||0;if(!have){out(`You don't own any ${x.s}.`);return;}
+  const n=Math.min(have,Math.floor(q===Infinity?have:q));const got=n*x.p*(1-fee());
+  const basis=(S.costBasis[x.s]||0)*n/have;S.costBasis[x.s]-=basis;
+  S.shares[x.s]-=n;if(!S.shares[x.s]){delete S.shares[x.s];delete S.costBasis[x.s];}
+  earn(got);const pl=got-basis;
+  out(`You sell ${C('w',n+' '+x.s)} for ${$$(got)}. ${C(pl>=0?'G':'R',(pl>=0?'Profit ':'Loss ')+money(Math.abs(pl)))}`);
+}
+function clothLine(k){const c=CLOTHES[k],own=S.wardrobe.includes(k);
+  return `  ${k.padEnd(20)}${C('Y',money(clothPrice(k,S.room)).padStart(10))}  ${(c.slot==='suit'?'suit':c.slot).padEnd(6)} ${C('M','*'.repeat(c.style).padEnd(6))} ${own?C('d','(owned)'):C('d',c.work?'counts as boots'+(c.speed>1?', x'+c.speed+' at the docks':''):c.formal?'meets the club dress code':'')}`;}
+function cmdShop(){
+  if(S.room==='cafe'){giftLines();return;}
+  if(S.room==='motors'||S.room==='prestige'){carShop();return;}
+  if(S.room==='thrift'||S.room==='boutique'){
+    if(S.room==='boutique'&&lookScore()<2.5){out(C('d','Étienne looks at your shoes and decides you are not there. (Look at least smart to shop here: dress shirt, slacks, oxfords.)'));return;}
+    out(C('Y',S.room==='thrift'?'Second Chances Thrift':'Maison Lumière')+C('d','  (buy &lt;item&gt;; stars are style)'));
+    for(const k of Object.keys(CLOTHES))if((CLOTHES[k].shop||[]).includes(S.room))out(clothLine(k));giftLines();return;}
+  if(S.room!=='mall'&&S.room!=='pawn'){out(`Gear is sold at ${C('w','Westgate Mall')} and, used, at ${C('w','Lucky\'s Pawn Shop')}. Clothes at the mall, the thrift shop and Maison Lumière.`);return;}
+  if(S.room==='mall'){out(C('Y','Westgate Mall: clothing')+C('d','  (buy &lt;item&gt;; stars are style)'));for(const k of Object.keys(CLOTHES))if((CLOTHES[k].shop||[]).includes('mall'))out(clothLine(k));out(C('Y','Westgate Mall: gear'));}
+  const pawn=S.room==='pawn';
+  if(pawn)out(C('Y','Lucky\'s Pawn Shop (used, a third off)')+C('d','  (buy &lt;item&gt;)'));
+  for(const[slot,tiers]of Object.entries(GEAR))tiers.forEach((t,i)=>{if(!t)return;if(pawn&&!(i===1&&PAWN_SLOTS[slot]))return;
+    const own=gearT(slot)>=i,needed=i===1&&Object.values(ACTS).some(A=>A.need===slot);
+    out(`  ${t.n.padEnd(17)}${C('Y',money(gearPrice(slot,i)).padStart(10))}  ${own?C('d','(owned or better)'):C('c',(needed?'needed for ':t.b>1?'x'+t.b+' for ':'for ')+SLOT_USE[slot])}`);});
+  if(S.room==='mall')giftLines();
+}
+function cmdLoan(args){
+  if(!needRoom('bank','Loans are made at'))return;
+  if(tier()<1){out(C('y','"No address, no loan," says the officer, without looking up.'));return;}
+  const{q}=parseQty(args);const room=creditLimit()-S.debt;
+  if(!args.trim()){out(`Your credit limit is ${$$(creditLimit())}. You owe ${C('R',money(S.debt))}. Interest is about 9% per day. (${C('w','loan 500')})`);return;}
+  const amt=q===Infinity?room:q;
+  if(!(amt>0)){out('How much?');return;}
+  if(amt>room){out(C('y',`The loan officer shakes their head. You can borrow up to ${money(Math.max(0,room))} more.`));return;}
+  S.debt+=amt;S.cash+=amt;out(`The bank lends you ${$$(amt)}. You now owe ${C('R',money(S.debt))}.`);
+}
+function cmdRepay(args){
+  if(/mortgage/i.test(args)){payMortgage(args.replace(/mortgage/i,''));return;}
+  if(!S.debt){out("You don't owe anything. Nice.");return;}
+  if(!needRoom('bank','Repayments are made at'))return;
+  const{q}=parseQty(args||'all');const amt=Math.min(S.debt,S.cash,q);
+  if(amt<=0){out("You don't have any cash to repay with.");return;}
+  S.debt-=amt;S.cash-=amt;if(S.debt<.01)S.debt=0;
+  out(`You repay ${$$(amt)}. ${S.debt?'You still owe '+C('R',money(S.debt))+'.':C('G','You are debt-free!')}`);
+}
+function bar(p,w=10){const f=Math.round(Math.max(0,Math.min(1,p))*w);return '#'.repeat(f)+'-'.repeat(w-f);}
+function playTime(){return fmtT(S.stats.played);}
+function fmtT(s){s=Math.max(0,Math.ceil(s));const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
+  return d?`${d}d ${h}h`:h?`${h}h ${m}m`:m?`${m}m ${x}s`:`${x}s`;}
+function cmdStats(){
+  out(C('C',`${esc(S.name)}, ${title()}`));
+  out(`  Cash       ${$$(S.cash)}     Net worth ${$$(netWorth())}`);
+  out(`  Income     ${C('G',money(income()*3600)+'/hr')}     Housing ${housingPS()?C('R',money(housingPS()*3600)+'/hr'):'none'}${dues()?'     Gym '+C('R',money(dues()*3600)+'/hr'):''}     Debt ${S.debt?C('R',money(S.debt)):'none'}`);
+  out(`  Bills      ${C('R',money((personalBillsPS()+bizCostsPS()+bizTaxPS())*3600)+'/hr')}     Net ${C(netPS()+jobPS()>=0?'G':'R',money((netPS()+jobPS())*3600)+'/hr')}${jobPS()?C('d',' (incl. '+money(jobPS()*3600)+'/hr from '+actName()+')'):''}     Tax rate ${Math.round(taxRate()*100)}%   (expenses)`);
+  out(`  Look       ${C('M',lookName())}     (look me, wardrobe)`);
+  {const t=Object.keys(CAREERS).filter(a=>jobRank(a)>0).map(a=>rankTitle(a));if(t.length)out(`  Career     ${C('Y',t.join(', '))}     (career)`);}
+  if(S.partner)out(`  Partner    ${C('M',partnerName()+' ♥')} ${C('d','('+S.partner.stage+')')}`);
+  out(`  Home       ${C('w',prop()?prop().n:'Under the Overpass')}     Location ${C('w',rn(S.room))}     Doing: ${C('w',actName())}`);
+  out(`  Lifetime earnings ${$$(S.stats.earned)}  (passive ${money(S.stats.passive)})   Best net worth ${money(S.stats.best)}`);
+  if(S.legacy)out(`  Legacy     ${C('M',S.legacy+' stars')} (+${S.legacy*10}% to all earnings and learning)`);
+  out(`  Time on the climb ${playTime()}${S.stats.evictions?'   Evictions '+S.stats.evictions:''}`);
+  for(const f of S.fx.filter(f=>f.until>clock()))out(C('c',`  Active: ${f.k==='all'?'all businesses':f.k==='pay'?'work pay':f.k} x${f.m} (${fmtT(f.until-clock())} left)`));
+}
+function cmdSkills(){
+  out(C('C','Skills')+C('d','   (level, progress to next)'));
+  for(const sk of SKILLS){const s=S.skills[sk]||{l:1,x:0};out(`  ${sk.padEnd(11)} ${C('w',String(s.l).padStart(3))}  ${C(s.l>1?'g':'d','['+bar(s.x/xpNeed(s.l),20)+']')}  ${C('d',SKILL_NOTE[sk]||'')}`);}
+}
+function cmdGear(){
+  out(C('C','Your gear'));
+  for(const slot of Object.keys(GEAR)){const t=gearT(slot);out(`  ${slot.padEnd(9)} ${t?C('w',GEAR[slot][t].n):C('d','(none)')}  ${C('d',SLOT_USE[slot])}`);}
+  if(S.flags.mower)out(`  ${'mower'.padEnd(9)} ${C('w','Mrs. Alvarez\'s lawn mower')}  ${C('d','mowing on Maple Avenue')}`);
+}
+function cmdMap(arg){
+  if(arg==='key'||arg==='legend'||arg==='names'){
+    out(C('C','Map key'));
+    const byDist={};for(const[id,r]of Object.entries(ROOMS))(byDist[r.dist]=byDist[r.dist]||[]).push(r);
+    for(const[d,rs]of Object.entries(byDist))out(`  ${C('Y',d)}: `+rs.map(r=>`${C('c',r.ab)} ${r.n}`).join(C('d',' · ')));
+    return;}
+  out(C('C','Bootstrap City')+C('d','   north is up'));
+  for(let y=0;y<=MAXY;y++){
+    let l1='',l2='';
+    for(let x=0;x<=MAXX;x++){
+      const id=AT[x+','+y];
+      if(id){const r=ROOMS[id];const cls=id===S.room?'Y':id===homeRoom()?'G':S.cars.some(c=>c.room===id)?'B':propAt(id)?'m':'c';l1+=C(cls,'['+r.ab.padEnd(5)+']');}else l1+='       ';
+      l1+=id&&ROOMS[id].ex.e?C('d','-'):' ';
+      const sId=id&&ROOMS[id].ex.s;
+      l2+=(sId?C('d',sId==='island'?'   ~   ':'   |   '):'       ')+' ';
+    }
+    out(l1);if(y<MAXY)out(l2);
+  }
+  out(C('Y','[you]')+' '+C('G','[home]')+' '+C('B','[your car]')+' '+C('m','[for rent]')+C('d','   map key: every place by name · goto &lt;place&gt; walks there'));
+}
+function cmdWhere(){
+  out(`You are at ${C('w',rn(S.room))} in ${C('Y',ROOMS[S.room].dist)}. Home is ${C('G',prop()?prop().n:'under the overpass')}.`);
+}
+function cmdActs(){
+  out(C('C','Ways to make a living'));
+  for(const[a,A]of Object.entries(ACTS)){const b=blocker(a);
+    const needs=[A.member?'gym membership':null,A.flag==='mower'?'a lawn mower':null,A.clean?'a shower':null,A.boots?'work boots on':null,A.formal?'a tailored suit on':null,A.car?'your car here, a license':null,A.need==='vehicle'?'a bike or a car':A.need?GEAR[A.need][1].n:null,A.addr?'an address':null,A.home?TIER_NAME[A.home]:null,...(A.req?Object.entries(A.req).map(([k,v])=>k+' '+v):[])].filter(Boolean);
+    out(`  ${C(actRoom(a)===S.room?'M':b?'d':'w',a.padEnd(10))} ${(A.room==='HOME'?'your home':rn(A.room)).padEnd(29)} ${C('d',A.skill+(needs.length?', needs '+needs.join(', '):''))}`);}
+}
+function cmdHelp(){
+  const L=(c,d)=>out(`  ${C('w',esc(c.padEnd(26)))}${d}`);
+  out(C('Y','=== Bootstrap City: commands ==='));
+  out(C('C','Getting around'));
+  L('look (l)','describe where you are');L('look <thing>','look closer at something or someone');L('n s e w','walk in a direction');L('goto <place>','walk anywhere; it takes time (a bike is 2x, a car is instant)');L('map / map key','the whole city, and every place by name');L('talk <name>','talk to someone here (builds friendship)');
+  out(C('C','Friends and romance'));
+  L('friends','everyone you know, how close you are, perks');L('career','your job titles; talk to a boss to ask for a promotion');L('give <gift> to <name>','gifts: coffee, flowers, wine... everyone has a favorite');L('flirt / date <name>','romance (some people only); date again to go out');L('propose / wedding','with a ring, once the time is right');L('breakup','end it');
+  out(C('C','Making a living'));
+  L('<job>','start working: cans, panhandle, scrap, mow,');L('','  dishwash, labor, gut, deliver, busk, assembly,');L('','  tutor, freelance, coldcall, code, golf, ...');
+  L('stop','stop working, or stop walking where you are');L('acts','every job, where it is, what it needs');
+  out(C('C','Moving up'));
+  L('shop / buy <item>','clothes and gear: mall, thrift shop, pawn shop, boutique');L('housing','every place for rent in the city');L('rent / moveout','rent the place you are standing in, or leave it');L('buy home / mortgage','buy a home for sale, outright or with a loan');L('sell home','sell the home you own');L('pay mortgage <amount>','pay down your mortgage early (bank)');L('join / cancel','gym membership (at the gym)');
+  L('cars','your cars, where they are parked');L('drive <place>','drive the car parked here (goto walks)');L('refuel / repair / tow','Gas-N-Go, west of Old Town Square');L('license','driving test at the DMV');
+  L('wardrobe','your clothes and how you look');L('wear / remove <item>','change clothes');L('outfit save <name>','remember an outfit; outfit <name> wears it');
+  L('biz','list businesses, costs and income');L('open <business>','open your first location (City Hall)');L('expand <biz> [n|max]','open more locations');L('hire <business>','hire a manager (x2 income)');L('biz <business>','strategy: pricing, reputation, upgrades, synergies');L('price <biz> <level>','budget, standard, premium or luxury');L('upgrade <biz> quality','or efficiency: better reputation, or lower costs');L('advertise <biz>','a 4-hour ad campaign; beats rivals');L('sell <n> <biz>','sell locations back (City Hall)');
+  L('stocks','see the stock market');L('buy / sell <n> <ticker>','trade stocks (exchange or smartphone)');L('loan / repay <amount>','borrow from the bank');L('expenses','every bill you pay, per hour');L('insurance / insure <x>','health and car insurance (bank)');
+  L('accept / decline','answer an offer');L('news','recent headlines');
+  out(C('C','You'));
+  L('stats (sc)','your profile');L('skills (sk)','skill levels');L('portfolio (pf)','everything you own');L('gear','your equipment');L('who','the city rich list');
+  L('sellout','sell your empire for legacy stars ($10M+)');L('say / emote / ...','be yourself');L('name / save / reset / clear','');
+  out(C('d','Work, businesses and rent keep running while the page is closed, for up to 36 hours. Things take real time: start something, close the page, come back later. ↑/↓ recalls commands, Tab completes.'));
+}
+function cmdSellout(arg){
+  const nw=netWorth(),stars=Math.floor(Math.sqrt(nw/1e7)*2);
+  if(nw<1e7){out(C('y',`No one will buy your empire until it's worth $10M. It's worth ${money(nw)}.`));return;}
+  if(arg!=='confirm'){out(C('M',`A conglomerate offers to buy everything you own for ${money(nw)}.`));
+    out(`You'd give it all away and start over under the overpass, keeping your skills, gear and ${C('M',S.legacy+stars+' legacy stars')} (+10% to all earnings and learning each).`);
+    out(`Type ${C('w','sellout confirm')} to sign.`);return;}
+  const keep={name:S.name,skills:S.skills,gear:S.gear,flags:S.flags,license:S.license,rel:S.rel,partner:S.partner,wardrobe:S.wardrobe,worn:S.worn,outfits:S.outfits,legacy:S.legacy+stars,stats:Object.assign(S.stats,{sellouts:S.stats.sellouts+1}),cash:0};
+  S=fresh(keep);
+  out(C('Y',`*** You sell your empire for ${money(nw)} and give every cent to charity. ***`));
+  out(`Then, to prove it wasn't luck, you start again from nothing, with ${C('M',S.legacy+' legacy stars')}. Everything earns ${S.legacy*10}% more.`);look();
+}
+const SOCIAL={
+  dance:['You do a little victory dance. Your accountant looks away.','You dance. Nobody invests.'],
+  laugh:['You laugh like someone who just closed a deal.','You laugh nervously at your bank balance.'],
+  wave:['You wave at a passing CEO. They do not wave back.','You wave at everyone. It counts as networking.'],
+  sit:['You sit and think about passive income.'],think:['You have a billion-dollar idea. It\'s gone.','You think about synergy. Hard.'],
+  pitch:['You pitch your startup to a pigeon. It seems interested.','"It\'s like Netflix, but for sandwiches." Nobody bites.'],
+  brag:['You mention your net worth unprompted. People edge away.'],cry:['You have a quick cry in a stairwell. Very founder of you.'],
+  shout:['You yell "BUY BUY BUY!" No one knows what you mean.'],sigh:['You sigh at the state of the economy.'],
+  sleep:['You catch a few hours of sleep. Tomorrow you hustle.'],dream:['You dream of a penthouse. You wake up determined.'],
+  nod:['You nod as if you understand quarterly projections.'],shrug:['You shrug. The market does what it wants.'],
+  hustle:['You hustle. Spiritually.'],grind:['You grind. It\'s a lifestyle.'],pray:['You pray to the markets. They do not answer.'],
+  honk:['You honk the horn. A pigeon takes it personally.','You honk twice. Somewhere, Big Earl smiles.'],
+  knock:['You knock. A dog barks inside. Nobody comes.','You knock. Someone peeks through the curtains and closes them.'],
+};
+function cmdWho(){
+  out(C('C','Bootstrap City Rich List'));
+  const rivals=[['Victoria Sterling','Titan of Industry',4.2e11,'Sterling Estate'],['Chad Wellington III','Billionaire',8.8e9,'Wellington Manor'],['Gus "Big Wash" Ruiz','Tycoon',2.1e8,'1 Maple Court'],['Brenda from Accounting','Executive',1.4e7,'Riverside Walk'],['Kyle (has an app)','Side Hustler',1.2e4,'the Daily Grind'],['Old Pete','Homeless',3,'under the overpass']];
+  const all=[...rivals,[S.name,title(),netWorth(),prop()?prop().n:'under the overpass']].sort((a,b)=>b[2]-a[2]);
+  all.forEach(([n,t,v,h],i)=>out(`  ${String(i+1).padStart(2)}. ${C(n===S.name?'Y':'w',esc(n.padEnd(24)))} ${t.padEnd(21)} ${money(v).padEnd(10)} ${C('d',h)}`));
+}
+
+let pendingReset=false;
+function run(raw){
+  const line=raw.trim();
+  if(!S.name){
+    const n=line.replace(/[^A-Za-z' .-]/g,'').trim().slice(0,24);
+    if(!n){out('Your name? (letters only)');return;}
+    S.name=n.split(' ').map(cap).join(' ');out('');
+    out(`You wake up under a highway overpass with ${$$(0)}, a shopping cart and nothing left to lose.`);
+    out(`They say anyone can make it in Bootstrap City. Time to find out, ${C('w',esc(S.name))}.`);
+    out(C('d','Start here: talk to Old Pete, then go east to the Rail Yard and collect cans. Type map to see the city. Things take real time here: start a job, close the page and check back in an hour, or tomorrow.'));out('');look();save();return;
+  }
+  if(!line)return;
+  out(C('echo','> '+esc(line)));
+  if(DLG){if(/^\d+$/.test(line)){dlgPick(+line);return;}DLG=null;}
+  let [verb,...rest]=line.split(/\s+/);verb=verb.toLowerCase();const args=rest.join(' ');
+  if(pendingReset&&verb!=='reset')pendingReset=false;
+  const dirs={n:'n',north:'n',s:'s',south:'s',e:'e',east:'e',w:'w',west:'w'};
+  if(dirs[verb]&&!args){move(dirs[verb]);return;}
+  if(verb==='go'||verb==='walk'){if(dirs[args.toLowerCase()]){move(dirs[args.toLowerCase()]);return;}verb='goto';}
+  if(ALIAS[verb]&&!args)verb=ALIAS[verb];
+  if(verb==='do'||verb==='start'){const a=ALIAS[args.toLowerCase()]||args.toLowerCase();if(ACTS[a]){startAct(a);return;}out("That's not something you can do. (acts)");return;}
+  if(ACTS[verb]){startAct(verb);return;}
+  switch(verb){
+    case 'look':case 'l':case 'examine':case 'x':if(args)cmdLookAt(args);else look();return;
+    case 'help':case '?':case 'commands':cmdHelp();return;
+    case 'goto':case 'travel':case 'visit':{
+      if(!args){out('Go where? (map)');return;}
+      const r=findRoom(args);if(!r){out(`You don't know any place called "${esc(args)}". (map key)`);return;}
+      if(r===S.room){out("You're already here.");return;}
+      startTravel(pathTo(r),r);return;}
+    case 'map':cmdMap(args.toLowerCase());return;
+    case 'where':cmdWhere();return;
+    case 'career':case 'careers':case 'job':case 'jobs':case 'promotion':case 'promotions':cmdCareer();return;
+    case 'talk':case 'ask':case 'chat':case 'greet':cmdTalk(args.replace(/^(to|with)\s+/i,''));return;
+    case 'stop':case 'quit':if(S.travel){S.travel=null;out(`You stop at ${rn(S.room)}.`);look();return;}if(!S.act){out("You're not doing anything. Very executive of you.");return;}stopAct(`You stop ${actName()}.`);return;
+    case 'stats':case 'score':case 'sc':case 'st':case 'me':cmdStats();return;
+    case 'skills':case 'sk':case 'skill':cmdSkills();return;
+    case 'portfolio':case 'pf':case 'assets':case 'inv':case 'i':case 'inventory':case 'wallet':case 'balance':cmdPortfolio();return;
+    case 'gear':case 'eq':cmdGear();return;
+    case 'acts':case 'activities':case 'jobs':cmdActs();return;
+    case 'housing':case 'listings':case 'homes':case 'houses':cmdHousing();return;
+    case 'rent':case 'lease':case 'move':if(/^out$/i.test(args)){cmdMoveOut();return;}cmdRent();return;
+    case 'moveout':cmdMoveOut();return;
+    case 'mortgage':cmdMortgage(args);return;
+    case 'join':case 'membership':case 'signup':cmdJoin();return;
+    case 'wardrobe':case 'clothes':case 'closet':cmdWardrobe();return;
+    case 'wear':case 'dress':case 'change':case 'put':cmdWear(args.replace(/^on\s+/i,''));return;
+    case 'remove':case 'unwear':case 'takeoff':cmdRemove(args);return;
+    case 'outfit':case 'outfits':cmdOutfit(args);return;
+    case 'cars':case 'car':case 'garage':cmdCars();return;
+    case 'drive':cmdDrive(args);return;
+    case 'refuel':case 'gas':case 'fill':case 'fillup':case 'charge':cmdRefuel();return;
+    case 'repair':case 'fix':cmdRepair();return;
+    case 'tow':cmdTow(args);return;
+    case 'license':case 'test':case 'dmv':cmdLicense();return;
+    case 'friends':case 'relationships':case 'rel':case 'people':cmdFriends();return;
+    case 'give':case 'gift':cmdGive(args);return;
+    case 'flirt':cmdFlirt(args.replace(/^with\s+/i,''));return;
+    case 'date':case 'askout':cmdDate(args.replace(/^(out\s+)?/i,''));return;
+    case 'propose':cmdPropose();return;
+    case 'wedding':case 'marry':cmdWedding();return;
+    case 'breakup':cmdBreakup();return;
+    case 'cancel':if(/insur|health|car|polic/i.test(args)){cmdUninsure(args);return;}cmdCancel();return;
+    case 'insurance':case 'policies':cmdInsurance();return;
+    case 'insure':cmdInsure(args);return;
+    case 'expenses':case 'bills':case 'budget':case 'costs':cmdExpenses();return;
+    case 'biz':case 'business':case 'businesses':case 'permits':cmdBiz(args);return;
+    case 'price':case 'pricing':cmdPrice(args);return;
+    case 'upgrade':case 'renovate':cmdUpgrade(args);return;
+    case 'advertise':case 'ads':case 'promote':case 'campaign':cmdAdvertise(args);return;
+    case 'open':case 'found':cmdOpen(args,false);return;
+    case 'expand':case 'grow':case 'franchise':cmdOpen(args,true);return;
+    case 'hire':cmdHire(args);return;
+    case 'stocks':case 'market':case 'ticker':cmdStocks();return;
+    case 'buy':case 'purchase':cmdBuy(args);return;
+    case 'sell':cmdSell(args);return;
+    case 'shop':case 'list':case 'browse':cmdShop();return;
+    case 'loan':case 'borrow':cmdLoan(args);return;
+    case 'repay':case 'pay':cmdRepay(args);return;
+    case 'accept':case 'yes':case 'y':
+      if(!S.offer){out('There is no offer on the table.');return;}
+      {const o=S.offer;S.offer=null;if(o.go()===false)S.offer=o;}return;
+    case 'decline':case 'no':
+      if(!S.offer){out('There is no offer on the table.');return;}S.offer=null;out('You politely decline.');return;
+    case 'news':case 'headlines':if(!S.news.length){out('No news yet. It\'s a slow day.');return;}out(C('C','Recent headlines'));S.news.forEach(n=>out('  '+esc(n)));return;
+    case 'sellout':case 'retire':case 'prestige':cmdSellout(args.toLowerCase());return;
+    case 'who':case 'rich':case 'forbes':case 'leaderboard':cmdWho();return;
+    case 'say':case "'":if(!args){out('Say what?');return;}out(`You say, "${esc(args)}"`);
+      if(S.room==='cafe'&&Math.random()<.5)out(C('d','Three founders at the next table write that down.'));return;
+    case 'emote':case ':':if(!args){out('Emote what?');return;}out(`${esc(S.name)} ${esc(args)}`);return;
+    case 'name':if(!args){out('Rename yourself what?');return;}S.name=args.replace(/[^A-Za-z' .-]/g,'').slice(0,24)||S.name;out(`You are now known as ${C('w',esc(S.name))}.`);return;
+    case 'save':save();out(C('g','Game saved.'));return;
+    case 'clear':case 'cls':$out.innerHTML='';return;
+    case 'reset':
+      if(!pendingReset){pendingReset=true;out(C('R','This erases your character forever, legacy and all. Type reset again to confirm.'));return;}
+      try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+      S=fresh();$out.innerHTML='';pendingReset=false;intro();return;
+  }
+  if(SOCIAL[verb]){out(pick(SOCIAL[verb]));return;}
+  out(pick([
+    `You try to ${esc(line)}. A passerby looks confused.`,
+    `"${esc(line)}" isn't a business plan yet, but it might be someday.`,
+    `You consider how to ${esc(line)}, then file it under "later".`,
+  ])+C('d',' (help)'));
+}
+
+// ================= save / offline =================
+function save(){S.last=Date.now();const o={...S,offer:null};try{localStorage.setItem(SAVE_KEY,JSON.stringify(o));}catch(e){}}
+function load(){
+  try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);const f=fresh();
+    // older saves stored a housing tier number and used different place names
+    if(typeof d.home==='number'&&d.homeProp===undefined){d.homeProp=d.home?Object.keys(PROPS).find(k=>PROPS[k].tier===d.home)||null:null;}
+    delete d.home;
+    S=Object.assign(f,d);S.stats=Object.assign(f.stats,d.stats);S.flags=S.flags||{};S.offer=null;
+    if(S.homeProp&&!PROPS[S.homeProp])S.homeProp=null;
+    // homes that used to be rentals are now for sale: older saves keep them, with a mortgage for the rest of the price
+    if(S.homeProp&&PROPS[S.homeProp].sale&&!S.own){const k=S.homeProp,bal=Math.max(0,PROPS[k].sale-(OLD_DEPOSIT[k]||0));S.own={bal,pay:bal?mortPay(bal):0,since:S.stats.played||0};}
+    if(!ROOMS[S.room])S.room=homeRoom();
+    if(S.act&&!ACTS[S.act])S.act=null;
+    if(S.travel&&(!Array.isArray(S.travel.path)||!ROOMS[S.travel.to]||S.travel.i>=S.travel.path.length))S.travel=null;
+    // boots and suits used to be gear; they are clothes now
+    S.wardrobe=Array.isArray(d.wardrobe)?d.wardrobe.filter(k=>CLOTHES[k]):STARTER_CLOTHES.slice();
+    for(const k of STARTER_CLOTHES)if(!S.wardrobe.includes(k))S.wardrobe.push(k);
+    if(!d.worn)S.worn={top:'stained t-shirt',outer:null,legs:'torn jeans',feet:'worn-out sneakers',extra:null};
+    if(!('outer' in S.worn))S.worn.outer=null;
+    if(S.worn.top&&CLOTHES[S.worn.top]&&CLOTHES[S.worn.top].slot==='outer'){S.worn.outer=S.worn.top;S.worn.top=bestFor('top')||'stained t-shirt';}
+    for(const o of Object.values(S.outfits||{}))if(o.top&&CLOTHES[o.top]&&CLOTHES[o.top].slot==='outer'){o.outer=o.top;o.top=bestFor('top')||'stained t-shirt';}
+    if(S.gear.boots){const b=S.gear.boots>=2?'steel-toe boots':'work boots';if(!S.wardrobe.includes(b))S.wardrobe.push(b);S.worn.feet=b;delete S.gear.boots;}
+    if(S.gear.suit){const b=S.gear.suit>=2?'tailored suit':'business suit';if(!S.wardrobe.includes(b))S.wardrobe.push(b);delete S.gear.suit;}
+    S.outfits=S.outfits||{};S.rel=S.rel||{};S.jobs=S.jobs||{};S.gifts=S.gifts||{};if(S.partner&&!NPCS[S.partner.id])S.partner=null;
+    // the used car and sports car used to be delivery gear; now they're cars parked where you are
+    S.cars=Array.isArray(S.cars)?S.cars.filter(c=>CARS[c.m]&&ROOMS[c.room]):[];
+    if(S.gear.vehicle>=3){const m=S.gear.vehicle>=4?'sports car':'compact hatchback';S.cars.push({m,room:S.room,fuel:CARS[m].tank,cond:90});S.gear.vehicle=2;}
+    return true;}catch(e){return false;}
+}
+function offline(){
+  const secs=Math.min(OFFLINE_CAP,Math.floor((Date.now()-S.last)/1000));
+  if(secs<10)return;
+  const before={cash:S.cash,skills:JSON.parse(JSON.stringify(S.skills)),passive:S.stats.passive,sv:stockValue(),debt:S.debt,homeProp:S.homeProp,gym:S.gym,taxes:S.stats.taxes||0,bills:S.stats.bills||0},wasAct=S.act,n0=S.newsN||0,wasTravel=S.travel&&S.travel.to;
+  QUIET=true;for(let i=0;i<secs;i++)tick();QUIET=false;
+  S.nextEvent=clock()+rnd(30,90);
+  out(C('C',`While you were away (${fmtT(secs)})...`));
+  if(wasTravel&&!S.travel)out(`  You arrived at ${rn(S.room)}.`);
+  if(wasAct)out(`  You kept ${ACTS[wasAct].ing}${S.act!==wasAct?', until you couldn\'t':''}.`);
+  const pas=S.stats.passive-before.passive;if(pas>0)out(`  Your businesses earned ${$$(pas)}.`);
+  const dBills=(S.stats.bills||0)-before.bills,dTax=(S.stats.taxes||0)-before.taxes;
+  if(dBills>=.01||dTax>=.01)out(`  You paid ${C('R',money(dBills))} in bills and ${C('R',money(dTax))} in taxes.`);
+  const dc=S.cash-before.cash;out(`  Cash: ${C(dc>=0?'Y':'R',(dc>=0?'+':'')+money(dc))}`);
+  const dsv=stockValue()-before.sv;if(Math.abs(dsv)>=.01)out(`  Stocks: ${C(dsv>=0?'G':'R',(dsv>=0?'+':'')+money(dsv))}`);
+  if(S.debt>before.debt+.01)out(`  Interest added ${C('R',money(S.debt-before.debt))} to your debt.`);
+  if(before.gym&&!S.gym)out(C('R','  Your gym dues bounced and your membership was cancelled.'));
+  if(before.homeProp&&!S.homeProp)out(C('R',`  You couldn't keep up with your housing costs and lost your home.`));
+  for(const sk of SKILLS){const a=(before.skills[sk]&&before.skills[sk].l)||1,b=lvl(sk);if(b>a)out(C('Y',`  ${sk} ${a} → ${b}`));}
+  out(`  Net worth: ${$$(netWorth())}`);
+  const k=Math.min(12,(S.newsN||0)-n0);
+  if(k>0){out(C('C','Headlines while you were away:'));S.news.slice(-k).forEach(n=>out('  '+esc(n)));}
+  if(secs>=OFFLINE_CAP)out(C('d','  (Progress stops after 36 hours away.)'));
+}
+
+// ================= ui =================
+function render(){
+  if(!S.name){$prompt.textContent='Name: ';$status.textContent=' BOOTSTRAP CITY';return;}
+  const net=netPS()+jobPS();
+  $prompt.textContent=`[${money(S.cash)}${net?' '+(net>0?'+':'')+money(net*3600)+'/hr':''}]: `;
+  let a=` ${S.name}, ${title()} | ${rn(S.room)} | `;
+  a+=S.travel?`${travelVerb()} to ${rn(S.travel.to)} [${bar(1-travelLeft()/Math.max(1,S.travel.total))}] ${fmtT(travelLeft())}`:S.act?`${actName()} [${bar(S.prog/actTime(S.act))}] ${fmtT(actTime(S.act)-S.prog)}`:'idle';
+  if(S.offer)a+=` | OFFER (${S.offer.until-clock()}s)`;
+  $status.textContent=a;
+}
+const hist=[];let hi=0;
+const VERBS=[...new Set(['look','help','career','price','upgrade','advertise','goto','map','where','talk','stop','stats','skills','portfolio','gear','acts','housing','rent','moveout','mortgage','expenses','insurance','insure','join','cancel','wardrobe','wear','remove','outfit','cars','drive','refuel','repair','tow','license','friends','give','flirt','date','propose','wedding','breakup','biz','open','expand','hire','stocks','buy','sell','shop','loan','repay','accept','decline','news','sellout','who','say','emote','name','save','clear','reset','north','south','east','west',...Object.keys(ACTS),...Object.keys(SOCIAL)])];
+$in.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=$in.value;$in.value='';if(v.trim()){hist.push(v);if(hist.length>100)hist.shift();}hi=hist.length;run(v);render();}
+  else if(e.key==='ArrowUp'){if(hi>0){hi--;$in.value=hist[hi];}e.preventDefault();}
+  else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;$in.value=hist[hi]||'';}e.preventDefault();}
+  else if(e.key==='Tab'){e.preventDefault();const v=$in.value,parts=v.split(' ');
+    if(parts.length===1){const m=VERBS.filter(x=>x.startsWith(v.toLowerCase()));if(m.length===1)$in.value=m[0]+' ';else if(m.length)out(C('d',m.join('  ')));}
+    else{const w=parts.slice(1).join(' ').toLowerCase();
+      const pool=parts[0]==='goto'?[...Object.keys(ROOMS),...Object.values(ROOMS).map(r=>r.n.toLowerCase())]:
+        ['talk','flirt','date'].includes(parts[0])?Object.values(NPCS).filter(n=>n.room===S.room).map(n=>n.n.toLowerCase()):
+        parts[0]==='look'?Object.keys(ROOMS[S.room].things||{}):
+        parts[0]==='wear'?S.wardrobe.slice():
+        [...Object.keys(CARS).map(k=>k.toLowerCase()),...Object.keys(CLOTHES),...BIZ.map(b=>b.id),...Object.values(GEAR).flat().filter(Boolean).map(t=>t.n)];
+      const m=pool.find(x=>x.startsWith(w));if(m)$in.value=parts[0]+' '+m;}
+  }
+});
+document.addEventListener('click',()=>{if(!getSelection().toString())$in.focus();});
+function intro(){
+  [' ____              _       _                      ____ _ _         ',
+   '| __ )  ___   ___ | |_ ___| |_ _ __ __ _ _ __    / ___(_) |_ _   _ ',
+   "|  _ \\ / _ \\ / _ \\| __/ __| __| '__/ _` | '_ \\  | |   | | __| | | |",
+   '| |_) | (_) | (_) | |_\\__ \\ |_| | | (_| | |_) | | |___| | |_| |_| |',
+   '|____/ \\___/ \\___/ \\__|___/\\__|_|  \\__,_| .__/   \\____|_|\\__|\\__, |',
+   '                                        |_|                  |___/ '].forEach(l=>out(C('Y',esc(l))));
+  out('');
+  out(C('d','From a cardboard box to a billion dollars, one command at a time.'));
+  out('');
+  out('What is your name?');
+  render();
+}
+if(load()&&S.name){
+  out(C('Y',`Welcome back to Bootstrap City, ${esc(S.name)}.`));
+  offline();out('');look();
+}else{S=fresh();intro();}
+render();
+// Catch up on real time, so background tabs (which browsers throttle) still progress.
+let lastTick=Date.now();
+setInterval(()=>{
+  const n=Math.floor((Date.now()-lastTick)/1000);if(n<1)return;lastTick+=n*1000;
+  if(!S.name)return;
+  if(n>30){S.last=Date.now()-n*1000;offline();}else for(let i=0;i<n;i++)tick();
+  render();
+},250);
+setInterval(save,15000);
+addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+</script>
+</body>
+</html>

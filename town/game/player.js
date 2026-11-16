@@ -1,0 +1,205 @@
+// A player's own state, and what happens to them as time passes: walking, working shifts, bills.
+const { G, now, out, toRoom } = require('./state');
+const { C, esc, money, rf, pick } = require('./util');
+const D = require('./data');
+const M = require('./map');
+
+function freshState() {
+  return {
+    room: 'route9', cash: D.START_CASH, skills: {}, inv: {}, wardrobe: D.STARTER_CLOTHES.slice(),
+    worn: { top: 'faded t-shirt', outer: null, legs: 'worn jeans', feet: 'old sneakers', extra: null },
+    act: null, prog: 0, travel: null, careers: {}, motel: false, clean: 0, home: null, taxOwed: 0, rel: {}, job: null, notices: [],
+    born: now(), lastSeen: now(), away: null,
+    stats: { earned: 0, shifts: 0, built: 0, taxes: 0 },
+  };
+}
+function fixState(st) { // fill in anything an older save is missing
+  const f = freshState();
+  for (const k of Object.keys(f)) if (st[k] === undefined) st[k] = f[k];
+  st.stats = Object.assign(f.stats, st.stats);
+  if (!M.roomName(st.room) || (!M.STREETS[st.room] && !M.PLACES[st.room] && !G.world.lots[st.room])) st.room = 'route9';
+  if (st.act && !D.JOBS[st.act]) st.act = null;
+  if (!st.promoFix) { // jobs became rank-based: anyone who could already wrench or cook keeps that job
+    st.promoFix = 1;
+    const up = (room, ok) => { const c = st.careers[room] || (st.careers[room] = { sh: 0, r: 0, ask: 0 }); if (ok && !c.r) { c.r = 1; c.sh = Math.max(c.sh, D.RANK_SHIFTS[1]); } };
+    up('sals', lvl(st, 'mechanics') >= 3); up('diner', lvl(st, 'service') >= 5);
+  }
+  return st;
+}
+
+const lvl = (st, sk) => (st.skills[sk] && st.skills[sk].l) || 1;
+function gainXp(p, sk, n) {
+  const st = p.st, s = st.skills[sk] || (st.skills[sk] = { l: 1, x: 0 });
+  s.x += n;
+  while (s.x >= D.xpNeed(s.l)) { s.x -= D.xpNeed(s.l); s.l++; out(p, C('Y', `*** Your ${sk} skill is now level ${s.l}! ***`)); }
+}
+function earn(p, n) { p.st.cash += n; if (n > 0) p.st.stats.earned += n; p.dirty = true; }
+const isClean = st => st.clean > now();
+const wearing = (st, k) => Object.values(st.worn).includes(k);
+const wearingBoots = st => !!(st.worn.feet && D.CLOTHES[st.worn.feet] && D.CLOTHES[st.worn.feet].work);
+function homeLot(st) { const l = st.home && G.world.lots[st.home]; return l && l.building ? l : null; }
+
+// Where a job happens for this player ("SITE" means their own construction site)
+function jobRoom(p, a) {
+  const J = D.JOBS[a];
+  if (J.room === 'EMPLOYER') { // your employer's business, or your own business if you're standing in it
+    const here = G.world.lots[p.st.room];
+    if (here && here.building && here.owner === p.name && D.BLUEPRINTS[here.building.bp].kind === 'business') return here.id;
+    if (p.st.job && G.world.lots[p.st.job.lot] && G.world.lots[p.st.job.lot].building) return p.st.job.lot;
+    const mine = Object.values(G.world.lots).find(l => l.building && l.owner === p.name && D.BLUEPRINTS[l.building.bp].kind === 'business');
+    return mine ? mine.id : null;
+  }
+  if (J.room !== 'SITE') return J.room;
+  if (G.world.lots[p.st.room] && G.world.lots[p.st.room].site && G.world.lots[p.st.room].owner === p.name) return p.st.room;
+  const mine = Object.values(G.world.lots).find(l => l.site && l.owner === p.name);
+  return mine ? mine.id : null;
+}
+// Why this player can't do this job right now, or null
+// The jobs at Sal's and Rosie's follow your rank there: you pump gas until Sal makes you a mechanic, then you wrench.
+const RANK_LOW = {
+  wrench: 'Sal hasn\'t made you a mechanic yet. Pump gas, then ask him for a promotion. (talk sal)',
+  cook: 'Rosie hasn\'t put you on the grill yet. Wash dishes, then ask her for a promotion. (talk rosie)',
+};
+const RANK_HIGH = {
+  pumpgas: 'You\'re a mechanic now. The pumps are for the new kid. Type wrench.',
+  dishwash: 'You\'re a cook now. Somebody else can scrub the plates. Type cook.',
+};
+const rankOk = (st, a) => { const J = D.JOBS[a]; return !(J.rank && rankAt(st, J.room) < J.rank) && !(J.maxRank !== undefined && rankAt(st, J.room) > J.maxRank); };
+function blocker(p, a) {
+  const J = D.JOBS[a], st = p.st;
+  if (J.req) for (const [k, v] of Object.entries(J.req)) if (lvl(st, k) < v) return `You need ${k} ${v} for that.`;
+  if (J.rank && rankAt(st, J.room) < J.rank) return RANK_LOW[a] || 'You haven\'t been promoted to that yet.';
+  if (J.maxRank !== undefined && rankAt(st, J.room) > J.maxRank) return RANK_HIGH[a] || 'You\'re past that job now.';
+  if (J.clean && !isClean(st)) return 'Rosie won\'t let you near the kitchen until you\'ve had a shower. (motel: shower, $3; free with a room or your own place)';
+  if (J.boots && !wearingBoots(st)) return 'Sal won\'t let you in the garage without work boots. (Finch\'s General Store)';
+  if (a === 'build') { const r = jobRoom(p, a); if (!r) return 'You don\'t have anything under construction. (buy a lot at Town Hall, then build there)'; }
+  if (a === 'work') { const r = jobRoom(p, a); if (!r) return 'You don\'t have a job at a player business, or a business of your own. (board shows open jobs)'; }
+  return null;
+}
+const shiftTime = (st, a) => D.JOBS[a].time / ((1 + .03 * (lvl(st, D.JOBS[a].skill) - 1)) * (1 + .01 * (lvl(st, 'fitness') - 1)));
+// Promotion rank at an NPC workplace multiplies the pay of every job there.
+const rankAt = (st, room) => (st.careers && st.careers[room] && st.careers[room].r) || 0;
+const rankMult = (st, a) => D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1;
+const payFor = (st, a) => { const J = D.JOBS[a]; return J.pay ? rf(J.pay[0], J.pay[1]) * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) : 0; };
+function rateFor(st, a) { if (a === 'work') return st.job ? st.job.wage : 0; const J = D.JOBS[a]; return J.pay ? (J.pay[0] + J.pay[1]) / 2 * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) / shiftTime(st, a) * 3600 : 0; }
+
+function stopAct(p, msg) { if (msg) out(p, msg); p.st.act = null; p.st.prog = 0; p.dirty = true; }
+
+function finishShift(p) {
+  const st = p.st, a = st.act, J = D.JOBS[a], L = lvl(st, J.skill);
+  let msg = pick(J.lines);
+  st.stats.shifts++;
+  if (a === 'build') {
+    const l = G.world.lots[jobRoom(p, a)], site = l.site, B = D.BLUEPRINTS[site.bp];
+    const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
+    site.prog = Math.min(site.need, site.prog + (1 + .06 * (L - 1)) * gloves);
+    gainXp(p, 'construction', 10 + L);
+    out(p, `${msg} ${C('d', `(${B.n}: ${Math.floor(site.prog / site.need * 100)}%)`)}`);
+    if (site.prog >= site.need) completeBuilding(p, l);
+    return;
+  }
+  if (a === 'work') {
+    const l = G.world.lots[jobRoom(p, a)], b = l.building;
+    gainXp(p, 'service', 9 + L);
+    if (b.owner === p.name) { out(p, `${msg} ${C('d', '(your own place: you keep the sales)')}`); return; }
+    const owner = G.players.get(b.owner), pay = st.job.wage * shiftTime(st, a) / 3600;
+    if (!owner || owner.st.cash < pay) {
+      stopAct(p, C('R', `${esc(b.name)} can't pay you for that shift.`) + C('d', ' You stop working. (resign to quit for good)'));
+      require('./people').notice(b.owner, `${C('R', 'You couldn\'t pay ' + esc(p.display) + ' for a shift')} at ${esc(b.name)}. They stopped working.`);
+      return;
+    }
+    owner.st.cash -= pay; owner.dirty = true; b.day = b.day || { rev: 0, cogs: 0, wages: 0, rent: 0 }; b.day.wages += pay;
+    earn(p, pay);
+    out(p, `${msg} ${C('Y', '+' + money(pay))}`);
+    return;
+  }
+  if (J.item) {
+    st.inv[J.item] = (st.inv[J.item] || 0) + 1;
+    gainXp(p, J.skill, 9 + L);
+    out(p, `${msg} ${C('d', `(${st.inv[J.item]} ${J.item})`)}`);
+  } else {
+    const pay = payFor(st, a);
+    if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; }
+    earn(p, pay); gainXp(p, J.skill, 9 + L);
+    out(p, `${msg} ${C('Y', '+' + money(pay))}`);
+  }
+}
+function completeBuilding(p, l) {
+  const st = p.st, B = D.BLUEPRINTS[l.site.bp];
+  l.building = { bp: l.site.bp, name: `${p.display}'s ${B.n}`, owner: p.name, built: now() };
+  l.site = null; st.stats.built++;
+  stopAct(p, C('Y', `*** You finish building ${esc(l.building.name)}! ***`));
+  require('./world').townLog(`${p.display} finished building a ${B.n.toLowerCase()} on ${M.STREETS[l.street].n}.`);
+  require('./state').news(`${esc(p.display)} finished building a ${B.n.toLowerCase()} on ${M.STREETS[l.street].n}. Bootstrap grows.`);
+  if (B.kind === 'business') {
+    out(p, C('G', `${esc(l.building.name)} is open for business!`) + ' ' + C('d', 'Townsfolk will spend money here whenever someone is working: type work to run it yourself, or post job <wage> to hire. (rename <name> to name it)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  } else if (B.rooms > 1) out(p, C('d', `It has ${B.rooms} rooms. Rent the spare ones to newcomers: list room <rent per day>.`.replace('<rent per day>', '&lt;rent per day&gt;')));
+  if (B.kind === 'home' && !homeLot(st)) {
+    st.home = l.id;
+    out(p, C('G', `You move in. For the first time in a long time, you have a home. Free showers, too. (rename <new name> to name it)`).replace('<new name>', '&lt;new name&gt;'));
+    if (st.motel) { st.motel = false; out(p, C('d', 'You check out of the motel.')); }
+  }
+}
+
+// Walking between streets takes time; stepping into or out of a place is instant.
+const stepCost = (from, to) => M.isStreet(from) && M.isStreet(to) ? D.WALK : 0;
+function routeTo(from, to) { // list of rooms to pass through, ending at `to`
+  const a = M.streetOf(from), b = M.streetOf(to), mid = M.streetPath(a, b);
+  if (mid === null) return null;
+  const path = [];
+  if (!M.isStreet(from)) path.push(a);
+  path.push(...mid);
+  if (!M.isStreet(to)) path.push(to);
+  return path.filter((r, i) => !(i === 0 && r === from));
+}
+
+// Advance one player by dt seconds.
+function tickPlayer(p, dt) {
+  const st = p.st;
+  // walking
+  if (st.travel) {
+    const tr = st.travel;
+    tr.left -= dt;
+    while (st.travel && tr.left <= 0) {
+      const next = tr.path[tr.i++];
+      const from = st.room;
+      st.room = next;
+      if (!G.catchup) { toRoom(from, p, C('d', `${esc(p.display)} leaves.`)); toRoom(next, p, C('d', `${esc(p.display)} arrives.`)); }
+      if (tr.i >= tr.path.length) { st.travel = null; out(p, `You arrive at ${C('w', M.roomName(st.room))}.`); require('./commands').look(p); }
+      else tr.left += stepCost(st.room, tr.path[tr.i]);
+    }
+    p.dirty = true;
+  }
+  // working (stops after 36 hours away)
+  if (st.act && !st.travel) {
+    if (!p.conn && now() - st.lastSeen > D.OFFLINE_CAP) stopAct(p);
+    else {
+      st.prog += dt;
+      let guard = 0;
+      while (st.act && st.prog >= shiftTime(st, st.act) && guard++ < 500) {
+        st.prog -= shiftTime(st, st.act);
+        const b = blocker(p, st.act) || (jobRoom(p, st.act) !== st.room ? 'You\'re not at work anymore.' : null);
+        if (b) { stopAct(p, C('y', `You stop ${D.JOBS[st.act].ing}. ${b}`)); break; }
+        finishShift(p);
+      }
+    }
+  }
+  // bills: the motel, and property tax on lots (to the treasury)
+  let bill = 0;
+  if (st.motel) bill += D.MOTEL_DAY / 86400 * dt;
+  const owned = Object.values(G.world.lots).filter(l => l.owner === p.name);
+  const tax = owned.reduce((a, l) => a + l.paid * D.LOT_TAX_DAY / 86400 * dt, 0);
+  if (st.motel && st.cash < bill) { st.motel = false; out(p, C('R', 'You can\'t cover the motel. Dale sets your bag outside the door.')); bill = 0; }
+  st.cash -= bill;
+  st.taxOwed += tax;
+  if (st.taxOwed > 0 && st.cash > 0) { const pay = Math.min(st.cash, st.taxOwed); st.cash -= pay; st.taxOwed -= pay; G.world.treasury += pay; st.stats.taxes += pay; }
+}
+
+function netWorth(p) {
+  const st = p.st;
+  const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
+  const bval = l => l.building ? Object.entries(D.BLUEPRINTS[l.building.bp].mat).reduce((a, [k, v]) => a + v * D.GOODS[k].p, 0) : 0;
+  return st.cash + lots.reduce((a, l) => a + l.paid + bval(l), 0) - st.taxOwed;
+}
+
+module.exports = { stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
