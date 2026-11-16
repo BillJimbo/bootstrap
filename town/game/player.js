@@ -89,10 +89,12 @@ const shiftTime = (st, a) => a === 'helpout' ? (st.helping ? st.helping.secs : 6
 const rankAt = (st, room) => (st.careers && st.careers[room] && st.careers[room].r) || 0;
 const rankMult = (st, a) => (D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1) * (D.JOBS[a].room === 'diner' && R.perk(st, 'rosie', R.FRIEND) ? 1.1 : 1);
 // Where you work changes the pay: Rosie's tips grow with the town (+1% per townsperson, up to double),
+// Sal gets more cars (+0.5% per townsperson, up to +50%),
 // and Town Hall pays more as the treasury fills (up to +50% at $5,000).
 function placeMult(a) {
   const room = D.JOBS[a].room, w = G.world;
   if (room === 'diner') return 1 + Math.min(1, Object.keys(w.residents || {}).length * .01);
+  if (room === 'sals') return 1 + Math.min(.5, Object.keys(w.residents || {}).length * .005); // more people, more cars
   if (room === 'townhall') return 1 + Math.min(.5, (w.treasury || 0) / 10000);
   return 1;
 }
