@@ -31,7 +31,25 @@ body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-
 // The command line is never a password field (password managers would latch onto it). A separate box
 // appears only while the server is asking for a password.
 const $out=document.getElementById('out'),$cmd=document.getElementById('cmd'),$pw=document.getElementById('pw'),$prompt=document.getElementById('prompt'),$status=document.getElementById('status');
-const TOK='bootstrap-town-token';
+const TOK='bootstrap-town-token',SND='bootstrap-town-sound';
+// Alerts: tells, notices and promotions bump a count in the tab title while you're on another tab,
+// and (if you typed "sound on") play a soft two-note ping.
+let unread=0;
+const soundOn=()=>{try{return localStorage.getItem(SND)==='on';}catch(e){return false;}};
+function ping(){
+  try{
+    const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+    const ctx=ping.ctx||(ping.ctx=new A());
+    [[660,0],[880,.12]].forEach(([f,t])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.08,ctx.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+t+.25);
+      o.connect(g).connect(ctx.destination);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.3);});
+  }catch(e){}
+}
+function onAlert(){
+  if(document.hidden){unread++;document.title=`(${unread}) Bootstrap`;}
+  if(soundOn())ping();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){unread=0;document.title='Bootstrap';}});
 const getTok=()=>{try{return localStorage.getItem(TOK);}catch(e){return null;}};
 const setTok=v=>{try{v?localStorage.setItem(TOK,v):localStorage.removeItem(TOK);}catch(e){}};
 function line(html,cls){
@@ -62,6 +80,7 @@ function connect(){
       case 'mask':setMask(!!m.on);break;
       case 'token':setTok(m.v);break;
       case 'tab':$cmd.value=m.v;break;
+      case 'alert':onAlert();break;
     }
   };
   ws.onclose=()=>{
@@ -75,7 +94,17 @@ $cmd.addEventListener('keydown',e=>{
   if(e.key==='Enter'){
     const v=$cmd.value;$cmd.value='';
     if(v.trim()){hist.push(v);if(hist.length>100)hist.shift();}
-    hi=hist.length;send({t:'cmd',v});
+    hi=hist.length;
+    const sm=v.trim().toLowerCase().match(/^sounds?(?:\s+(on|off))?$/);
+    if(sm){ // a browser setting, so it never goes to the server
+      const on=sm[1]?sm[1]==='on':!soundOn();
+      try{localStorage.setItem(SND,on?'on':'off');}catch(e){}
+      line('<span class="echo">&gt; '+v.trim().replace(/</g,'&lt;')+'</span>');
+      line(on?'<span class="G">Sound on.</span> You\'ll hear a soft ping for tells, notices and promotions. <span class="d">(sound off to stop)</span>':'Sound off.');
+      if(on)ping();
+      return;
+    }
+    send({t:'cmd',v});
   }
   else if(e.key==='ArrowUp'){if(hi>0){hi--;$cmd.value=hist[hi];}e.preventDefault();}
   else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;$cmd.value=hist[hi]||'';}e.preventDefault();}

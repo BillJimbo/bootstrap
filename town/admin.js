@@ -63,6 +63,7 @@ const HELP = [
   ['admin ban / unban <player>', 'lock an account out, or let it back in'],
   ['admin password <player>', 'reset a password to a temporary one'],
   ['admin reset <player> confirm', 'start one player over (their lots go back on sale)'],
+  ['admin unpin <player>', 'take a card off the bulletin board'],
   ['admin save', 'save everything now'],
   ['admin backup / backups', 'snapshot the whole town, or list snapshots'],
   ['admin restore <n> confirm', 'roll the whole town back to a snapshot'],
@@ -97,7 +98,7 @@ async function run(p, args) {
     }
     case 'announce': case 'say': {
       const msg = rest.join(' ').trim(); if (!msg) { out(p, C('y', 'Announce what?')); return; }
-      for (const x of online()) out(x, C('M', '[ANNOUNCEMENT] ') + esc(msg));
+      for (const x of online()) { out(x, C('M', '[ANNOUNCEMENT] ') + esc(msg)); send(x, { t: 'alert' }); }
       return;
     }
     case 'kick': {
@@ -136,6 +137,7 @@ async function run(p, args) {
       out(p, `Reset ${esc(t.display)}. (A backup was saved first.)`); console.log(`[admin] ${p.name} reset ${t.name}`);
       return;
     }
+    case 'unpin': return require('./game/bulletin').cmdUnpin(p, rest[0] || '?');
     case 'save':
       await ctx.flush(true); out(p, 'Everything is saved.'); return;
     case 'backup': {

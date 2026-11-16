@@ -119,7 +119,7 @@ function cmdGive(p, args) {
   out(p, `You give ${n.n} ${D.GOODS[item].unit === 'pie' ? 'a pie' : `the ${item}`}.`);
   say(p, id, T.say[kind]);
   addF(p, id, GIFT[kind]);
-  if (kind === 'love') out(p, C('G', `${n.n} loves it.`)); else if (kind === 'hate') out(p, C('R', `${n.n} did not want that.`));
+  if (kind === 'love') { out(p, C('G', `${n.n} loves it.`)); require('./goals').flag(p, 'loved'); } else if (kind === 'hate') out(p, C('R', `${n.n} did not want that.`));
   return true;
 }
 

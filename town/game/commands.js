@@ -11,6 +11,8 @@ const R = require('./rel');
 const { relOf, relTier, relTag, addF } = R;
 const K = require('./careers');
 const F = require('./favors');
+const BB = require('./bulletin');
+const GL = require('./goals');
 
 const rn = id => esc(M.roomName(id));
 
@@ -42,6 +44,7 @@ function look(p) {
   if (l && l.building) for (const line of X.buildingInfo(p, l)) out(p, line);
   const jobs = Object.keys(D.JOBS).filter(a => D.JOBS[a].room === r || (a === 'build' && l && l.site && l.owner === p.name) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r)).filter(a => P.rankOk(p.st, a));
   if (jobs.length) out(p, C('m', '» You could: ') + jobs.map(a => C('w', a)).join(', '));
+  if (r === 'townhall') { const bb = BB.summary(); out(p, C('m', '» ') + (bb ? `${bb} (${C('w', 'bulletin')}). ` : '') + `${C('w', 'pin <message>'.replace('<', '&lt;').replace('>', '&gt;'))} to post one.`); }
   if (r === 'motel') out(p, C('m', '» ') + `${C('w', 'rent room')} ($${R.motelRate(st)}/day, showers free) or ${C('w', 'shower')} (${R.showerCost(st) ? '$' + R.showerCost(st) : 'free for you'})`);
   if (r === 'store') out(p, C('m', '» ') + `${C('w', 'shop')} to see what Mabel sells`);
   if (r === 'townhall') out(p, C('m', '» ') + `${C('w', 'lots')} shows every lot; ${C('w', 'town')} shows how Bootstrap is doing`);
@@ -524,7 +527,7 @@ function cmdHelp(p) {
   out(p, C('C', 'Building'));
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');
-  L('town', 'how Bootstrap is doing');
+  L('town', 'how Bootstrap is doing'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
   out(p, C('C', 'Landlords and owners'));
   L('list room <rent> / unlist', 'rent out spare rooms in your home (per day)'); L('apps', 'applications for your rooms and jobs');
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
@@ -534,19 +537,19 @@ function cmdHelp(p) {
   L('residents', 'everyone who has moved to town'); L('board', 'player businesses that are hiring'); L('apply <business>', 'apply for a job there');
   L('resign', 'quit your job at a player business'); L('notices', 'what happened while you were away'); L('knock <place>', 'knock on a private home');
   out(p, C('C', 'You'));
-  L('stats (sc)', 'your money, home and progress'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
+  L('stats (sc)', 'your money, home and progress'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
   L('wardrobe / wear / remove', 'your clothes'); L('talk <name> / friends', 'the people of Bootstrap');
   L('give <item> to <name>', 'a gift (one a day each), or a favor they asked for'); L('perks', 'what friendship with each person gets you');
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
   out(p, C('C', 'Other players'));
   L('who', 'everyone online'); L('say / emote', 'talk or act for the room'); L('tell <player> <msg>', 'a private message');
-  L('shout <msg>', 'talk to the whole town'); L('send <player> <amount>', 'hand cash to someone here'); L('top', 'the wealthiest people in town'); L('logout', 'log out on this device');
+  L('shout <msg>', 'talk to the whole town'); L('sound on / off', 'a soft ping for tells and notices'); L('send <player> <amount>', 'hand cash to someone here'); L('top', 'the wealthiest people in town'); L('logout', 'log out on this device');
   out(p, C('d', 'The town keeps running while you\'re away. Jobs keep going for up to 36 hours. ↑/↓ recalls commands, Tab completes.'));
 }
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 function run(p, line) {
@@ -617,6 +620,10 @@ function run(p, line) {
     case 'career': case 'careers': case 'title': return K.cmdCareer(p);
     case 'talk': case 'chat': case 'ask': case 'greet': return /promot|raise/i.test(args) ? K.cmdPromotion(p) : cmdTalk(p, args.replace(/^(to|with)\s+/i, ''));
     case 'friends': return cmdFriends(p);
+    case 'goals': case 'goal': case 'todo': return GL.cmdGoals(p);
+    case 'bulletin': case 'notes': case 'corkboard': return BB.cmdBulletin(p);
+    case 'pin': return BB.cmdPin(p, args);
+    case 'unpin': return BB.cmdUnpin(p);
     case 'perks': case 'benefits': return cmdPerks(p);
     case 'who': case 'players': return cmdWho(p);
     case 'top': case 'richest': case 'leaderboard': return cmdTop(p);
@@ -628,12 +635,13 @@ function run(p, line) {
       if (!who || !msg) return out(p, lt('Usage: tell <player> <message>'));
       if (!t) return out(p, `No one called "${esc(who)}" is online. (who)`);
       if (t === p) return out(p, 'You mutter to yourself.');
-      out(p, `You tell ${C('G', esc(t.display))}, "${esc(msg)}"`); return out(t, `${C('G', me)} tells you, "${esc(msg)}"`);
+      out(p, `You tell ${C('G', esc(t.display))}, "${esc(msg)}"`); out(t, `${C('G', me)} tells you, "${esc(msg)}"`); return require('./state').alert(t);
     }
     case 'give': case 'gift': case 'offer': if (F.cmdGive(p, args)) return; return verb === 'give' ? cmdSend(p, rest) : out(p, lt('Give what to whom? (give <item> to <name>)'));
     case 'send': case 'wire': return cmdSend(p, rest);
     case 'clear': case 'cls': return send(p, { t: 'clear' });
     case 'save': return out(p, C('g', 'Your progress saves on its own.'));
+    case 'sound': case 'sounds': return out(p, 'Sound is a setting in your browser. Refresh the page, then try sound on again.');
   }
   out(p, pick([`You try to ${esc(trimmed)}. A pickup truck honks at you.`, `"${esc(trimmed)}" isn't a thing people do in Bootstrap. Yet.`, `Old Pete would have an opinion about "${esc(trimmed)}".`]) + C('d', ' (help)'));
 }
@@ -674,7 +682,7 @@ function arrive(p) {
   out(p, 'The trucker hasn\'t said a word in two hundred miles. Now he pulls onto the shoulder, air brakes hissing.');
   out(p, `"This is as far as I go," he says. You climb down with your backpack and ${$$(D.START_CASH)}. The truck pulls away, and the dust settles.`);
   out(p, `A faded sign: ${C('w', `WELCOME TO BOOTSTRAP, POP. ${W.population()}`)}. Beyond it, a gas station, a motel, and a main street that has seen better days.`);
-  out(p, C('d', 'Things take real time here: start a job, close the page, and come back in an hour, or tomorrow. Type help for commands, or map.'));
+  out(p, C('d', 'Things take real time here: start a job, close the page, and come back in an hour, or tomorrow. Type help for commands, map, or goals for ideas.'));
   out(p, '');
   look(p);
 }

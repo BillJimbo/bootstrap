@@ -14,6 +14,7 @@ const P = require('./game/player');
 const CMD = require('./game/commands');
 const D = require('./game/data');
 const ADMIN = require('./admin');
+const GOALS = require('./game/goals');
 
 const PORT = Number(process.env.PORT) || 3000;
 const FLUSH_MS = 30 * 1000;
@@ -202,7 +203,7 @@ async function onMessage(conn, raw) {
       conn.stage = 'cpold'; send(p, { t: 'mask', on: true }); send(p, { t: 'prompt', v: 'Current password: ' });
       return;
     }
-    try { CMD.run(p, m.v); } catch (e) { console.error(`[${p.name}] error running "${m.v}":`, e); out(p, C('R', 'Something went wrong running that command. It has been logged.')); }
+    try { CMD.run(p, m.v); GOALS.check(p); } catch (e) { console.error(`[${p.name}] error running "${m.v}":`, e); out(p, C('R', 'Something went wrong running that command. It has been logged.')); }
     p.st.lastSeen = now(); p.dirty = true; pushUI(p);
   } else if (m.t === 'tab') {
     const r = CMD.complete(p, m.v.slice(0, 300));
@@ -233,12 +234,13 @@ async function main() {
     conn.on('error', () => {});
   });
 
-  let last = Date.now();
+  let last = Date.now(), goalTick = 0;
   setInterval(() => {
     const n = Math.floor((Date.now() - last) / 1000); if (n < 1) return; last += n * 1000;
     try {
       if (n > 5) catchUp(n); else for (let i = 0; i < n; i++) step(1);
       for (const p of G.players.values()) pushUI(p);
+      if (++goalTick % 15 === 0) for (const p of G.players.values()) if (p.conn) GOALS.check(p); // shifts finishing on their own
     } catch (e) { console.error('tick error:', e); }
   }, 250);
   setInterval(() => flush(false), FLUSH_MS);

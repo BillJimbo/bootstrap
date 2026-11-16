@@ -14,7 +14,7 @@ function notice(name, html) {
   st.notices.push({ t: now(), h: html, read: !!p.conn });
   if (st.notices.length > 50) st.notices.shift();
   p.dirty = true;
-  if (p.conn) out(p, C('M', '[NOTICE] ') + html);
+  if (p.conn) { out(p, C('M', '[NOTICE] ') + html); require('./state').alert(p); }
 }
 
 // ---------- buildings ----------

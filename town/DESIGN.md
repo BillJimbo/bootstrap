@@ -124,6 +124,12 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 | Mayor Briggs | lots 5% cheaper | a third lot |
 | Pete | tips about what the town is missing | construction XP each talk |
 
+## Polish (added after phase 2)
+
+- **Bulletin board** at Town Hall: `pin <message>` (one card per player, 120 characters, 3 days), `bulletin` reads it from anywhere, `unpin`. Admins: `admin unpin <player>`.
+- **Goals:** an optional list (`goals`) of 13 things to aim for, from a first shower to earning $1,000, with small one-time cash rewards ($3 to $50). It never pops up uninvited; you get one line when you finish one. Players from before goals existed got credit, without cash, for what they'd already done.
+- **Alerts:** tells, notices, promotions and admin announcements put an unread count in the tab title while the tab is in the background. `sound on` (a browser setting) adds a soft ping.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

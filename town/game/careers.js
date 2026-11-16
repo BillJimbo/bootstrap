@@ -120,6 +120,7 @@ function pitch(p, id, k) {
   if (Math.random() < ch) {
     j.r = nx; p.dirty = true;
     say(p, id, k === c.likes ? pick(['That\'s exactly what I wanted to hear.', 'Now that\'s the answer I was waiting for.']) : pick(['...You know what? Fine. You\'ve earned it.', 'I had my doubts. Not anymore.']));
+    require('./state').alert(p);
     out(p, C('Y', `*** You've been promoted to ${nt}! Pay for every job at ${esc(D.NPCS[id].n)}'s place goes up ${raise(nx)}%. ***`));
     addF(p, id, 3);
     // If you were working the job you just outgrew, move straight to the new one.
