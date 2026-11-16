@@ -571,6 +571,7 @@ function cmdHelp(p) {
   out(p, C('C', 'Other players'));
   L('who', 'everyone online'); L('say / emote', 'talk or act for the room'); L('tell <player> <msg>', 'a private message');
   L('shout <msg>', 'talk to the whole town'); L('sound on / off', 'a soft ping for tells and notices'); L('send <player> <amount>', 'hand cash to someone here'); L('top', 'the wealthiest people in town'); L('logout', 'log out on this device');
+  out(p, C('d', 'Shortcuts: most commands work from their first few letters (blue, inv, fri, resi), plus i, l, sc, bp.'));
   out(p, C('d', 'The town keeps running while you\'re away. Jobs keep going for up to 36 hours. ↑/↓ recalls commands, Tab completes.'));
 }
 
@@ -579,13 +580,44 @@ const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 's
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
+// Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
+// Words the game already understands (every case label below) are never rewritten.
+const SHORT = { bp: 'blueprints', blue: 'blueprints', inv: 'inventory', st: 'stats', sk: 'skills', fr: 'friends', res: 'residents', ten: 'tenants',
+  bul: 'bulletin', wd: 'wardrobe', not: 'notices', gl: 'goals', car: 'career', bz: 'biz', sh: 'shop', tw: 'town', mp: 'map', pk: 'perks', jb: 'jobs',
+  ap: 'apps', app: 'apps', bd: 'board', rl: 'rules', mg: 'manager', adv: 'advertise', up: 'upgrade', pr: 'price', fav: 'friends' };
+const KNOWN = new Set([...require('fs').readFileSync(__filename, 'utf8').matchAll(/case '([a-z?]+)'/g)].map(m => m[1]));
+const PREFER = ['look', 'inventory', 'stats', 'skills', 'shop', 'buy', 'sell', 'talk', 'goto', 'map', 'jobs', 'work', 'build', 'blueprints', 'friends', 'give',
+  'help', 'home', 'town', 'lots', 'residents', 'tenants', 'staff', 'biz', 'apps', 'approve', 'reject', 'notices', 'goals', 'bulletin', 'career', 'perks',
+  'wardrobe', 'wear', 'remove', 'who', 'say', 'tell', 'shout', 'stop', 'shower', 'rent', 'checkout', 'enter', 'out'];
+// Commands that look like a typo of what was typed (up to 2 letters off, closest first).
+function editDist(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1), i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? d[i - 2][j - 2] + 1 : 99);
+  return d[a.length][b.length];
+}
+function suggest(w) {
+  if (w.length < 2) return [];
+  const max = w.length <= 4 ? 1 : 2;
+  return [...new Set(VERBS)].map(v => [v, editDist(w, v)]).filter(([, d]) => d <= max).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([v]) => v);
+}
+function expand(verb) {
+  if (KNOWN.has(verb) || D.JOBS[verb] || D.JOB_ALIAS[verb]) return verb;
+  if (SHORT[verb]) return SHORT[verb];
+  if (verb.length < 2) return verb;
+  const hits = VERBS.filter(v => v.startsWith(verb));
+  if (!hits.length) return verb;
+  hits.sort((a, b) => (PREFER.indexOf(a) + 1 || 999) - (PREFER.indexOf(b) + 1 || 999));
+  return hits[0];
+}
 function run(p, line) {
   const raw = String(line).slice(0, 300), trimmed = raw.trim();
   if (!trimmed) return;
   out(p, C('echo', '> ' + esc(trimmed)));
   if (p.dlg) { if (/^\d+$/.test(trimmed)) return K.pickOption(p, +trimmed); p.dlg = null; }
   const [v0, ...rest] = trimmed.split(/\s+/), args = rest.join(' ');
-  let verb = v0.toLowerCase();
+  let verb = expand(v0.toLowerCase());
   const dirs = { n: 'n', north: 'n', s: 's', south: 's', e: 'e', east: 'e', w: 'w', west: 'w' };
   if (dirs[verb] && !args) return move(p, dirs[verb]);
   if ((verb === 'go' || verb === 'walk') && dirs[args.toLowerCase()]) return move(p, dirs[args.toLowerCase()]);
@@ -679,7 +711,9 @@ function run(p, line) {
     case 'save': return out(p, C('g', 'Your progress saves on its own.'));
     case 'sound': case 'sounds': return out(p, 'Sound is a setting in your browser. Refresh the page, then try sound on again.');
   }
-  out(p, pick([`You try to ${esc(trimmed)}. A pickup truck honks at you.`, `"${esc(trimmed)}" isn't a thing people do in Bootstrap. Yet.`, `Old Pete would have an opinion about "${esc(trimmed)}".`]) + C('d', ' (help)'));
+  const near = suggest(v0.toLowerCase());
+  if (near.length) { out(p, `There's no command "${esc(v0)}". Did you mean: ${near.map(v => C('w', v)).join(', ')}? ${C('d', '(help lists them all)')}`); return; }
+  out(p, pick([`You try to ${esc(trimmed)}. A pickup truck honks at you.`, `"${esc(trimmed)}" isn't a thing people do in Bootstrap. Yet.`, `Old Pete would have an opinion about "${esc(trimmed)}".`]) + C('d', ' Try help to see what you can do.'));
 }
 
 function complete(p, v) {

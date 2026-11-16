@@ -64,7 +64,7 @@ function catchUp(sec) { // the server was asleep: replay the missed time quickly
   const chunk = sec > 6 * 3600 ? 60 : 10;
   while (sec > 0) { const dt = Math.min(chunk, sec); step(dt); sec -= dt; }
   G.catchup = false;
-  console.log(`Caught up on missed time in ${Date.now() - t0}ms`);
+  if (sec > 60) console.log(`Caught up on ${Math.round(sec)}s of missed time in ${Date.now() - t0}ms`);
 }
 function pushUI(p) {
   if (!p.conn || p.conn.stage !== 'play') return; // not while typing a password
