@@ -167,6 +167,14 @@ Owners buy locally and `restock` (carry it in), or `order <n>` by phone inside t
 
 **Producers** close the loop. A farm (any time) makes groceries from nothing but labor; a workshop (Village) turns lumber into merchandise; a brewery (Village) turns groceries into beer. Each worker makes about 4 units an hour into the producer's storeroom (up to 600). The owner sets `wholesale <price>` (defaults: groceries $10, merchandise $12, beer $13, all under the phone price) and can `take <n>` to carry goods to their own businesses. Other owners' `order <n>` buys from the cheapest producer in town that has enough, if it beats the phone (delivered in 30 minutes), or `order <n> from <name>` / `order <n> phone`. Managers restocking by rule buy the same way. `suppliers` lists every producer. If it all sells, a worker earns the owner about $240/day at a farm, $144 at a workshop and $288 at a brewery; producing more than the town buys loses money.
 
+## NPC jobs vs. player businesses (rebalance)
+
+NPC jobs used to pay ten times the town's own wages. Now:
+- **NPC pay is on the town's scale:** about $21-47/hr to start, $40-90 mid-game, $100-220 at the top (cook). Skill adds 6% a level instead of 10%.
+- **NPC jobs have daily hours:** 8 hours at each workplace and 12 hours of NPC work in all, reset at midnight. The boss sends you home ("That's enough for today, kid."). `jobs` shows what's left. Businesses run all day.
+- **Commission:** `post job <wage> [n] +10%` gives player staff on shift a share of sales (split by how much they pull in), paid by the owner. Townsfolk just take the wage.
+- **Owners on duty count 1.5x** and raise their business's reputation faster.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

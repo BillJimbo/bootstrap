@@ -152,7 +152,10 @@ const OUTSIDE_JOBS = ['drives a log truck for the mill in Harlan County', 'works
 const SPEND = { food: .30, goods: .20, fun: .15 }; // share of a day's income townsfolk spend on each
 const COGS = .25;                                // supplies eat this share of a business's sales
 const NPC_SELLERS = [{ room: 'diner', cat: 'food', w: 1 }, { room: 'store', cat: 'goods', w: 1 }]; // Rosie's and Finch's compete too
-const MIN_WAGE = 15;                             // per hour, for anyone
+const MIN_WAGE = 15;
+// NPC jobs pay on the same scale as the town's own wages, and only so many hours a day:
+// 8 hours per workplace, 12 hours of NPC work in all. Hours reset at midnight. Businesses run all day.
+const NPC_PAY = .35, NPC_SKILL = .06, NPC_HOURS = 8 * 3600, NPC_HOURS_TOTAL = 12 * 3600;                             // per hour, for anyone
 const APP_EXPIRE = 24 * 3600, HOMELESS_LEAVE = 2 * 86400;
 
 // Phase 1 economy
@@ -178,6 +181,6 @@ const REL_AT = [20, 45, 75], REL_LABEL = ['stranger', 'acquaintance', 'friend', 
 
 const TOWN_LEVELS = [[0, 'Hamlet'], [20, 'Village'], [75, 'Town'], [300, 'City'], [1500, 'Metropolis']];
 
-module.exports = { FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
+module.exports = { NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
   SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };

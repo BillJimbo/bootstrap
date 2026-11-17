@@ -152,11 +152,28 @@ function reject(a) {
 // ---------- the economy, once a game minute ----------
 const TITLES = ['', 'Senior', 'Lead'];           // promote your staff: they count for more, and cost more
 const PRICE = { low: { w: 1.35, rev: .8 }, normal: { w: 1, rev: 1 }, high: { w: .7, rev: 1.3 } };
+// A player on duty: service skill and title help, and an owner working their own place counts 50% more.
+function playerWeight(p, l) {
+  const own = l.building && l.building.owner === p.name;
+  return (1 + .05 * ((p.st.skills.service && p.st.skills.service.l || 1) - 1)) * (1 + .15 * ((p.st.job && p.st.job.lot === l.id && p.st.job.title) || 0)) * (own ? 1.5 : 1);
+}
+// Commission: player staff on duty earn this share of sales, split by how much they pull in. Paid by the owner.
+function payCommission(l, rev, sw) {
+  const b = l.building, rate = (b.commission || 0) / 100; if (!rate || rev <= 0 || sw <= 0) return;
+  const owner = ownerOf(l);
+  for (const p of G.players.values()) {
+    if (p.name === b.owner || !onDuty(p, l) || !p.st.job || p.st.job.lot !== l.id) continue;
+    const c = rev * rate * playerWeight(p, l) * bpOf(l).weight / sw;
+    if (!owner || owner.st.cash < c) continue;
+    owner.st.cash -= c; owner.dirty = true; bdata(l).day.wages += c;
+    p.st.cash += c; p.st.stats.earned += c; p.st.stats.commission = (p.st.stats.commission || 0) + c; p.dirty = true;
+  }
+}
 function staffWeight(l) {
   const bp = bpOf(l), b = bdata(l);
   let w = 0;
   for (const id of b.staff) { const r = R()[id]; if (r) w += (has(r, 'hardworking') ? 1.25 : has(r, 'lazy') ? .75 : 1) * (1 + .15 * (r.title || 0)); }
-  for (const p of [...G.players.values()]) if (onDuty(p, l)) w += (1 + .05 * ((p.st.skills.service && p.st.skills.service.l || 1) - 1)) * (1 + .15 * ((p.st.job && p.st.job.lot === l.id && p.st.job.title) || 0));
+  for (const p of [...G.players.values()]) if (onDuty(p, l)) w += playerWeight(p, l);
   return w * bp.weight;
 }
 // How much of the town's spending a business pulls in: staff, price, reputation and ads.
@@ -232,13 +249,15 @@ function econStep(dt) {
     const b = bdata(l), sw = staffWeight(l);
     // reputation drifts toward how well the place is run: staffed, fair prices
     const full = sw > 0 ? Math.min(1, (b.staff.length + playerStaff(l).length) / slots(l)) : 0;
-    const target = sw > 0 ? 55 + 20 * full + (b.price === 'low' ? 15 : b.price === 'high' ? -15 : 0) : 20;
+    const ownerIn = [...G.players.values()].some(x => x.name === b.owner && onDuty(x, l));
+    const target = sw > 0 ? 55 + 20 * full + (b.price === 'low' ? 15 : b.price === 'high' ? -15 : 0) + (ownerIn ? 10 : 0) : 20;
     b.rep += (target - b.rep) * .004 * (dt / 60);
     if (bp.cat === 'contract' || bp.cat === 'producer') continue; // contractors and producers earn from other owners, not shoppers
     if (bp.cat === 'industry') { // exports: paid by the outside world for every worker on duty
       if (sw <= 0) continue;
       if (b.stock <= 0) continue; // nothing to mill or can
       const rev = require('./supply').consume(l, sw * bp.export * hours), cogs = 0, owner = ownerOf(l);
+      payCommission(l, rev, sw);
       b.day.rev += rev; b.day.cogs += cogs;
       if (owner) { owner.st.cash += rev - cogs; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + rev - cogs; }
       continue;
@@ -257,6 +276,7 @@ function econStep(dt) {
     for (const s of sellers[cat]) {
       if (!s.l) continue;
       const b = bdata(s.l), rev = require('./supply').consume(s.l, pool * s.w / total) * PRICE[b.price].rev, cogs = 0, owner = ownerOf(s.l);
+      payCommission(s.l, rev, staffWeight(s.l));
       b.day.rev += rev; b.day.cogs += cogs;
       if (owner) { owner.st.cash += rev - cogs; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + rev - cogs; }
     }

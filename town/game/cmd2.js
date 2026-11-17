@@ -134,12 +134,13 @@ function cmdEvict(p, args) {
 function cmdPost(p, args) {
   const l = hereOwned(p, 'business');
   if (!l) { out(p, 'Stand inside a business you own to post a job.'); return; }
-  const nums = String(args).match(/\d+(\.\d+)?/g) || [], wage = parseFloat(nums[0]), n = parseInt(nums[1] || '1', 10);
-  if (!(wage >= D.MIN_WAGE)) { out(p, lt(`Post a job for what wage? (post job <wage per hour> [openings]; the town minimum is ${money(D.MIN_WAGE)}/hr)`)); return; }
+  const cm = String(args).match(/\+\s*(\d+(?:\.\d+)?)\s*%?/), rest = String(args).replace(/\+\s*\d+(?:\.\d+)?\s*%?/, '');
+  const nums = rest.match(/\d+(\.\d+)?/g) || [], wage = parseFloat(nums[0]), n = parseInt(nums[1] || '1', 10);
+  if (!(wage >= D.MIN_WAGE)) { out(p, lt(`Post a job for what wage? (post job <wage per hour> [openings] [+commission%], like post job 25 2 +10%; the town minimum is ${money(D.MIN_WAGE)}/hr)`)); return; }
   const slots = H.openSlots(l);
   if (slots < 1) { out(p, `${rn(l.id)} is fully staffed.`); return; }
-  const b = l.building; b.wage = wage; b.posts = Math.min(slots, Math.max(1, n)); p.dirty = true;
-  out(p, `You pin a HELP WANTED sign up: ${C('w', `${b.posts} opening${b.posts > 1 ? 's' : ''} at ${money(wage)}/hr`)}. ${C('d', 'It\'s on the job board at Town Hall too. Townsfolk expect $25 to $45 an hour; players can apply as well.')}`);
+  const b = l.building; b.wage = wage; b.posts = Math.min(slots, Math.max(1, n)); b.commission = cm ? Math.min(50, parseFloat(cm[1])) : 0; p.dirty = true;
+  out(p, `You pin a HELP WANTED sign up: ${C('w', `${b.posts} opening${b.posts > 1 ? 's' : ''} at ${money(wage)}/hr${b.commission ? ` + ${b.commission}% of sales` : ''}`)}.${b.commission ? C('d', ' (Commission goes to player staff on shift; townsfolk just take the wage.)') : ''} ${C('d', 'It\'s on the job board at Town Hall too. Townsfolk expect $25 to $45 an hour; players can apply as well.')}`);
 }
 function cmdUnpost(p) {
   const l = hereOwned(p, 'business');
@@ -173,7 +174,7 @@ function cmdBoard(p) {
   const posts = H.allBuildings().filter(l => l.building.posts > 0 && H.openSlots(l) > 0);
   out(p, C('C', 'Job board') + C('d', '   (apply <business>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   if (!posts.length) out(p, C('d', '  No player businesses are hiring right now.'));
-  for (const l of posts) out(p, `  ${C('w', esc(l.building.name).padEnd(26))} ${M.STREETS[l.street].n.padEnd(18)} ${C('G', money(l.building.wage) + '/hr')}   ${Math.min(l.building.posts, H.openSlots(l))} open   ${C('d', 'owner ' + esc(displayOf(l.building.owner)))}`);
+  for (const l of posts) out(p, `  ${C('w', esc(l.building.name).padEnd(26))} ${M.STREETS[l.street].n.padEnd(18)} ${C('G', (money(l.building.wage) + '/hr' + (l.building.commission ? ` +${l.building.commission}%` : '')).padEnd(16))} ${Math.min(l.building.posts, H.openSlots(l))} open   ${C('d', 'owner ' + esc(displayOf(l.building.owner)))}`);
   out(p, C('d', '  Always hiring: Rosie\'s Diner (dishwash), Sal\'s Gas & Garage (pumpgas), Finch\'s (oddjobs), Town Hall (repairs), the creek (fish, chop).'));
 }
 function cmdApply(p, args) {

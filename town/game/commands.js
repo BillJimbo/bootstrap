@@ -142,6 +142,7 @@ function cmdMap(p) {
 // ---------- work ----------
 function cmdJobs(p) {
   out(p, C('C', 'Work in Bootstrap') + C('d', '   (type the job name where it happens; it keeps going on its own)'));
+  { const h = P.hoursToday(p.st), left = Math.max(0, D.NPC_HOURS_TOTAL - h.all); out(p, C('d', `  NPC jobs: up to ${D.NPC_HOURS / 3600} hours a day at each place, ${D.NPC_HOURS_TOTAL / 3600} in all. You have ${fmtT(left)} left today (resets at midnight). Businesses run all day.`)); }
   for (const [a, J] of Object.entries(D.JOBS)) {
     if (a === 'helpout') continue;
     // Sal's and Rosie's are one ladder each: show only the job for your rank, with the next step noted.

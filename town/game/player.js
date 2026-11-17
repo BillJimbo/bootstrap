@@ -82,6 +82,7 @@ function blocker(p, a) {
   if (a === 'build') { const r = jobRoom(p, a); if (!r) return 'You don\'t have anything under construction. (buy a lot at Town Hall, then build there)'; }
   if (J.room === 'HOME' && !homeLot(st)) return 'You need a place of your own for that. (build a cabin or house, then movein)';
   if (J.use) for (const [k, n] of Object.entries(J.use)) if ((st.inv[k] || 0) < n) return `You need ${n} ${k} for that. You have ${st.inv[k] || 0}.${k === 'blackberries' ? ' (forage at Willow Creek)' : k === 'trout' ? ' (fish at Willow Creek)' : ''}`;
+  if (J.pay && hoursLeft(st, a) <= 0) return `${HOME_TIME[J.room] || 'That\'s all the work there is today.'} (NPC jobs: ${D.NPC_HOURS / 3600} hours a day at each place, ${D.NPC_HOURS_TOTAL / 3600} in all; resets at midnight)`;
   if (a === 'helpout' && !st.helping) return 'Nobody needs your help right now. (ask someone: Need a hand with anything?)';
   if (a === 'helpout' && st.helping.clean && !isClean(st)) return 'Rosie won\'t let you behind the counter until you\'ve had a shower.';
   if (a === 'work') { const r = jobRoom(p, a); if (!r) return 'You don\'t have a job at a player business, or a business of your own. (board shows open jobs)'; }
@@ -101,8 +102,18 @@ function placeMult(a) {
   if (room === 'townhall') return 1 + Math.min(.5, (w.treasury || 0) / 10000);
   return 1;
 }
-const payFor = (st, a) => { const J = D.JOBS[a]; return J.pay ? rf(J.pay[0], J.pay[1]) * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) * placeMult(a) : 0; };
-function rateFor(st, a) { if (a === 'work') return st.job ? st.job.wage : 0; const J = D.JOBS[a]; return J.pay ? (J.pay[0] + J.pay[1]) / 2 * (1 + .1 * (lvl(st, J.skill) - 1)) * rankMult(st, a) * placeMult(a) / shiftTime(st, a) * 3600 : 0; }
+const npcMult = (st, a) => D.NPC_PAY * (1 + D.NPC_SKILL * (lvl(st, D.JOBS[a].skill) - 1)) * rankMult(st, a) * placeMult(a);
+const payFor = (st, a) => { const J = D.JOBS[a]; return J.pay ? rf(J.pay[0], J.pay[1]) * npcMult(st, a) : 0; };
+// NPC work hours used today, per workplace and in all (reset at midnight, town time).
+function hoursToday(st) {
+  const d = require('./world').dayNum();
+  if (!st.hours || st.hours.day !== d) st.hours = { day: d, by: {}, all: 0 };
+  return st.hours;
+}
+const HOME_TIME = { sals: 'Sal wipes his hands. "That\'s enough for today, kid. Go home."', diner: 'Rosie takes your apron. "Go home and rest, sugar. Come back tomorrow."',
+  store: 'Mabel flips the sign to CLOSED. "That\'ll do for today, dear."', townhall: 'Mayor Briggs locks the tool closet. "The town thanks you. Same time tomorrow?"', creek: 'The fish have stopped biting for today.' };
+function hoursLeft(st, a) { const J = D.JOBS[a], h = hoursToday(st); return Math.max(0, Math.min(D.NPC_HOURS - (h.by[J.room] || 0), D.NPC_HOURS_TOTAL - h.all)); }
+function rateFor(st, a) { if (a === 'work') return st.job ? st.job.wage : 0; const J = D.JOBS[a]; return J.pay ? (J.pay[0] + J.pay[1]) / 2 * npcMult(st, a) / shiftTime(st, a) * 3600 : 0; }
 
 function stopAct(p, msg) { if (msg) out(p, msg); p.st.act = null; p.st.prog = 0; p.dirty = true; }
 
@@ -168,6 +179,7 @@ function finishShift(p) {
     out(p, `${msg} ${C('d', `(${st.inv[J.item]} ${J.item})`)}`);
   } else {
     const pay = payFor(st, a);
+    { const h = hoursToday(st), t = shiftTime(st, a); h.by[J.room] = (h.by[J.room] || 0) + t; h.all += t; }
     if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; require('./favors').workBonus(p, D.CAREER_BOSS[J.room]); }
     if (a === 'fish' && Math.random() < .15) { st.inv.trout = (st.inv.trout || 0) + 1; msg += C('d', ' You keep one trout for yourself.'); }
     if (a === 'fish' && Math.random() < .015) { st.inv['old lure'] = (st.inv['old lure'] || 0) + 1; msg += C('Y', ' Your hook snags an old hand-painted lure!'); }
@@ -275,4 +287,4 @@ function netWorth(p) {
   return st.cash + lots.reduce((a, l) => a + l.paid + bval(l), 0) - st.taxOwed;
 }
 
-module.exports = { completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
+module.exports = { hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
