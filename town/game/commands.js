@@ -555,7 +555,7 @@ function cmdHelp(p, args) {
   const want = norm(args), topic = Object.keys(HELP_TOPICS).find(k => want && (k.startsWith(want) || norm(HELP_TOPICS[k]).includes(want)));
   if (!topic) {
     const E = (c, d) => out(p, `  ${A(c.split(' <')[0].split(' /')[0] + (c.includes('<') ? ' ' : ''), esc(c), 'w', c.includes('<'))}${' '.repeat(Math.max(1, 22 - c.length))}${d}`);
-    out(p, C('Y', '=== Bootstrap ===') + C('d', '   the essentials (click any command)'));
+    out(p, C('Y', '=== Bootstrap ===') + C('d', '   the essentials'));
     E('look', 'where you are, who\'s here, what you could do'); E('map', 'the whole town'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
     E('jobs', 'every job and what it pays'); E('stop', 'stop working or walking'); E('talk <name>', 'chat with people; get to know them');
     E('inventory', 'your backpack'); E('stats', 'your money and progress'); E('goals', 'ideas for what to do, with small rewards'); E('shop', 'what\'s for sale where you are');
@@ -767,12 +767,7 @@ function ui(p) {
   if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i]); from = tr.path[i]; } status += `walking to ${M.roomName(tr.to)} ${fmtT(left)}`; }
   else if (st.act) { const T = P.shiftTime(st, st.act); status += `${D.JOBS[st.act].ing} [${bar(st.prog / T)}] ${fmtT(T - st.prog)}`; }
   else status += 'idle';
-  // Structured version for the status bar: where, what, a progress bar, cash, clean time and unread notices.
-  const hud = { name: p.display, where: M.roomName(st.room), cash: money(st.cash), rate: rate ? money(rate) + '/hr' : '', clean: P.isClean(st) ? fmtT(st.clean - now()) : '', notices: (st.notices || []).filter(n => !n.read).length };
-  if (st.travel) { hud.doing = 'walking to ' + M.roomName(st.travel.to); hud.left = status.split(' ').pop(); }
-  else if (st.act) { const T = P.shiftTime(st, st.act); hud.doing = D.JOBS[st.act].ing === 'helping out' && st.helping ? st.helping.ing : D.JOBS[st.act].ing; hud.pct = Math.round(st.prog / T * 20) * 5; hud.left = fmtT(T - st.prog); }
-  else hud.doing = 'idle';
-  return { prompt, status, hud: JSON.stringify(hud) };
+  return { prompt, status };
 }
 
 function arrive(p) {
@@ -789,7 +784,7 @@ function arrive(p) {
   out(p, C('d', 'Things take real time here: start a job, close the page, and come back in an hour, or tomorrow.'));
   out(p, '');
   out(p, `A man in a grease-stained cap leans out of the garage across the road. ${C('Y', 'Sal')} says, "New in town? I could use somebody on the pumps. Or ask around, everybody needs a hand with something."`);
-  out(p, C('d', '  Try: ') + [A('enter sals', 'enter sals'), A('map', 'map'), A('goals', 'goals'), A('help', 'help')].join(C('d', ' · ')) + C('d', '   (anything in white you can click)'));
+  out(p, C('d', '  Try: ') + ['enter sals', 'map', 'goals', 'help'].map(c => C('w', c)).join(C('d', ' · ')));
   out(p, '');
   look(p);
 }

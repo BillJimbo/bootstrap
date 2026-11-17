@@ -31,6 +31,6 @@ function fmtT(sec) {
 function bar(p, w = 10) { const f = Math.round(Math.max(0, Math.min(1, p)) * w); return '#'.repeat(f) + '-'.repeat(w - f); }
 const plural = (n, word, many) => `${n} ${n === 1 ? word : (many || word + 's')}`;
 
-// A clickable command: clicking runs it (or, with fill, puts it in the input box to finish typing).
-const A = (cmd, label, cls = 'w', fill = false) => `<span class="${cls} cmd" data-cmd="${esc(cmd)}"${fill ? ' data-fill="1"' : ''}>${label}</span>`;
+// Highlighted command text. (It was clickable in a UI prototype; now it's just colored, for the classic terminal look.)
+const A = (cmd, label, cls = 'w') => `<span class="${cls}">${label}</span>`;
 module.exports = { A, esc, C, pick, rf, rnd, cap, norm, lt, money, $$, fmtT, bar, plural };

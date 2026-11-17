@@ -71,7 +71,6 @@ function pushUI(p) {
   const u = CMD.ui(p);
   if (u.prompt !== p.lastPrompt) { p.lastPrompt = u.prompt; send(p, { t: 'prompt', v: u.prompt }); }
   if (u.status !== p.lastStatus) { p.lastStatus = u.status; send(p, { t: 'status', v: u.status }); }
-  if (u.hud !== p.lastHud) { p.lastHud = u.hud; send(p, { t: 'hud', v: JSON.parse(u.hud) }); }
 }
 
 // ---------- connecting ----------
@@ -96,8 +95,7 @@ function welcomeBack(p) {
 function attach(conn, p, isNew) {
   const old = p.conn;
   if (old && old !== conn) { try { old.send(JSON.stringify({ t: 'out', h: C('y', 'You logged in somewhere else.'), c: '' })); old.close(); } catch (e) {} }
-  p.conn = conn; conn.player = p; p.lastPrompt = p.lastStatus = p.lastHud = null;
-  conn.send(JSON.stringify({ t: 'verbs', v: CMD.VERBS })); // so the page can make commands in the text clickable
+  p.conn = conn; conn.player = p; p.lastPrompt = p.lastStatus = null;
   if (isNew) CMD.arrive(p); else welcomeBack(p);
   p.st.lastSeen = now(); p.st.away = null; p.dirty = true;
   toRoom(p.st.room, p, C('d', `${esc(p.display)} ${isNew ? 'climbs down from a truck.' : 'is here.'}`));
