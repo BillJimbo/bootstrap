@@ -1,6 +1,6 @@
 // Supplies: every business that sells something has a stockroom. Each sale uses up stock; an empty
 // stockroom means the business is closed. Owners restock by buying locally (Finch's sells groceries and
-// merchandise) and carrying it in (restock), or by phone (order), which costs more and takes a few hours.
+// merchandise) and carrying it in (stock unloads it), or by phone (order), which costs more and takes a few hours.
 // A townsperson manager can keep the stockroom topped up by phone (rules restock <n>).
 // Later, player-run producers (a brewery, a farm) can sell supplies to other owners: that's the closed loop.
 const { G, now, out } = require('./state');
@@ -61,7 +61,7 @@ function consume(l, dollars) {
   b.stock -= used;
   if (b.stock <= 1e-6) {
     b.stock = 0;
-    if (!b.outNote) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + s + '!')} It's closed until you restock. ${C('d', `(order <n> ${s} there${SUPPLY[s].local ? `, or buy ${s} at Finch's and restock` : ''})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); }
+    if (!b.outNote) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + s + '!')} It's closed until you restock. ${C('d', `(order <n> ${s} there${SUPPLY[s].local ? `, or buy ${s} at Finch's and type stock there` : ''})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); }
   } else if (b.stock < 10 && !b.lowNote) { b.lowNote = true; H().notice(b.owner, `${esc(b.name)} is running low on ${s}: ${qty(b.stock, s)} left.`); }
   return used * SUPPLY[s].value;
 }
@@ -105,11 +105,12 @@ function cmdStock(p) {
   const pl = M.lot(p.st.room);
   if (isProducer(pl) && pl.building.owner === p.name && !D.BLUEPRINTS[pl.building.bp].supply) { out(p, producerLine(pl)); out(p, C('d', '  wholesale <price> sets your price. Other owners buy with order <n>, and their managers buy from the cheapest source.'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))); return; }
   const l = hereBiz(p);
+  if (l && Math.floor(p.st.inv[supplyOf(l)] || 0) >= 1) unload(p, l); // carrying supplies in? they go straight into the stockroom
   if (!l) { const mine = H().allBuildings().filter(x => x.building.owner === p.name && supplyOf(x)); if (!mine.length) { out(p, 'You don\'t own a business that needs supplies.'); return; } out(p, C('C', 'Your stockrooms')); for (const x of mine) out(p, '  ' + stockLine(x)); return; }
   if (isProducer(l)) out(p, producerLine(l));
   out(p, stockLine(l));
   const s = supplyOf(l), S = SUPPLY[s];
-  out(p, C('d', `  Each ${S.unit} covers about ${money(S.value)} of sales. ${S.local ? `Finch's sells ${s} at ${money(S.local)}; buy it there and restock here. ` : ''}${producersOf(s).length ? `Made in town by ${producersOf(s).map(x => esc(x.building.name) + ' (' + money(priceOf(x)) + ')').join(', ')}. ` : S.local ? '' : `Nobody in town makes ${s} yet. `}By phone: ${money(S.phone)} each, delivered in about ${fmtT(DELIVERY)} (order <n>).`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  out(p, C('d', `  Each ${S.unit} covers about ${money(S.value)} of sales. ${S.local ? `Finch's sells ${s} at ${money(S.local)}; buy it there and bring it here, then type stock. ` : ''}${producersOf(s).length ? `Made in town by ${producersOf(s).map(x => esc(x.building.name) + ' (' + money(priceOf(x)) + ')').join(', ')}. ` : S.local ? '' : `Nobody in town makes ${s} yet. `}By phone: ${money(S.phone)} each, delivered in about ${fmtT(DELIVERY)} (order <n>).`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
 }
 function stockLine(l) {
   const b = H().bdata(l), s = supplyOf(l), p = pending(b), y = b.yday || {};
@@ -130,7 +131,7 @@ function cmdOrder(p, args) {
   if (fromM && !/^phone$/i.test(fromM[1].trim())) {
     const id = M.findRoom(fromM[1]); src = id && M.lot(id);
     if (!isProducer(src) || D.BLUEPRINTS[src.building.bp].makes !== s) { out(p, `${esc(fromM[1])} doesn't sell ${s}. (suppliers)`); return; }
-    if (src.building.owner === b.owner) { out(p, `That's your own ${D.BLUEPRINTS[src.building.bp].n.toLowerCase()}. Move goods yourself: go there, take <n>, and restock here.`.replace(/</g, '&lt;').replace(/>/g, '&gt;')); return; }
+    if (src.building.owner === b.owner) { out(p, `That's your own ${D.BLUEPRINTS[src.building.bp].n.toLowerCase()}. Move goods yourself: go there, take <n>, come back and type stock.`.replace(/</g, '&lt;').replace(/>/g, '&gt;')); return; }
     if ((src.building.out || 0) < n) { out(p, `${esc(src.building.name)} only has ${qty(src.building.out || 0, s)} ready.`); return; }
   } else if (!phone && !fromM) src = bestSource(s, n, b.owner);
   const each = src ? priceOf(src) : S.phone, cost = n * each;
@@ -166,17 +167,16 @@ function cmdTake(p, args) {
   const bp = D.BLUEPRINTS[l.building.bp], b = H().bdata(l), have = Math.floor(b.out || 0), n = Math.min(have, parseInt(String(args).replace(/[^\d]/g, ''), 10) || have);
   if (n < 1) { out(p, `There's no ${bp.makes} ready yet.`); return; }
   b.out -= n; p.st.inv[bp.makes] = (p.st.inv[bp.makes] || 0) + n; p.dirty = true;
-  out(p, `You load up ${qty(n, bp.makes)}. ${C('d', 'Carry it to your business and restock.')}`);
+  out(p, `You load up ${qty(n, bp.makes)}. ${C('d', 'Carry it to your business and type stock there.')}`);
 }
-// restock: carry supplies from your backpack into the stockroom
-function cmdRestock(p) {
-  const l = hereBiz(p);
-  if (!l) { out(p, 'Stand in a business you own (or manage) to restock it.'); return; }
+// Carry the supplies you're holding into the stockroom (part of stock).
+function unload(p, l) {
   const s = supplyOf(l), have = Math.floor(p.st.inv[s] || 0), S = SUPPLY[s];
-  if (have < 1) { out(p, `You aren't carrying any ${s}. ${C('d', S.local ? `(buy ${s} at Finch's, or order <n> here)` : `(order <n> here by phone${s === 'trout' ? ', or bring trout you caught' : ''})`).replace(/</g, '&lt;').replace(/>/g, '&gt;')}`); return; }
   delete p.st.inv[s]; addStock(l, have); p.dirty = true;
   if (S.local) l.building.day.cogs += have * S.local; // what it cost at the store, for the books
-  out(p, `You haul ${qty(have, s)} into the back of ${esc(l.building.name)}. ${C('d', 'Stockroom: ' + qty(l.building.stock, s) + '.')}`);
+  out(p, `You haul ${qty(have, s)} into the back of ${esc(l.building.name)}.`);
 }
+// restock is just another name for stock now.
+const cmdRestock = p => cmdStock(p);
 
 module.exports = { SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };

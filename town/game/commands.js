@@ -208,7 +208,7 @@ function cmdShop(p) {
   if (m < 1) out(p, C('G', `  You get ${Math.round((1 - m) * 100)}% off${R.perk(p.st, 'mabel', R.FRIEND) ? ' (Mabel\'s friend)' : ''}${p.st.lastOdd && now() - p.st.lastOdd < 86400 ? ' (staff discount)' : ''}.`));
   const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p * m).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(k === 'lumber' ? R.lumberSell(p.st) : g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
   Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && !g.sup && soldAt(k) === 'store').forEach(row);
-  out(p, C('w', '  Business supplies') + C('d', '   (carry them to your business and restock)'));
+  out(p, C('w', '  Business supplies') + C('d', '   (carry them to your business and type stock)'));
   Object.entries(D.GOODS).filter(([k, g]) => g.sup && g.p).forEach(row);
   out(p, C('w', '  Gifts') + C('d', '   (give <item> to <name>; everyone loves something)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   Object.entries(D.GOODS).filter(([k, g]) => g.gift && g.p && soldAt(k) === 'store').forEach(row);
@@ -588,7 +588,7 @@ function cmdHelp(p, args) {
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
-  L('stock / order <n> / restock', 'your stockroom: order supplies, or carry them in'); L('suppliers', 'who in town makes supplies, and their prices');
+  L('stock / order <n>', 'your stockroom (unloads supplies you carry in), or order more'); L('suppliers', 'who in town makes supplies, and their prices');
   L('wholesale <$> / take <n>', 'your farm, workshop or brewery: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
@@ -608,7 +608,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'stock', 'order', 'restock', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'stock', 'order', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").

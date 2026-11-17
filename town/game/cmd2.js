@@ -32,7 +32,7 @@ function buildingInfo(p, l) {
     if (bp.cat === 'contract') lines.push(...require('./contract').yardLines(l));
     else if (bp.cat === 'producer') lines.push(require('./supply').producerLine(l) + (own ? C('d', ' (wholesale <price>, take <n>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''));
     else if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
-    if (bp.supply && own) lines.push(C('d', 'Stockroom: ') + require('./supply').stockLine(l).split(': ').slice(1).join(': ') + C('d', ' (stock, order <n>, restock)'.replace('<n>', '&lt;n&gt;')));
+    if (bp.supply && own) lines.push(C('d', 'Stockroom: ') + require('./supply').stockLine(l).split(': ').slice(1).join(': ') + C('d', ' (stock, order <n>)'.replace('<n>', '&lt;n&gt;')));
     if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty.`));
     if (own) { const d = b.day, y = b.yday; lines.push(C('d', `Today: ${money(d.rev)} in sales, ${money(d.cogs)} supplies, ${money(d.wages)} wages.`) + (y ? C('d', `  Yesterday: ${money(y.rev - y.cogs - y.wages)} profit.`) : '')); }
   }
@@ -210,7 +210,7 @@ function cmdBiz(p) {
   if (Object.keys(sp).length) out(p, C('d', `  Yesterday the town spent ${money(sp.food || 0)} on food, ${money(sp.goods || 0)} on goods and ${money(sp.fun || 0)} on fun, shared by every business that sells it (Rosie's and Finch's too).`));
   out(p, C('d', '  Sales come from townsfolk spending their wages, split by staff on duty, price, reputation and ads. Industry sells out of state instead.'));
   for (const l of biz.filter(l => H.bpOf(l).supply)) out(p, '  ' + require('./supply').stockLine(l));
-  out(p, C('d', '  Inside a business: price low|normal|high, advertise, upgrade, stock, order, restock. Staff: promote, raise, offer, manager, rules.'));
+  out(p, C('d', '  Inside a business: price low|normal|high, advertise, upgrade, stock, order. Staff: promote, raise, offer, manager, rules.'));
 }
 
 // ---------- notices and private homes ----------
