@@ -26,9 +26,11 @@ function buildingInfo(p, l) {
     const staff = b.staff.map(id => G.world.residents[id]).filter(Boolean).map(r => resName(r) + (r.title ? C('d', ` (${H.TITLES[r.title]})`) : '')), pstaff = H.playerStaff(l).map(x => C('G', esc(x.display)));
     lines.push(C('d', `Staff (${staff.length + pstaff.length}/${H.slots(l)}): `) + ([...staff, ...pstaff].join(', ') || C('d', 'nobody yet')) + (b.posts > 0 && H.openSlots(l) > 0 ? C('G', `   Hiring: ${Math.min(b.posts, H.openSlots(l))} at ${money(b.wage)}/hr (apply ${esc(b.name.toLowerCase())})`) : ''));
     const w = H.staffWeight(l);
-    if (bp.cat === 'contract') lines.push(w > 0 ? C('G', 'The crew is ready to work.') : C('y', 'No crew yet.') + (own ? C('d', ' (post job <wage> to hire builders)'.replace('<wage>', '&lt;wage&gt;')) : ''));
+    if (bp.cat === 'producer') lines.push(w > 0 ? C('G', `Working: making ${bp.makes}.`) : C('y', 'Idle: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
+    else if (bp.cat === 'contract') lines.push(w > 0 ? C('G', 'The crew is ready to work.') : C('y', 'No crew yet.') + (own ? C('d', ' (post job <wage> to hire builders)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     else lines.push(bp.supply && b.stock <= 0 ? C('R', 'Closed: out of ' + bp.supply + '.') : w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     if (bp.cat === 'contract') lines.push(...require('./contract').yardLines(l));
+    else if (bp.cat === 'producer') lines.push(require('./supply').producerLine(l) + (own ? C('d', ' (wholesale <price>, take <n>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''));
     else if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
     if (bp.supply && own) lines.push(C('d', 'Stockroom: ') + require('./supply').stockLine(l).split(': ').slice(1).join(': ') + C('d', ' (stock, order <n>, restock)'.replace('<n>', '&lt;n&gt;')));
     if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty.`));

@@ -587,7 +587,8 @@ function cmdHelp(p, args) {
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
-  L('stock / order <n> / restock', 'your stockroom: phone in supplies, or carry them in'); L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('stock / order <n> / restock', 'your stockroom: order supplies, or carry them in'); L('suppliers', 'who in town makes supplies, and their prices');
+  L('wholesale <$> / take <n>', 'your farm, workshop or brewery: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');
@@ -606,7 +607,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'stock', 'order', 'restock', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'stock', 'order', 'restock', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
@@ -712,6 +713,9 @@ function run(p, line) {
     case 'friends': return cmdFriends(p);
     case 'stock': case 'stockroom': case 'supplies': return require('./supply').cmdStock(p);
     case 'order': case 'phone': return require('./supply').cmdOrder(p, args);
+    case 'suppliers': case 'supplier': return require('./supply').cmdSuppliers(p);
+    case 'wholesale': return require('./supply').cmdWholesale(p, args);
+    case 'take': return require('./supply').cmdTake(p, args);
     case 'restock': case 'unload': return require('./supply').cmdRestock(p);
     case 'rate': return require('./contract').cmdRate(p, args);
     case 'contract': return require('./contract').cmdContract(p, args);

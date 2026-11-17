@@ -114,6 +114,13 @@ const BLUEPRINTS = {
   // A building crew for hire: its staff build on other players' sites (contract.js). No customers.
   yard: { n: 'Contractor\'s Yard', kind: 'business', cat: 'contract', slots: 4, weight: 1, mat: { lumber: 100, nails: 8 }, work: 120, req: { construction: 4 },
     d: 'A fenced yard of stacked lumber, sawhorses, a beat-up pickup and a sign: FREE ESTIMATES.' },
+  // Producers (supply.js): staff make a business supply from an input (supply), and other owners buy it with order.
+  farm: { n: 'Farm', kind: 'business', cat: 'producer', makes: 'groceries', rate: 4, price: 10, slots: 4, weight: 1, mat: { lumber: 60, nails: 4 }, work: 80, req: { construction: 2 },
+    d: 'Rows of vegetables, a chicken coop, a few pigs and a red barn with a sagging roof.' },
+  workshop: { n: 'Workshop', kind: 'business', cat: 'producer', makes: 'merchandise', supply: 'lumber', per: .5, rate: 4, price: 12, slots: 3, weight: 1, lvl: 1, mat: { lumber: 100, nails: 8 }, work: 160, req: { construction: 3 },
+    d: 'Workbenches, a lathe and shelves of chairs, toys and birdhouses waiting to be shipped to shops.' },
+  brewery: { n: 'Brewery', kind: 'business', cat: 'producer', makes: 'beer', supply: 'groceries', per: .25, rate: 4, price: 13, slots: 3, weight: 1, lvl: 1, mat: { lumber: 120, nails: 10, glass: 6 }, work: 200, req: { construction: 4 },
+    d: 'Copper kettles, oak barrels and the warm smell of malt. The first beer brewed in Bootstrap since Prohibition.' },
   // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
   market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 140, nails: 12, glass: 8 }, work: 240, req: { construction: 4 },

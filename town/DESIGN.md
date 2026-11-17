@@ -163,7 +163,9 @@ The hidden 25% "supplies" cut is gone. Each business has a stockroom (`game/supp
 | sawmill | lumber | $6 (or chop it) | $8 |
 | cannery | trout | none (fish for it) | $9 |
 
-Owners buy locally and `restock` (carry it in), or `order <n>` by phone inside the business (delivered in 2 hours). `stock` shows what's left and how long it lasts. A townsperson manager with `rules restock <n>` phones in an order whenever stock drops below n. Player managers can order and restock for the owner. Existing businesses got 30 units to start. Next step: player-run producers (brewery, farm) that sell supplies to other owners, closing the loop.
+Owners buy locally and `restock` (carry it in), or `order <n>` by phone inside the business (delivered in 2 hours). `stock` shows what's left and how long it lasts. A townsperson manager with `rules restock <n>` phones in an order whenever stock drops below n. Player managers can order and restock for the owner. Existing businesses got 30 units to start.
+
+**Producers** close the loop. A farm (any time) makes groceries from nothing but labor; a workshop (Village) turns lumber into merchandise; a brewery (Village) turns groceries into beer. Each worker makes about 4 units an hour into the producer's storeroom (up to 600). The owner sets `wholesale <price>` (defaults: groceries $10, merchandise $12, beer $13, all under the phone price) and can `take <n>` to carry goods to their own businesses. Other owners' `order <n>` buys from the cheapest producer in town that has enough, if it beats the phone (delivered in 30 minutes), or `order <n> from <name>` / `order <n> phone`. Managers restocking by rule buy the same way. `suppliers` lists every producer. If it all sells, a worker earns the owner about $240/day at a farm, $144 at a workshop and $288 at a brewery; producing more than the town buys loses money.
 
 ## Phase 1 details
 
