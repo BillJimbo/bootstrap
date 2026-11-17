@@ -21,6 +21,7 @@ const rn = id => esc(M.roomName(id));
 // ---------- looking around ----------
 function lotDesc(p, l) {
   const B = l.site ? D.BLUEPRINTS[l.site.bp] : l.building ? D.BLUEPRINTS[l.building.bp] : null;
+  if (l.building && !l.building.owner) return `${B.d} ${C('y', `Foreclosed by the bank. For sale at Town Hall: ${money(l.foreclosed || 0)}, building included (buy lot ${l.n}).`)}`;
   if (l.building) return `${B.d} ${C('d', `Built by ${esc(displayOf(l.building.owner))}.`)}${p.st.home === l.id ? C('G', ' This is your home.') : ''}`;
   if (l.site) { const K = require('./contract'), cl = K.siteLine(l); return `A construction site: a ${B.n.toLowerCase()} taking shape. ${C('w', Math.floor(l.site.prog / l.site.need * 100) + '% done.')}${K.canBuildOn(p, l) ? C('d', ' Type build to keep working.') : ''}${l.owner === p.name && !l.site.contract ? C('d', ' (contract <yard> hires a crew)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''}${cl ? ' ' + cl : ''}`; }
   if (l.owner === p.name) return `An empty lot with fresh survey stakes. ${C('G', 'It\'s yours.')} ${C('d', 'blueprints shows what you can build; build <blueprint> starts it.'.replace('<blueprint>', '&lt;blueprint&gt;'))}`;
@@ -50,6 +51,7 @@ function look(p) {
   if (r === 'diner' || r === 'sals') out(p, C('m', '» ') + `${C('w', 'shop')}: ${r === 'diner' ? 'coffee, donuts and pie' : 'motor oil'}`);
   if (r === 'motel') out(p, C('m', '» ') + `${C('w', 'rent room')} ($${R.motelRate(st)}/day, showers free) or ${C('w', 'shower')} (${R.showerCost(st) ? '$' + R.showerCost(st) : 'free for you'})`);
   if (r === 'store') out(p, C('m', '» ') + `${C('w', 'shop')} to see what Mabel sells`);
+  if (r === 'bank') out(p, C('m', '» ') + `${C('w', 'bank')} for your account; ${C('w', 'deposit')}, ${C('w', 'withdraw')}, ${C('w', 'borrow')}, ${C('w', 'repay')}`);
   if (r === 'townhall') out(p, C('m', '» ') + `${C('w', 'lots')} shows every lot; ${C('w', 'town')} shows how Bootstrap is doing`);
   if (street) {
     const nb = M.neighbors(r);
@@ -219,6 +221,7 @@ function cmdShop(p) {
 }
 function cmdBuy(p, args) {
   if (/^lot\b/i.test(args.trim())) return cmdBuyLot(p, args.trim().replace(/^lot\s*/i, ''));
+  if (/^(the )?bank$/i.test(args.trim())) return require('./bank').cmdBuyBank(p);
   const st = p.st;
   if (st.room !== 'store' && !SHOPS[st.room]) { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}, Rosie's Diner or Sal's${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
@@ -334,7 +337,7 @@ function cmdWardrobe(p) {
 function cmdLots(p) {
   out(p, C('C', 'The plat map of Bootstrap') + C('d', `   (next lot: ${money(W.lotPrice())} at Town Hall; buy lot <n>)`.replace('<n>', '&lt;n&gt;')));
   for (const l of Object.values(G.world.lots).sort((a, b) => a.n - b.n)) {
-    const status = l.building ? C('w', esc(l.building.name)) : l.site ? C('y', `${D.BLUEPRINTS[l.site.bp].n} under construction, ${Math.floor(l.site.prog / l.site.need * 100)}%`) : l.owner ? C('d', 'empty') : C('G', 'for sale');
+    const status = l.foreclosed && !l.owner ? C('y', `${esc(l.building ? l.building.name : 'empty')}: foreclosed, for sale at ${money(l.foreclosed)}`) : l.building ? C('w', esc(l.building.name)) : l.site ? C('y', `${D.BLUEPRINTS[l.site.bp].n} under construction, ${Math.floor(l.site.prog / l.site.need * 100)}%`) : l.owner ? C('d', 'empty') : C('G', 'for sale');
     out(p, `  Lot ${String(l.n).padEnd(3)} ${M.STREETS[l.street].n.padEnd(18)} ${(l.owner ? esc(displayOf(l.owner)) : '').padEnd(14)} ${status}`);
   }
 }
@@ -346,14 +349,17 @@ function cmdBuyLot(p, w) {
   const l = Object.values(G.world.lots).find(x => x.n === +m[1]);
   if (!l) { out(p, 'There\'s no lot with that number.'); return; }
   if (l.owner) { out(p, l.owner === p.name ? 'You already own that lot.' : `Lot ${l.n} belongs to ${esc(displayOf(l.owner))}.`); return; }
-  const mine = Object.values(G.world.lots).filter(x => x.owner === p.name).length;
+  const mine = Object.values(G.world.lots).filter(x => x.owner === p.name).length, useLoan = /\bmortgage\b/i.test(String(w)), fore = l.foreclosed;
   const cap = R.maxLots(st);
   if (mine >= cap) { out(p, `Mayor Briggs shakes her head. "${cap} lots per person while the town is this small. Leave some for the next folks off the highway."`); return; }
-  const price = Math.round(W.lotPrice() * R.lotMult(st));
-  if (st.cash < price) { out(p, C('y', `Lot ${l.n} costs ${money(price)}. You have ${money(st.cash)}.`)); return; }
-  st.cash -= price; l.owner = p.name; l.paid = price; G.world.lotsSold++; G.world.treasury += price; p.dirty = true;
+  const price = fore ? fore : Math.round(W.lotPrice() * R.lotMult(st));
+  if (useLoan) { if (!require('./bank').mortgage(p, price)) return; st.cash += price; } // the bank pays; mortgage() took the down payment
+  if (st.cash < price) { out(p, C('y', `Lot ${l.n} costs ${money(price)}. You have ${money(st.cash)}.${price > st.cash * 1.2 ? C('d', ` (buy lot ${l.n} mortgage: 20% down, the bank lends the rest)`) : ''}`)); return; }
+  st.cash -= price; l.owner = p.name; l.paid = price; G.world.treasury += price; p.dirty = true;
+  if (fore) { delete l.foreclosed; if (l.building) l.building.owner = p.name; out(p, C('G', `You buy the foreclosed property${l.building ? `, ${esc(l.building.name)} and all` : ''}.`)); }
+  else G.world.lotsSold++;
   out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n} on ${M.STREETS[l.street].n} is yours.`) + ` ${$$(price)}`);
-  out(p, `Mayor Briggs says, "We're keeping land cheap to encourage growth. Build something people need!"`);
+  out(p, `Mayor Briggs says, "We're keeping land cheap to encourage growth. Build something people need!"${useLoan ? ' And congratulations on your first mortgage.' : ''}`);
   out(p, C('d', `Property tax is ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of what the property is worth, per day (${money(P.taxPerDay(l))} now; more once you build on it, and as land prices rise). It goes to the town. Go look at it: goto lot ${l.n}. Then blueprints.`));
   W.townLog(`${p.display} bought lot ${l.n} on ${M.STREETS[l.street].n}.`);
   news(`${esc(p.display)} bought lot ${l.n} on ${M.STREETS[l.street].n}. The next lot costs ${money(W.lotPrice())}.`);
@@ -473,7 +479,7 @@ function npcLine(p, id) {
       return R.perk(st, 'pete', R.FRIEND) && Math.random() < .7 ? peteSharpTip() : pick([...PETE_TIPS, ...require('./chat').TIPS]);
     case 'hattie':
       return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots are just ${money(W.lotPrice())} right here. We're keeping land cheap to encourage growth. Build something, and people will come.`,
-        'Land won\'t stay this cheap forever. Once the town has a bank, prices will go up. Buy now, while we\'re encouraging growth.',
+        'Short on cash? Bootstrap Savings & Loan, right next door, will write you a mortgage. Twenty percent down.',
         `The treasury has ${money(G.world.treasury)}. Someday that pays for a school. And a stoplight that actually changes.`,
         'Every lot you buy funds this town. Every building you put up brings us closer to a real main street again.',
         'This old building needs more love than I can give it. Handy? Type repairs. I pay, and you\'ll learn to build.']);
@@ -595,7 +601,7 @@ function cmdHelp(p, args) {
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('forage', 'look for wildflowers, berries and old finds at the creek');
   L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
   head('Building');
-  L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('blueprints', 'what you can build and what it takes');
+  L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('buy lot <n> mortgage', '20% down, the bank lends the rest'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site');
   L('rate <$>', 'what your Contractor\'s Yard charges per unit of work'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');
   L('town', 'how Bootstrap is doing'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
@@ -612,7 +618,7 @@ function cmdHelp(p, args) {
   L('residents', 'everyone who has moved to town'); L('board', 'player businesses that are hiring'); L('apply <business>', 'apply for a job there');
   L('resign', 'quit your job at a player business'); L('notices', 'what happened while you were away'); L('knock <place>', 'knock on a private home');
   head('You');
-  L('stats (sc)', 'your money, home and progress'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
+  L('stats (sc)', 'your money, home and progress'); L('bank / deposit / withdraw', 'your savings at Bootstrap Savings & Loan'); L('borrow / repay', 'loans against your property (paid back daily)'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
   L('wardrobe / wear / remove', 'your clothes'); L('talk <name> / friends', 'the people of Bootstrap');
   L('give <item> to <name>', 'a gift (one a day each), or a favor they asked for'); L('perks', 'what friendship with each person gets you');
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
@@ -624,7 +630,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'stock', 'order', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
@@ -728,6 +734,12 @@ function run(p, line) {
     case 'career': case 'careers': case 'title': return K.cmdCareer(p);
     case 'talk': case 'chat': case 'ask': case 'greet': return /promot|raise/i.test(args) ? K.cmdPromotion(p) : cmdTalk(p, args.replace(/^(to|with)\s+/i, ''));
     case 'friends': return cmdFriends(p);
+    case 'bank': case 'balance': case 'account': return require('./bank').cmdBank(p);
+    case 'deposit': return require('./bank').cmdDeposit(p, args);
+    case 'withdraw': return require('./bank').cmdWithdraw(p, args);
+    case 'borrow': case 'loan': return require('./bank').cmdBorrow(p, args);
+    case 'repay': return require('./bank').cmdRepay(p, args);
+    case 'rates': return require('./bank').cmdRates(p, args);
     case 'stock': case 'stockroom': case 'supplies': return require('./supply').cmdStock(p);
     case 'order': case 'phone': return require('./supply').cmdOrder(p, args);
     case 'suppliers': case 'supplier': return require('./supply').cmdSuppliers(p);

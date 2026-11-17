@@ -279,6 +279,7 @@ function tickPlayer(p, dt) {
   if (st.motel && st.cash < bill) { st.motel = false; out(p, C('R', 'You can\'t cover the motel. Dale sets your bag outside the door.')); bill = 0; }
   st.cash -= bill;
   st.taxOwed += tax;
+  require('./bank').tick(p, dt); // savings interest, loan interest and the daily loan payment
   if (st.taxOwed > 0 && st.cash > 0) { const pay = Math.min(st.cash, st.taxOwed); st.cash -= pay; st.taxOwed -= pay; G.world.treasury += pay; st.stats.taxes += pay; }
 }
 
@@ -298,7 +299,7 @@ const taxPerDay = l => propertyValue(l) * D.LOT_TAX_DAY;
 function netWorth(p) {
   const st = p.st;
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
-  return st.cash + lots.reduce((a, l) => a + propertyValue(l), 0) - st.taxOwed;
+  return st.cash + lots.reduce((a, l) => a + propertyValue(l), 0) - st.taxOwed + require('./bank').netOf(st);
 }
 
 module.exports = { propertyValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };

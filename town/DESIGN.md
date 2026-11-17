@@ -187,7 +187,15 @@ NPC jobs used to pay ten times the town's own wages. Now:
 
 **Property tax** is 0.5% a day of what a property is worth (`propertyValue` in player.js): the land at today's lot price (or what was paid, if more) plus the building (materials at Finch's base prices, $3 per unit of work, and upgrades; a site counts the work done so far). An empty lot starts at about $1.50 a day, a cabin $3.70, a café $7, a sawmill $12, an apartment building $21. Tax rises as the town sells more land. `stats` shows total value and daily tax.
 
-**Later (not built yet):** a bank opens (a player-built building or a town service once Bootstrap is big enough). Then:
+**The bank (built):** Bootstrap Savings & Loan on East Main Street (`game/bank.js`), run by the town until a player buys it (`buy bank`, $20,000 + $500 per resident).
+- Savings (`deposit`, `withdraw`) earn 0.2% a day.
+- Loans (`borrow`, up to half your property's value less what you owe) cost 1% a day; 5% of the balance (at least $5) is paid every day from cash, then savings. `repay` pays more.
+- Mortgages: `buy lot <n> mortgage` at Town Hall, 20% down, up to 80% of property value in total.
+- Three days of payments behind: the bank forecloses on your most valuable property; 80% of its value comes off the loan. A town bank puts it up for sale at Town Hall (90% of value, building included; `buy lot <n>`); a player's bank takes it.
+- A player-owned bank lends from the owner's cash, collects payments, pays savers' interest, and sets `rates <savings%> <loan%>`. With the town running it, payments go to the treasury.
+- Land prices haven't gone up yet; that's the next step once the bank's been tried.
+
+**Later:**  (a player-built building or a town service once Bootstrap is big enough). Then:
 - Lot prices go up a lot (a higher base, steeper growth with each lot sold), so most players can't pay cash.
 - **Mortgages:** borrow most of a lot's price (or a building's materials) and pay it back daily with interest. Missed payments mean late fees, then the bank takes the property back and sells it.
 - Possibly savings with interest, and loans for businesses.

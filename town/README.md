@@ -68,6 +68,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/favors.js` | gifts and favors for the NPCs |
 | `game/chat.js` | what NPCs say about business, the town and the economy; Pete's advice |
 | `game/supply.js` | business stockrooms, phone orders and producers |
+| `game/bank.js` | Bootstrap Savings & Loan: savings, loans, mortgages, foreclosure |
 | `game/finch.js` | Finch's daily stock and prices |
 | `game/contract.js` | Contractor's Yards and building contracts |
 | `game/manage.js` | running a business: price, ads, upgrades, promotions, poaching, managers |
