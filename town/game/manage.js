@@ -125,13 +125,15 @@ function cmdRules(p, args) {
   if (set[k] && set[k].includes(v)) r[k] = v;
   else if (k === 'skill' && v !== undefined) r.skill = Math.max(0, Math.min(10, parseInt(v, 10) || 0));
   else if (k === 'wage' && v !== undefined) r.wage = Math.max(0, parseFloat(v) || 0);
-  else if (k) { out(p, lt('Rules: rules tenants any|reliable|working, rules staff any|reliable|hardworking, rules skill <0-10>, rules wage <most they can ask for>')); return; }
+  else if (k === 'restock' && v !== undefined) r.restock = Math.max(0, Math.min(500, parseInt(v, 10) || 0));
+  else if (k) { out(p, lt('Rules: rules tenants any|reliable|working, rules staff any|reliable|hardworking, rules skill <0-10>, rules wage <most they can ask for>, rules restock <n>')); return; }
   p.dirty = true;
   out(p, C('C', 'Your manager\'s rules') + C('d', '   (anything that fails a rule is turned down)'));
   out(p, `  Tenants  ${C('w', r.tenants || 'any')}   ${C('d', 'reliable = no flaky ones; working = must have a job')}`);
   out(p, `  Staff    ${C('w', r.staff || 'any')}   ${C('d', 'reliable = no flaky ones; hardworking = only hardworking')}`);
   out(p, `  Skill    ${C('w', r.skill ? `at least ${r.skill} in something` : 'any')}`);
   out(p, `  Wage     ${C('w', r.wage ? `only people asking ${money(r.wage)}/hr or less` : 'any')}`);
+  out(p, `  Restock  ${C('w', r.restock ? `phone in an order when a stockroom drops below ${r.restock}` : 'off')}   ${C('d', 'your manager orders by phone, paid from your cash')}`);
   if (!p.st.mgr || !p.st.mgr.res) out(p, C('d', '  (You don\'t have a townsperson as manager, so nobody follows these yet: manager <name>.)'));
 }
 

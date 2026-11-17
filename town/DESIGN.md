@@ -150,6 +150,21 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 
 A **Contractor's Yard** (construction 4; 100 lumber, 8 nails) is a business whose staff build for other players. The owner sets `rate <$>` per unit of construction work (a cabin is 50 units, a house 200, an apartment 450). A player standing on their own site types `contract <yard>` (or `contract none`); `contractors` lists every yard. The yard's NPC crew works contracted sites on its own (about 15 units an hour each, more for hardworking and high-labor crew), even offline, splitting time across jobs. The yard owner and players employed at the yard can `build` on contracted sites too; employees are paid their wage per shift by the yard owner. The site owner pays the rate for every unit the yard puts in (their own work stays free); if they can't pay, the crew stops and both get a notice, and it resumes once they have money. The finished building belongs to the site owner.
 
+## Supplies (added after contracting)
+
+The hidden 25% "supplies" cut is gone. Each business has a stockroom (`game/supply.js`); every sale uses stock and an empty stockroom closes the business. One unit covers about $50 of sales ($25 of lumber for a sawmill, $30 of trout for a cannery).
+
+| Business | Supply | Local (Finch's) | Phone |
+|---|---|---|---|
+| food cart, café, restaurant | groceries | $12 | $16 |
+| shop, market | merchandise | $12 | $16 |
+| bar | beer | none yet | $15 |
+| theater | film | none yet | $15 |
+| sawmill | lumber | $6 (or chop it) | $8 |
+| cannery | trout | none (fish for it) | $9 |
+
+Owners buy locally and `restock` (carry it in), or `order <n>` by phone inside the business (delivered in 2 hours). `stock` shows what's left and how long it lasts. A townsperson manager with `rules restock <n>` phones in an order whenever stock drops below n. Player managers can order and restock for the owner. Existing businesses got 30 units to start. Next step: player-run producers (brewery, farm) that sell supplies to other owners, closing the loop.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

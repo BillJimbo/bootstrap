@@ -206,7 +206,9 @@ function cmdShop(p) {
   const m = R.shopMult(p.st);
   if (m < 1) out(p, C('G', `  You get ${Math.round((1 - m) * 100)}% off${R.perk(p.st, 'mabel', R.FRIEND) ? ' (Mabel\'s friend)' : ''}${p.st.lastOdd && now() - p.st.lastOdd < 86400 ? ' (staff discount)' : ''}.`));
   const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p * m).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(k === 'lumber' ? R.lumberSell(p.st) : g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
-  Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && soldAt(k) === 'store').forEach(row);
+  Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && !g.sup && soldAt(k) === 'store').forEach(row);
+  out(p, C('w', '  Business supplies') + C('d', '   (carry them to your business and restock)'));
+  Object.entries(D.GOODS).filter(([k, g]) => g.sup && g.p).forEach(row);
   out(p, C('w', '  Gifts') + C('d', '   (give <item> to <name>; everyone loves something)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   Object.entries(D.GOODS).filter(([k, g]) => g.gift && g.p && soldAt(k) === 'store').forEach(row);
   out(p, C('d', '    (coffee, donuts and pie are at Rosie\'s; motor oil at Sal\'s)'));
@@ -219,6 +221,7 @@ function cmdBuy(p, args) {
   if (st.room !== 'store' && !SHOPS[st.room]) { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}, Rosie's Diner or Sal's${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
   const g = findGood(name);
+  if (g && !D.GOODS[g].p && D.GOODS[g].sup) { out(p, `Nobody in town sells ${g} yet. ${C('d', 'Order it by phone from your business: order <n>.'.replace('<n>', '&lt;n&gt;'))}`); return; }
   if (g && !D.GOODS[g].p) { out(p, `Nobody sells ${g}. ${C('d', g === 'trout' ? '(catch your own: fish at Willow Creek)' : D.JOBS.forage && ['wildflowers', 'blackberries', 'morels', 'arrowhead', 'cannery bottle'].includes(g) ? '(find your own: forage at Willow Creek)' : D.GOODS[g].task ? '' : '(make your own at home)')}`); return; }
   if (g && soldAt(g) !== st.room) { out(p, `${cap(g)} ${g.endsWith('s') ? 'are' : 'is'} sold at ${C('w', M.roomName(soldAt(g)))}.`); return; }
   if (!g && SHOPS[st.room]) { out(p, `${SHOPS[st.room]} doesn't have that. (shop)`); return; }
@@ -584,7 +587,7 @@ function cmdHelp(p, args) {
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
-  L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('stock / order <n> / restock', 'your stockroom: phone in supplies, or carry them in'); L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');
@@ -603,7 +606,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'stock', 'order', 'restock', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
@@ -707,6 +710,9 @@ function run(p, line) {
     case 'career': case 'careers': case 'title': return K.cmdCareer(p);
     case 'talk': case 'chat': case 'ask': case 'greet': return /promot|raise/i.test(args) ? K.cmdPromotion(p) : cmdTalk(p, args.replace(/^(to|with)\s+/i, ''));
     case 'friends': return cmdFriends(p);
+    case 'stock': case 'stockroom': case 'supplies': return require('./supply').cmdStock(p);
+    case 'order': case 'phone': return require('./supply').cmdOrder(p, args);
+    case 'restock': case 'unload': return require('./supply').cmdRestock(p);
     case 'rate': return require('./contract').cmdRate(p, args);
     case 'contract': return require('./contract').cmdContract(p, args);
     case 'contractors': case 'contractor': return require('./contract').cmdContractors(p);

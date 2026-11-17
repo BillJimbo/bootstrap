@@ -25,6 +25,8 @@ function bdata(l) { // fill in phase 2 fields on a building
   if (b.posts === undefined) b.posts = 0; if (b.wage === undefined) b.wage = 0;
   b.day = b.day || { rev: 0, cogs: 0, wages: 0, rent: 0 };
   if (!b.price) b.price = 'normal'; if (b.rep === undefined) b.rep = 50; if (!b.up) b.up = 0;
+  if (b.stock === undefined) b.stock = D.BLUEPRINTS[b.bp] && D.BLUEPRINTS[b.bp].supply ? require('./supply').START_STOCK : 0; // a starter stockroom
+  b.orders = b.orders || [];
   return b;
 }
 const allBuildings = () => Object.values(G.world.lots).filter(l => l.building).map(l => (bdata(l), l));
@@ -161,6 +163,7 @@ function staffWeight(l) {
 function sellWeight(l) {
   const b = bdata(l), sw = staffWeight(l);
   if (sw <= 0) return 0;
+  if (bpOf(l).supply && b.stock <= 0) return 0; // out of supplies: closed
   return sw * PRICE[b.price].w * (.6 + b.rep / 125) * (b.adUntil > now() ? 1.5 : 1);
 }
 function leaveJob(r, why) {
@@ -234,7 +237,8 @@ function econStep(dt) {
     if (bp.cat === 'contract') continue; // contractors earn from contracts (contract.js), not from shoppers
     if (bp.cat === 'industry') { // exports: paid by the outside world for every worker on duty
       if (sw <= 0) continue;
-      const rev = sw * bp.export * hours, cogs = rev * D.COGS, owner = ownerOf(l);
+      if (b.stock <= 0) continue; // nothing to mill or can
+      const rev = require('./supply').consume(l, sw * bp.export * hours), cogs = 0, owner = ownerOf(l);
       b.day.rev += rev; b.day.cogs += cogs;
       if (owner) { owner.st.cash += rev - cogs; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + rev - cogs; }
       continue;
@@ -252,7 +256,7 @@ function econStep(dt) {
     w.spendDay = w.spendDay || {}; w.spendDay[cat] = (w.spendDay[cat] || 0) + pool;
     for (const s of sellers[cat]) {
       if (!s.l) continue;
-      const b = bdata(s.l), rev = pool * s.w / total * PRICE[b.price].rev, cogs = rev * D.COGS, owner = ownerOf(s.l);
+      const b = bdata(s.l), rev = require('./supply').consume(s.l, pool * s.w / total) * PRICE[b.price].rev, cogs = 0, owner = ownerOf(s.l);
       b.day.rev += rev; b.day.cogs += cogs;
       if (owner) { owner.st.cash += rev - cogs; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + rev - cogs; }
     }
@@ -272,6 +276,7 @@ function econStep(dt) {
     if (Math.random() < .05) seek(r);
   }
   managersStep();
+  require('./supply').step();
   require('./contract').crewStep(dt);
   require('./world').checkLevel();
   // old applications expire
@@ -320,15 +325,16 @@ function dailyStep() {
     b.yday = d; b.day = { rev: 0, cogs: 0, wages: 0, rent: 0 };
     const parts = [];
     if (d.rent > .01) parts.push(`${money(d.rent)} in rent`);
-    if (d.rev > .01) parts.push(`${money(d.rev)} in sales (${money(d.rev - d.cogs)} after supplies)`);
+    if (d.rev > .01) parts.push(`${money(d.rev)} in sales`);
+    if (d.cogs > .01) parts.push(`${money(d.cogs)} on supplies`);
     if (d.wages > .01) parts.push(`${money(d.wages)} paid in wages`);
     if (parts.length) notice(b.owner, `Yesterday at ${esc(b.name)}: ${parts.join(', ')}.`);
   }
   for (const o of G.players.values()) {
-    const log = o.st.mgrLog; if (!log || (!log.yes.length && !Object.keys(log.no).length)) continue;
+    const log = o.st.mgrLog; if (!log || (!log.yes.length && !Object.keys(log.no).length && !log.orders)) continue;
     const m = o.st.mgr && o.st.mgr.res && R()[o.st.mgr.res], who = m ? fullName(m) : 'Your manager';
     const no = Object.entries(log.no).map(([why, n]) => `${n} (${why})`).join(', ');
-    notice(o.name, `${esc(who)}'s report: ${log.yes.length ? `took on ${esc(log.yes.join(', '))}` : 'nobody new'}${no ? `; turned down ${no}` : ''}.`);
+    notice(o.name, `${esc(who)}'s report: ${log.yes.length ? `took on ${esc(log.yes.join(', '))}` : 'nobody new'}${no ? `; turned down ${no}` : ''}${log.orders ? `; ordered ${money(log.orders)} of supplies` : ''}.`);
     o.st.mgrLog = { yes: [], no: {} };
   }
 }

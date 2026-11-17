@@ -66,6 +66,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/cmd2.js`, `game/people.js` | townsfolk, renting and hiring |
 | `game/careers.js`, `game/rel.js` | promotions at NPC jobs, and friendship and its perks |
 | `game/favors.js` | gifts and favors for the NPCs |
+| `game/supply.js` | business stockrooms, phone orders and restocking |
 | `game/contract.js` | Contractor's Yards and building contracts |
 | `game/manage.js` | running a business: price, ads, upgrades, promotions, poaching, managers |
 | `game/goals.js`, `game/bulletin.js` | the goals list and the Town Hall bulletin board |

@@ -27,9 +27,10 @@ function buildingInfo(p, l) {
     lines.push(C('d', `Staff (${staff.length + pstaff.length}/${H.slots(l)}): `) + ([...staff, ...pstaff].join(', ') || C('d', 'nobody yet')) + (b.posts > 0 && H.openSlots(l) > 0 ? C('G', `   Hiring: ${Math.min(b.posts, H.openSlots(l))} at ${money(b.wage)}/hr (apply ${esc(b.name.toLowerCase())})`) : ''));
     const w = H.staffWeight(l);
     if (bp.cat === 'contract') lines.push(w > 0 ? C('G', 'The crew is ready to work.') : C('y', 'No crew yet.') + (own ? C('d', ' (post job <wage> to hire builders)'.replace('<wage>', '&lt;wage&gt;')) : ''));
-    else lines.push(w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
+    else lines.push(bp.supply && b.stock <= 0 ? C('R', 'Closed: out of ' + bp.supply + '.') : w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     if (bp.cat === 'contract') lines.push(...require('./contract').yardLines(l));
     else if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
+    if (bp.supply && own) lines.push(C('d', 'Stockroom: ') + require('./supply').stockLine(l).split(': ').slice(1).join(': ') + C('d', ' (stock, order <n>, restock)'.replace('<n>', '&lt;n&gt;')));
     if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty.`));
     if (own) { const d = b.day, y = b.yday; lines.push(C('d', `Today: ${money(d.rev)} in sales, ${money(d.cogs)} supplies, ${money(d.wages)} wages.`) + (y ? C('d', `  Yesterday: ${money(y.rev - y.cogs - y.wages)} profit.`) : '')); }
   }
@@ -205,7 +206,8 @@ function cmdBiz(p) {
   const sp = G.world.spendYday || {};
   if (Object.keys(sp).length) out(p, C('d', `  Yesterday the town spent ${money(sp.food || 0)} on food, ${money(sp.goods || 0)} on goods and ${money(sp.fun || 0)} on fun, shared by every business that sells it (Rosie's and Finch's too).`));
   out(p, C('d', '  Sales come from townsfolk spending their wages, split by staff on duty, price, reputation and ads. Industry sells out of state instead.'));
-  out(p, C('d', '  Inside a business: price low|normal|high, advertise, upgrade. Staff: promote, raise, offer, manager, rules.'));
+  for (const l of biz.filter(l => H.bpOf(l).supply)) out(p, '  ' + require('./supply').stockLine(l));
+  out(p, C('d', '  Inside a business: price low|normal|high, advertise, upgrade, stock, order, restock. Staff: promote, raise, offer, manager, rules.'));
 }
 
 // ---------- notices and private homes ----------
