@@ -175,6 +175,12 @@ NPC jobs used to pay ten times the town's own wages. Now:
 - **Commission:** `post job <wage> [n] +10%` gives player staff on shift a share of sales (split by how much they pull in), paid by the owner. Townsfolk just take the wage.
 - **Owners on duty count 1.5x** and raise their business's reputation faster.
 
+## NPC businesses: supply and demand
+
+- **Finch's has limited daily stock** (`game/finch.js`): 300 lumber, 40 nails, 30 shingles, 25 glass, 150 groceries, 150 merchandise, restocked at midnight. Gifts and clothes are unlimited. Prices climb as the shelf empties, up to +50%; `shop` shows what's left today. Once it's sold out, players need a producer or the phone.
+- **Mabel's buy-back follows her shelf:** her usual $3 for lumber with a normal shelf, up to $4.50 when she's short, down to half when she's swamped. Lumber sold to her goes back on the shelf and carries over to the next day (up to double).
+- **Rosie's and Finch's lose customers to strong competition:** their share of townsfolk spending drops 10% for every worker's worth of player competition in the same line, down to 30%. Jobs there pay less as they lose customers (down to 72%), and Rosie and Mabel say so.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

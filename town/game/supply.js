@@ -110,7 +110,7 @@ function cmdStock(p) {
   if (isProducer(l)) out(p, producerLine(l));
   out(p, stockLine(l));
   const s = supplyOf(l), S = SUPPLY[s];
-  out(p, C('d', `  Each ${S.unit} covers about ${money(S.value)} of sales. ${S.local ? `Finch's sells ${s} at ${money(S.local)}; buy it there and bring it here, then type stock. ` : ''}${producersOf(s).length ? `Made in town by ${producersOf(s).map(x => esc(x.building.name) + ' (' + money(priceOf(x)) + ')').join(', ')}. ` : S.local ? '' : `Nobody in town makes ${s} yet. `}By phone: ${money(S.phone)} each, delivered in about ${fmtT(DELIVERY)} (order <n>).`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  out(p, C('d', `  Each ${S.unit} covers about ${money(S.value)} of sales. ${S.local ? `Finch's sells ${s} at ${money(require('./finch').price(s))} (${require('./finch').left(s)} left today); buy it there and bring it here, then type stock. ` : ''}${producersOf(s).length ? `Made in town by ${producersOf(s).map(x => esc(x.building.name) + ' (' + money(priceOf(x)) + ')').join(', ')}. ` : S.local ? '' : `Nobody in town makes ${s} yet. `}By phone: ${money(S.phone)} each, delivered in about ${fmtT(DELIVERY)} (order <n>).`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
 }
 function stockLine(l) {
   const b = H().bdata(l), s = supplyOf(l), p = pending(b), y = b.yday || {};

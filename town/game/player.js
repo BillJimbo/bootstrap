@@ -97,7 +97,9 @@ const rankMult = (st, a) => (D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MU
 // and Town Hall pays more as the treasury fills (up to +50% at $5,000).
 function placeMult(a) {
   const room = D.JOBS[a].room, w = G.world;
-  if (room === 'diner') return 1 + Math.min(1, Object.keys(w.residents || {}).length * .01);
+  const busy = room === 'diner' || room === 'store' ? .6 + .4 * ((w.npcShare && w.npcShare[room]) || 1) : 1; // fewer customers, less work
+  if (room === 'diner') return (1 + Math.min(1, Object.keys(w.residents || {}).length * .01)) * busy;
+  if (room === 'store') return busy;
   if (room === 'sals') return 1 + Math.min(.5, Object.keys(w.residents || {}).length * .005); // more people, more cars
   if (room === 'townhall') return 1 + Math.min(.5, (w.treasury || 0) / 10000);
   return 1;

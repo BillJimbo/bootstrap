@@ -243,7 +243,7 @@ function econStep(dt) {
   }
   // spending, shared among the businesses that sell each thing
   const sellers = { food: [], goods: [], fun: [] };
-  for (const s of D.NPC_SELLERS) sellers[s.cat].push({ w: s.w });
+  const npcAt = [];
   for (const l of allBuildings()) {
     const bp = bpOf(l); if (bp.kind !== 'business') continue;
     const b = bdata(l), sw = staffWeight(l);
@@ -264,6 +264,13 @@ function econStep(dt) {
     }
     const sl = sellWeight(l); if (sl > 0) sellers[bp.cat].push({ w: sl, l });
   }
+  // Rosie's and Finch's lose customers to strong player competition (down to 30% of their usual share).
+  w.npcShare = w.npcShare || {};
+  for (const s of D.NPC_SELLERS) {
+    const players = sellers[s.cat].reduce((a, x) => a + x.w, 0), share = Math.max(.3, 1 - .1 * players);
+    w.npcShare[s.room] = share; sellers[s.cat].push({ w: s.w * share });
+  }
+  void npcAt;
   for (const [cat, share] of Object.entries(D.SPEND)) {
     if (!sellers[cat].length) continue;
     let pool = 0;

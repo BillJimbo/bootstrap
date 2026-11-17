@@ -14,6 +14,7 @@ const F = require('./favors');
 const BB = require('./bulletin');
 const GL = require('./goals');
 const MG = require('./manage');
+const FN = require('./finch');
 
 const rn = id => esc(M.roomName(id));
 
@@ -206,7 +207,7 @@ function cmdShop(p) {
   out(p, C('w', '  Building supplies'));
   const m = R.shopMult(p.st);
   if (m < 1) out(p, C('G', `  You get ${Math.round((1 - m) * 100)}% off${R.perk(p.st, 'mabel', R.FRIEND) ? ' (Mabel\'s friend)' : ''}${p.st.lastOdd && now() - p.st.lastOdd < 86400 ? ' (staff discount)' : ''}.`));
-  const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p * m).padEnd(8))} per ${g.unit}${g.sell ? C('d', `   (Mabel buys at ${money(k === 'lumber' ? R.lumberSell(p.st) : g.sell)})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
+  const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C(FN.left(k) < 1 ? 'R' : 'Y', (FN.left(k) < 1 ? 'sold out' : money(FN.price(k) * m)).padEnd(9))}per ${g.unit}${FN.limited(k) ? C('d', `  (${FN.left(k)} left today)`) : ''}${g.sell ? C('d', `   (Mabel buys at ${money(FN.buyback(k, k === 'lumber' ? R.lumberSell(p.st) : g.sell))})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
   Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && !g.sup && soldAt(k) === 'store').forEach(row);
   out(p, C('w', '  Business supplies') + C('d', '   (carry them to your business and type stock)'));
   Object.entries(D.GOODS).filter(([k, g]) => g.sup && g.p).forEach(row);
@@ -227,12 +228,18 @@ function cmdBuy(p, args) {
   if (g && soldAt(g) !== st.room) { out(p, `${cap(g)} ${g.endsWith('s') ? 'are' : 'is'} sold at ${C('w', M.roomName(soldAt(g)))}.`); return; }
   if (!g && SHOPS[st.room]) { out(p, `${SHOPS[st.room]} doesn't have that. (shop)`); return; }
   if (g) {
-    const G2 = D.GOODS[g], each = G2.p * (st.room === 'store' ? R.shopMult(st) : 1), n = q === Infinity ? Math.floor(st.cash / each) : q;
+    const G2 = D.GOODS[g], atStore = st.room === 'store', m = atStore ? R.shopMult(st) : 1, have = atStore ? FN.left(g) : Infinity;
+    const costFor = k => atStore ? Math.round(FN.costOf(g, k) * m * 100) / 100 : Math.round(k * G2.p * 100) / 100;
+    let n = q;
+    if (q === Infinity) { n = 0; while (n < Math.min(have, 10000) && costFor(n + 1) <= st.cash) n++; }
+    if (have < 1) { out(p, C('y', `Mabel's sold out of ${g} today. The truck comes at midnight. ${C('d', '(suppliers, or order it by phone from your business)')}`)); return; }
+    if (n > have) { out(p, C('y', `Mabel only has ${plural(have, G2.unit)} of ${g} left today. The truck comes at midnight.`)); return; }
     if (n < 1) { out(p, C('y', 'You can\'t afford any.')); return; }
-    const cost = Math.round(n * each * 100) / 100;
+    const cost = costFor(n);
     if (cost > st.cash) { out(p, C('y', `${n} ${g} cost ${money(cost)}. You have ${money(st.cash)}.`)); return; }
     st.cash -= cost; st.inv[g] = (st.inv[g] || 0) + n; p.dirty = true;
-    out(p, `You buy ${plural(n, G2.unit)} of ${g} for ${$$(cost)}. ${C('d', `(${st.inv[g]} total)`)}`); return;
+    if (atStore) FN.take(g, n);
+    out(p, `You buy ${plural(n, G2.unit)} of ${g} for ${$$(cost)}. ${C('d', `(${st.inv[g]} total${atStore && FN.limited(g) ? `; Mabel has ${FN.left(g)} left today` : ''})`)}`); return;
   }
   const c = findCloth(name);
   if (c && D.CLOTHES[c].p) {
@@ -253,10 +260,12 @@ function cmdSell(p, args) {
   if (st.room !== 'store') { out(p, `Sell lumber to Mabel at ${C('w', 'Finch\'s General Store')}.`); return; }
   const have = st.inv[g] || 0, n = Math.min(have, q === Infinity ? have : q);
   if (n < 1) { out(p, `You don't have any ${g}.`); return; }
-  const got = n * (g === 'lumber' ? R.lumberSell(st) : D.GOODS[g].sell);
+  const base = g === 'lumber' ? R.lumberSell(st) : D.GOODS[g].sell;
+  let got = 0; for (let i = 0; i < n; i++) { got += FN.buyback(g, base); FN.sellTo(g, 1); }
+  got = Math.round(got * 100) / 100;
   st.inv[g] -= n; if (!st.inv[g]) delete st.inv[g];
   P.earn(p, got);
-  out(p, `Mabel counts your boards twice and pays ${$$(got)} for ${plural(n, D.GOODS[g].unit)} of ${g}.`);
+  out(p, `Mabel counts your boards twice and pays ${$$(got)} for ${plural(n, D.GOODS[g].unit)} of ${g}.${FN.buyback(g, base) < base ? C('d', ' "I\'m swimming in lumber, dear. I can\'t pay what I used to."') : ''}`);
 }
 function cmdRentRoom(p) {
   const st = p.st;
@@ -446,6 +455,7 @@ function npcLine(p, id) {
       if (!P.isClean(st)) return 'Sugar, I\'d love the help, but you can\'t touch my dishes smelling like the highway. Shower at the motel, three bucks.';
       if (!r && !st.rel.rosie?.hired) { relOf(st, 'rosie').hired = 1; return 'Clean as a whistle. Dishes are in the sink, pay\'s in cash. Type dishwash. Show up enough and you might make it to the grill.'; }
       if (r && st.act !== 'cook') return 'Grill\'s hot and it\'s yours. Type cook.';
+      if ((G.world.npcShare && G.world.npcShare.diner || 1) < .6) return 'Half my regulars eat at those new places now. Tips are down, I won\'t lie to you.';
       return pick([r ? 'Don\'t burn my hash browns.' : 'Everybody starts at the sink. Even me.', 'This town needs people. Real people who stay.', 'You want a pancake? You look like you want a pancake.', `${W.population()} people. When I was a girl it was two thousand.`]);
     }
     case 'sal': {
@@ -464,7 +474,9 @@ function npcLine(p, id) {
         'Every lot you buy funds this town. Every building you put up brings us closer to a real main street again.',
         'This old building needs more love than I can give it. Handy? Type repairs. I pay, and you\'ll learn to build.']);
     case 'mabel':
-      return pick([`Lumber's ${money(D.GOODS.lumber.p)} a board, or chop your own at the creek and I'll buy it for ${money(D.GOODS.lumber.sell)}. Type shop.`, 'Work boots, forty-five dollars. Sal won\'t let you in the garage without them.', 'Odd jobs, if you want them. Type oddjobs. I pay in cash and opinions.']);
+      if (FN.left('lumber') < 30) return `I'm nearly out of lumber. Everybody in town is building! It's ${money(FN.price('lumber'))} a board now, or chop your own at the creek and I'll pay well for it.`;
+      if ((G.world.npcShare && G.world.npcShare.store || 1) < .6) return 'Business is slow, dear. All these new shops in town. I don\'t have as much work for you as I used to.';
+      return pick([`Lumber's ${money(FN.price('lumber'))} a board, or chop your own at the creek and I'll buy it for ${money(FN.buyback('lumber', D.GOODS.lumber.sell))}. Type shop.`, 'Work boots, forty-five dollars. Sal won\'t let you in the garage without them.', 'Odd jobs, if you want them. Type oddjobs. I pay in cash and opinions.']);
     case 'dale':
       return pick([`Rooms are ${money(D.MOTEL_DAY)} a day, showers ${money(D.SHOWER)}. Type rent room or shower.`, 'Ice machine\'s broken. Has been since the Clinton administration.', 'You\'re the most exciting thing that\'s happened here all week.']);
   }
