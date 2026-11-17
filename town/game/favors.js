@@ -131,6 +131,11 @@ function options(p, id, back) {
       ['Maybe later.', () => say(p, id, 'Suit yourself.')],
     ]);
   }]);
+  // Conversation built from what's going on in town (chat.js).
+  const CH = require('./chat'), talk = lines => { say(p, id, lines.join(' ')); if (back) back(); };
+  if (['rosie', 'mabel', 'sal', 'dale'].includes(id)) opts.push(['How\'s business?', () => talk(CH.business(p, id))]);
+  if (id === 'hattie') { opts.push(['What\'s going on in town?', () => talk(CH.townNews())]); opts.push(['How\'s the economy?', () => talk(CH.economy())]); }
+  if (id === 'pete') { opts.push(['What should I do next?', () => talk([CH.next(p)])]); opts.push(['Got any tips?', () => talk([CH.tip()])]); }
   if (TASTES[id]) opts.push(['What do you like?', () => { say(p, id, TASTES[id].hint); if (back) back(); }]);
   return opts;
 }

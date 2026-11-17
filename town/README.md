@@ -66,6 +66,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/cmd2.js`, `game/people.js` | townsfolk, renting and hiring |
 | `game/careers.js`, `game/rel.js` | promotions at NPC jobs, and friendship and its perks |
 | `game/favors.js` | gifts and favors for the NPCs |
+| `game/chat.js` | what NPCs say about business, the town and the economy; Pete's advice |
 | `game/supply.js` | business stockrooms, phone orders and producers |
 | `game/finch.js` | Finch's daily stock and prices |
 | `game/contract.js` | Contractor's Yards and building contracts |

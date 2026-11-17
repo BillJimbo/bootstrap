@@ -468,7 +468,7 @@ function npcLine(p, id) {
       return pick(['I pay fair. You work fair.', 'That logging truck\'s been leaking oil since 1998. Nobody cares.', 'More people means more cars. More cars means more work. Build, kid.']);
     }
     case 'pete':
-      return R.perk(st, 'pete', R.FRIEND) && Math.random() < .7 ? peteSharpTip() : pick(PETE_TIPS);
+      return R.perk(st, 'pete', R.FRIEND) && Math.random() < .7 ? peteSharpTip() : pick([...PETE_TIPS, ...require('./chat').TIPS]);
     case 'hattie':
       return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots are just ${money(W.lotPrice())} right here. We're keeping land cheap to encourage growth. Build something, and people will come.`,
         'Land won\'t stay this cheap forever. Once the town has a bank, prices will go up. Buy now, while we\'re encouraging growth.',
