@@ -181,6 +181,16 @@ NPC jobs used to pay ten times the town's own wages. Now:
 - **Mabel's buy-back follows her shelf:** her usual $3 for lumber with a normal shelf, up to $4.50 when she's short, down to half when she's swamped. Lumber sold to her goes back on the shelf and carries over to the next day (up to double).
 - **Rosie's and Finch's lose customers to strong competition:** their share of townsfolk spending drops 10% for every worker's worth of player competition in the same line, down to 30%. Jobs there pay less as they lose customers (down to 72%), and Rosie and Mabel say so.
 
+## Land prices now, and the bank later
+
+**Now:** land is cheap on purpose. Lots start at $150 and rise 8% with each lot sold (the 22nd costs about $755). Mayor Briggs says it's "to encourage growth", and warns that land won't stay this cheap once there's a bank.
+
+**Later (not built yet):** a bank opens (a player-built building or a town service once Bootstrap is big enough). Then:
+- Lot prices go up a lot (a higher base, steeper growth with each lot sold), so most players can't pay cash.
+- **Mortgages:** borrow most of a lot's price (or a building's materials) and pay it back daily with interest. Missed payments mean late fees, then the bank takes the property back and sells it.
+- Possibly savings with interest, and loans for businesses.
+- The mayor's lines change from "encourage growth" to talking about the bank.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

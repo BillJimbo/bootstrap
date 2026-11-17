@@ -351,6 +351,7 @@ function cmdBuyLot(p, w) {
   if (st.cash < price) { out(p, C('y', `Lot ${l.n} costs ${money(price)}. You have ${money(st.cash)}.`)); return; }
   st.cash -= price; l.owner = p.name; l.paid = price; G.world.lotsSold++; G.world.treasury += price; p.dirty = true;
   out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n} on ${M.STREETS[l.street].n} is yours.`) + ` ${$$(price)}`);
+  out(p, `Mayor Briggs says, "We're keeping land cheap to encourage growth. Build something people need!"`);
   out(p, C('d', `Property tax is ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of the price a day (${money(price * D.LOT_TAX_DAY)}), paid to the town. Go look at it: goto lot ${l.n}. Then blueprints.`));
   W.townLog(`${p.display} bought lot ${l.n} on ${M.STREETS[l.street].n}.`);
   news(`${esc(p.display)} bought lot ${l.n} on ${M.STREETS[l.street].n}. The next lot costs ${money(W.lotPrice())}.`);
@@ -469,7 +470,8 @@ function npcLine(p, id) {
     case 'pete':
       return R.perk(st, 'pete', R.FRIEND) && Math.random() < .7 ? peteSharpTip() : pick(PETE_TIPS);
     case 'hattie':
-      return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots are ${money(W.lotPrice())} right here. Build something, and people will come.`,
+      return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots are just ${money(W.lotPrice())} right here. We're keeping land cheap to encourage growth. Build something, and people will come.`,
+        'Land won\'t stay this cheap forever. Once the town has a bank, prices will go up. Buy now, while we\'re encouraging growth.',
         `The treasury has ${money(G.world.treasury)}. Someday that pays for a school. And a stoplight that actually changes.`,
         'Every lot you buy funds this town. Every building you put up brings us closer to a real main street again.',
         'This old building needs more love than I can give it. Handy? Type repairs. I pay, and you\'ll learn to build.']);

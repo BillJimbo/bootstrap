@@ -159,7 +159,8 @@ const NPC_PAY = .35, NPC_SKILL = .06, NPC_HOURS = 8 * 3600, NPC_HOURS_TOTAL = 12
 const APP_EXPIRE = 24 * 3600, HOMELESS_LEAVE = 2 * 86400;
 
 // Phase 1 economy
-const LOT_BASE = 300, LOT_GROWTH = 1.15, LOT_TAX_DAY = .005;
+// Land is cheap on purpose while the town is young (the mayor wants growth). Once there's a bank, prices go up and mortgages come in.
+const LOT_BASE = 150, LOT_GROWTH = 1.08, LOT_TAX_DAY = .005;
 const MOTEL_DAY = 10, SHOWER = 3, CLEAN_FOR = 12 * 3600, WALK = 10, OFFLINE_CAP = 36 * 3600, TALK_COOLDOWN = 8 * 3600;
 const START_CASH = 20;
 
