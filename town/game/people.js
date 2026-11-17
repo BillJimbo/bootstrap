@@ -129,6 +129,7 @@ function approve(a) {
     if (openSlots(l) < 1) return 'There\'s no open position anymore.';
     const wage = a.wage || b.wage;
     if (r.job) leaveJob(r, `${C('y', esc(fullName(r)) + ' quit ' + esc(G.world.lots[r.job.lot].building.name))} to work at ${esc(b.name)} for ${money(wage)}/hr.`);
+    if (r.outside) { require('./world').townLog(`${fullName(r)} gave up the commute to work at ${b.name}.`); r.outside = 0; r.outsideJob = null; } // no more driving out of town
     r.job = { lot: l.id, wage }; b.staff.push(r.id); b.posts = Math.max(0, b.posts - 1); r.happy = Math.min(100, r.happy + 10);
     return `${C('G', esc(fullName(r)))} starts at ${esc(b.name)} at ${money(wage)}/hr.`;
   }
@@ -283,6 +284,11 @@ function seek(r) {
   if (!r.home && !pendingFor(r.id, 'room')) {
     const opts = allBuildings().filter(l => l.building.listing && roomsFree(l) > 0 && l.building.listing.rent <= rentMax(r) && !(now() - (r.rej[l.id] || -1e12) < 12 * 3600));
     if (opts.length) { opts.sort((a, b) => a.building.listing.rent - b.building.listing.rent); apply('room', opts[0].id, { res: r.id }); }
+  }
+  // A commuter now and then checks the board for a local job paying 15% more than their drive out of town.
+  if (r.outside && !r.job && !pendingFor(r.id, 'job') && Math.random() < .2) {
+    const opts = allBuildings().filter(l => l.building.posts > 0 && openSlots(l) > 0 && l.building.wage >= r.outside * 1.15 && !(now() - (r.rej[l.id] || -1e12) < 12 * 3600));
+    if (opts.length) { opts.sort((a, b) => b.building.wage - a.building.wage); apply('job', opts[0].id, { res: r.id }); }
   }
   if (!r.outside && !r.job && !pendingFor(r.id, 'job')) {
     const opts = allBuildings().filter(l => l.building.posts > 0 && openSlots(l) > 0 && l.building.wage >= r.wage * .9 && !(now() - (r.rej[l.id] || -1e12) < 12 * 3600));

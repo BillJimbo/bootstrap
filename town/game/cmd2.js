@@ -44,7 +44,7 @@ function cmdResidents(p) {
   out(p, C('C', `Townsfolk (${list.length})`) + C('d', '   (talk to them wherever they are)'));
   for (const r of list.sort((a, b) => a.arrived - b.arrived)) {
     const home = r.home ? M.roomName(r.home) : 'looking (at the motel)';
-    const work = r.outside ? 'works out of town' : r.job ? M.roomName(r.job.lot) : 'looking for work';
+    const work = r.outside ? `out of town, ${money(r.outside)}/hr` : r.job ? M.roomName(r.job.lot) : 'looking for work';
     out(p, `  ${C('w', resName(r).padEnd(18))} ${C(r.home ? 'w' : 'y', esc(home.padEnd(26)))} ${C(r.outside || r.job ? 'd' : 'y', esc(work.padEnd(24)))} ${C(r.happy >= 60 ? 'G' : r.happy >= 35 ? 'y' : 'R', 'mood ' + Math.round(r.happy))}`);
   }
 }
@@ -55,7 +55,7 @@ function residentLine(p, r) {
   if (!r.outside && !r.job) return pick([`I need work. I'm hoping for ${money(r.wage)} an hour. Service ${r.skills.service}, labor ${r.skills.labor}, trade ${r.skills.trade}, if you're asking.`, 'Anybody hiring? I\'ll check the board again.']);
   if (r.happy < 35) return pick(['I don\'t know how much longer I can do this.', 'This town is wearing me down.']);
   void st;
-  return pick([r.outside ? `Long drive to work, but it pays. I ${r.outsideJob}.` : `Work's good at ${M.roomName(r.job.lot)}.`, 'Bootstrap\'s growing on me.', 'Did you hear somebody\'s building on East Main?', r.traits.includes('grumpy') ? 'What.' : 'Nice to see a friendly face.']);
+  return pick([r.outside ? `Long drive to work, but it pays ${money(r.outside)} an hour. I ${r.outsideJob}.` : `Work's good at ${M.roomName(r.job.lot)}.`, 'Bootstrap\'s growing on me.', 'Did you hear somebody\'s building on East Main?', r.traits.includes('grumpy') ? 'What.' : 'Nice to see a friendly face.']);
 }
 function talkResident(p, r) {
   out(p, `${C('w', resName(r))} says, "${esc(residentLine(p, r))}"`);
@@ -86,7 +86,7 @@ function cmdApps(p) {
     const b = G.world.lots[a.lot].building;
     if (a.res) {
       const r = G.world.residents[a.res]; if (!r) continue;
-      const info = a.kind === 'room' ? (r.outside ? `works out of town at ${money(r.outside)}/hr` : `no job yet, savings ${money(r.cash)}`) : `wants ${money(r.wage)}/hr; service ${r.skills.service}, labor ${r.skills.labor}, trade ${r.skills.trade}`;
+      const info = a.kind === 'room' ? (r.outside ? `works out of town at ${money(r.outside)}/hr` : `no job yet, savings ${money(r.cash)}`) : `${r.outside ? `earns ${money(r.outside)}/hr out of town, would quit the commute` : `wants ${money(r.wage)}/hr`}; service ${r.skills.service}, labor ${r.skills.labor}, trade ${r.skills.trade}`;
       out(p, `  ${C('Y', '#' + a.id)} ${C('w', resName(r))} → ${a.kind === 'room' ? 'a room' : 'a job'} at ${esc(b.name)}   ${C('d', info + '; ' + r.traits.map(t => `${t} (${D.TRAITS[t]})`).join(', ') + '; ' + fmtT(now() - a.t) + ' ago')}`);
     } else out(p, `  ${C('Y', '#' + a.id)} ${C('G', esc(displayOf(a.player)))} ${C('d', '(player)')} → a job at ${esc(b.name)}   ${C('d', fmtT(now() - a.t) + ' ago')}`);
   }

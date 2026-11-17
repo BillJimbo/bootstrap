@@ -88,15 +88,17 @@ function cmdOffer(p, args) {
   const m = String(args).match(/^(.*?)\s+\$?(\d+(?:\.\d+)?)$/);
   const r = m && H.findResident(m[1]), wage = m && parseFloat(m[2]);
   if (!r) { out(p, lt('Offer a job to whom? (offer <townsperson> <wage per hour>, standing in your business)')); return; }
-  if (r.outside) { out(p, `${resName(r)} has a job out of town and isn't interested.`); return; }
+
   if (!(wage >= D.MIN_WAGE)) { out(p, `The town minimum is ${money(D.MIN_WAGE)}/hr.`); return; }
   if (H.openSlots(l) < 1) { out(p, `${esc(l.building.name)} has no open spot. (upgrade, or let someone go)`); return; }
   const cur = r.job && G.world.lots[r.job.lot];
   if (cur && cur.building.owner === p.name) { out(p, `${resName(r)} already works for you. (raise ${r.first.toLowerCase()} <wage>)`); return; }
   if (now() - (r.offered || -1e12) < 6 * 3600) { out(p, `${resName(r)} already heard an offer recently. Give them a few hours.`); return; }
   r.offered = now();
+  // Commuters will give up the drive for a local job that pays more than the one out of town.
+  if (r.outside && wage <= r.outside) { out(p, `${resName(r)} thinks it over. "I make ${money(r.outside)} an hour out of town. Beat that and I'll quit the commute."`); return; }
   const loyal = cur ? (r.happy > 70 ? 1.3 : 1.15) : .9, base = cur ? r.job.wage : r.wage;
-  if (wage < base * loyal) { out(p, `${resName(r)} thinks it over. "${cur ? `I'm making ${money(r.job.wage)} at ${esc(cur.building.name)}. You'd have to do better than that.` : `I was hoping for more like ${money(r.wage)}.`}"`); return; }
+  if (!r.outside && wage < base * loyal) { out(p, `${resName(r)} thinks it over. "${cur ? `I'm making ${money(r.job.wage)} at ${esc(cur.building.name)}. You'd have to do better than that.` : `I was hoping for more like ${money(r.wage)}.`}"`); return; }
   const a = { id: 0, kind: 'job', lot: l.id, res: r.id, t: now(), switch: true, wage };
   out(p, H.approve(a)); p.dirty = true;
 }
