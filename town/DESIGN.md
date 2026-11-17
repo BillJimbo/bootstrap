@@ -178,7 +178,7 @@ NPC jobs used to pay ten times the town's own wages. Now:
 ## NPC businesses: supply and demand
 
 - **Finch's has limited daily stock** (`game/finch.js`): 300 lumber, 40 nails, 30 shingles, 25 glass, 150 groceries, 150 merchandise, restocked at midnight. Gifts and clothes are unlimited. Prices climb as the shelf empties, up to +50%; `shop` shows what's left today. Once it's sold out, players need a producer or the phone.
-- **Mabel's buy-back follows her shelf:** her usual $3 for lumber with a normal shelf, up to $4.50 when she's short, down to half when she's swamped. Lumber sold to her goes back on the shelf and carries over to the next day (up to double).
+- **Mabel's buy-back follows her shelf:** her usual $3 for lumber with a normal shelf, up to $4.50 when she's short, down to half when she's swamped. Lumber sold to her goes back on the shelf; she stores at most 600 boards and stops buying past that. Anything over 300 carries over day to day; below 300, the midnight truck tops her up to 300.
 - **Rosie's and Finch's lose customers to strong competition:** their share of townsfolk spending drops 10% for every worker's worth of player competition in the same line, down to 30%. Jobs there pay less as they lose customers (down to 72%), and Rosie and Mabel say so.
 
 ## Land prices now, and the bank later

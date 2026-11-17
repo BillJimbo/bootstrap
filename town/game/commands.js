@@ -258,13 +258,15 @@ function cmdSell(p, args) {
   const st = p.st, { q, name } = parseQty(args), g = findGood(name);
   if (!g || !D.GOODS[g].sell) { out(p, 'Mabel only buys lumber.'); return; }
   if (st.room !== 'store') { out(p, `Sell lumber to Mabel at ${C('w', 'Finch\'s General Store')}.`); return; }
-  const have = st.inv[g] || 0, n = Math.min(have, q === Infinity ? have : q);
-  if (n < 1) { out(p, `You don't have any ${g}.`); return; }
+  const have = st.inv[g] || 0, space = FN.room(g), want = Math.min(have, q === Infinity ? have : q), n = Math.min(want, space);
+  if (want < 1) { out(p, `You don't have any ${g}.`); return; }
+  if (n < 1) { out(p, `Mabel shakes her head. "I've got all the ${g} I can store, dear. ${FN.MAX[g]} boards out back. Come back when folks have bought some."`); return; }
   const base = g === 'lumber' ? R.lumberSell(st) : D.GOODS[g].sell;
   let got = 0; for (let i = 0; i < n; i++) { got += FN.buyback(g, base); FN.sellTo(g, 1); }
   got = Math.round(got * 100) / 100;
   st.inv[g] -= n; if (!st.inv[g]) delete st.inv[g];
   P.earn(p, got);
+  if (n < want) out(p, C('d', `Mabel only has room for ${plural(n, D.GOODS[g].unit)}. You keep the rest.`));
   out(p, `Mabel counts your boards twice and pays ${$$(got)} for ${plural(n, D.GOODS[g].unit)} of ${g}.${FN.buyback(g, base) < base ? C('d', ' "I\'m swimming in lumber, dear. I can\'t pay what I used to."') : ''}`);
 }
 function cmdRentRoom(p) {

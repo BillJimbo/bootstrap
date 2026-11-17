@@ -6,13 +6,14 @@ const { G } = require('./state');
 const D = require('./data');
 
 const FULL = { lumber: 300, nails: 40, shingles: 30, glass: 25, groceries: 150, merchandise: 150 };
+const MAX = { lumber: 600 }; // the most she'll store; past this she stops buying
 const limited = k => FULL[k] !== undefined;
 function shelves() {
   const w = G.world, d = require('./world').dayNum();
   if (!w.finch || w.finch.day !== d) {
     const old = w.finch && w.finch.left || {};
     w.finch = { day: d, left: {} };
-    for (const k of Object.keys(FULL)) w.finch.left[k] = Math.max(FULL[k], k === 'lumber' ? Math.min(old[k] || 0, FULL[k] * 2) : 0); // sold-back lumber carries over, up to double
+    for (const k of Object.keys(FULL)) w.finch.left[k] = Math.max(FULL[k], MAX[k] ? Math.min(old[k] || 0, MAX[k]) : 0); // below the usual amount, the truck tops it up; above it, what's there stays
   }
   return w.finch.left;
 }
@@ -26,5 +27,7 @@ function take(k, n) { if (limited(k)) shelves()[k] -= n; }
 // What Mabel pays for lumber: her usual offer with a normal shelf, up to 1.5x when she's short, down to half when it's overflowing.
 function buyback(k, base) { if (!limited(k)) return base; const r = shelves()[k] / FULL[k]; return Math.round(base * Math.max(.5, Math.min(1.5, 2 - r)) * 100) / 100; } // full shelf: her usual price
 function sellTo(k, n) { if (limited(k)) shelves()[k] += n; }
+// How many more she'll take before her storeroom is full.
+const room = k => MAX[k] ? Math.max(0, MAX[k] - Math.floor(shelves()[k])) : Infinity;
 
-module.exports = { FULL, limited, left, price, costOf, take, buyback, sellTo };
+module.exports = { FULL, MAX, room, limited, left, price, costOf, take, buyback, sellTo };
