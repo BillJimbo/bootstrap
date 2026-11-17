@@ -183,9 +183,9 @@ NPC jobs used to pay ten times the town's own wages. Now:
 
 ## Land prices now, and the bank later
 
-**Now:** land is cheap on purpose. Lots start at $150 and rise 8% with each lot sold (the 22nd costs about $755). Mayor Briggs says it's "to encourage growth", and warns that land won't stay this cheap once there's a bank.
+**Now:** land is kept at its starting prices on purpose. Lots start at $300 and rise 15% with each lot sold. Mayor Briggs says it's "to encourage growth", and warns that land won't stay this cheap once there's a bank.
 
-**Property tax** is 0.5% a day of what a property is worth (`propertyValue` in player.js): the land at today's lot price (or what was paid, if more) plus the building (materials at Finch's base prices, $3 per unit of work, and upgrades; a site counts the work done so far). An empty lot is about $0.75 a day, a cabin $3, a café $6, a sawmill $11, an apartment building $20. Tax rises as the town sells more land. `stats` shows total value and daily tax.
+**Property tax** is 0.5% a day of what a property is worth (`propertyValue` in player.js): the land at today's lot price (or what was paid, if more) plus the building (materials at Finch's base prices, $3 per unit of work, and upgrades; a site counts the work done so far). An empty lot starts at about $1.50 a day, a cabin $3.70, a café $7, a sawmill $12, an apartment building $21. Tax rises as the town sells more land. `stats` shows total value and daily tax.
 
 **Later (not built yet):** a bank opens (a player-built building or a town service once Bootstrap is big enough). Then:
 - Lot prices go up a lot (a higher base, steeper growth with each lot sold), so most players can't pay cash.
