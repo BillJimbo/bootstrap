@@ -54,7 +54,7 @@ function needs(p, room) {
 // ---------- dialogue menus (p.dlg lives in memory only; a number picks an option) ----------
 function menu(p, opts) {
   p.dlg = { opts, room: p.st.room };
-  opts.forEach(([t], i) => out(p, `  ${C('w', (i + 1) + ')')} ${esc(t)}`));
+  opts.forEach(([t], i) => out(p, `  ${require('./util').A(String(i + 1), `${i + 1}) ${esc(t)}`)}`));
   out(p, C('d', '  (type a number; anything else ends the conversation)'));
 }
 function pickOption(p, i) {

@@ -71,6 +71,7 @@ function pushUI(p) {
   const u = CMD.ui(p);
   if (u.prompt !== p.lastPrompt) { p.lastPrompt = u.prompt; send(p, { t: 'prompt', v: u.prompt }); }
   if (u.status !== p.lastStatus) { p.lastStatus = u.status; send(p, { t: 'status', v: u.status }); }
+  if (u.hud !== p.lastHud) { p.lastHud = u.hud; send(p, { t: 'hud', v: JSON.parse(u.hud) }); }
 }
 
 // ---------- connecting ----------
@@ -95,7 +96,8 @@ function welcomeBack(p) {
 function attach(conn, p, isNew) {
   const old = p.conn;
   if (old && old !== conn) { try { old.send(JSON.stringify({ t: 'out', h: C('y', 'You logged in somewhere else.'), c: '' })); old.close(); } catch (e) {} }
-  p.conn = conn; conn.player = p; p.lastPrompt = p.lastStatus = null;
+  p.conn = conn; conn.player = p; p.lastPrompt = p.lastStatus = p.lastHud = null;
+  conn.send(JSON.stringify({ t: 'verbs', v: CMD.VERBS })); // so the page can make commands in the text clickable
   if (isNew) CMD.arrive(p); else welcomeBack(p);
   p.st.lastSeen = now(); p.st.away = null; p.dirty = true;
   toRoom(p.st.room, p, C('d', `${esc(p.display)} ${isNew ? 'climbs down from a truck.' : 'is here.'}`));
@@ -118,10 +120,14 @@ function detach(conn) {
 function greet(conn) {
   const o = (h) => conn.send(JSON.stringify({ t: 'out', h, c: '' }));
   o(C('Y', 'BOOTSTRAP') + C('d', `   a small town, population ${W.population()}`));
-  o(C('d', 'Hitch a ride in with nothing. Build a town with everyone else.'));
+  o('');
+  o('You hitchhike into a tiny, half-empty town with $20 in your pocket. Work odd jobs, make friends,');
+  o('buy a lot, build a home and a business, and help everyone else turn Bootstrap back into a real town.');
+  o(C('d', 'Everything takes real time and keeps going while you\'re away, so it\'s a game you check in on.'));
+  o('');
   o(C('y', 'Early test: the game is still being built, and the town may be reset now and then.'));
   o('');
-  o('Enter your name. A new name creates a new character.');
+  o(C('w', 'New here? Pick a name to start.') + C('d', ' Coming back? Type your name and password.'));
   conn.send(JSON.stringify({ t: 'prompt', v: 'Name: ' }));
   conn.stage = 'name';
 }

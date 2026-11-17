@@ -31,4 +31,6 @@ function fmtT(sec) {
 function bar(p, w = 10) { const f = Math.round(Math.max(0, Math.min(1, p)) * w); return '#'.repeat(f) + '-'.repeat(w - f); }
 const plural = (n, word, many) => `${n} ${n === 1 ? word : (many || word + 's')}`;
 
-module.exports = { esc, C, pick, rf, rnd, cap, norm, lt, money, $$, fmtT, bar, plural };
+// A clickable command: clicking runs it (or, with fill, puts it in the input box to finish typing).
+const A = (cmd, label, cls = 'w', fill = false) => `<span class="${cls} cmd" data-cmd="${esc(cmd)}"${fill ? ' data-fill="1"' : ''}>${label}</span>`;
+module.exports = { A, esc, C, pick, rf, rnd, cap, norm, lt, money, $$, fmtT, bar, plural };

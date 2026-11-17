@@ -1,6 +1,6 @@
 // Everything a player can type.
 const { G, now, out, send, online, inRoom, toRoom, toAll, news, displayOf } = require('./state');
-const { esc, C, pick, cap, norm, lt, money, $$, fmtT, bar, plural } = require('./util');
+const { esc, C, A, pick, cap, norm, lt, money, $$, fmtT, bar, plural } = require('./util');
 const D = require('./data');
 const M = require('./map');
 const P = require('./player');
@@ -32,19 +32,19 @@ function look(p) {
   out(p, street ? M.STREETS[r].d.replace('{pop}', W.population()) : M.PLACES[r] ? M.PLACES[r].d : lotDesc(p, l));
   if (street) {
     const here = M.placesOn(r);
-    if (here.length) out(p, C('d', 'Here: ') + here.map(k => C(M.lot(k) && !M.lot(k).building && !M.lot(k).site ? 'd' : 'w', rn(k))).join(C('d', ', ')) + C('d', '  (enter <place>)'.replace('<place>', '&lt;place&gt;')));
+    if (here.length) out(p, C('d', 'Here: ') + here.map(k => A(`enter ${M.lot(k) ? 'lot ' + M.lot(k).n : M.PLACES[k].short.split(' ')[0]}`, rn(k), M.lot(k) && !M.lot(k).building && !M.lot(k).site ? 'd' : 'w')).join(C('d', ', ')) + C('d', '  (enter <place>)'.replace('<place>', '&lt;place&gt;')));
   }
   const things = M.PLACES[r] && M.PLACES[r].things;
-  if (things) out(p, C('d', 'You notice: ') + Object.keys(things).map(t => C('w', t)).join(', ') + C('d', '  (look <thing>)'.replace('<thing>', '&lt;thing&gt;')));
+  if (things) out(p, C('d', 'You notice: ') + Object.keys(things).map(t => A('look ' + t, t)).join(', ') + C('d', '  (look <thing>)'.replace('<thing>', '&lt;thing&gt;')));
   const ppl = Object.entries(D.NPCS).filter(([, n]) => n.room === r);
-  if (ppl.length) out(p, C('d', 'People here: ') + ppl.map(([id, n]) => C('Y', n.n) + relTag(st, id)).join(', ') + C('d', '  (talk <name>)'.replace('<name>', '&lt;name&gt;')));
+  if (ppl.length) out(p, C('d', 'People here: ') + ppl.map(([id, n]) => A('talk ' + id, n.n, 'Y') + relTag(st, id)).join(', ') + C('d', '  (talk <name>)'.replace('<name>', '&lt;name&gt;')));
   const folk = X.residentsHere(r);
-  if (folk.length) out(p, C('d', 'Townsfolk here: ') + folk.map(x => C('c', esc(x.first + ' ' + x.last))).join(', '));
+  if (folk.length) out(p, C('d', 'Townsfolk here: ') + folk.map(x => A('talk ' + x.first.toLowerCase(), esc(x.first + ' ' + x.last), 'c')).join(', '));
   const pl = inRoom(r, p);
-  if (pl.length) out(p, C('d', 'Players here: ') + pl.map(x => C('G', esc(x.display))).join(', '));
+  if (pl.length) out(p, C('d', 'Players here: ') + pl.map(x => A(`tell ${x.name} `, esc(x.display), 'G', true)).join(', '));
   if (l && l.building) for (const line of X.buildingInfo(p, l)) out(p, line);
   const jobs = Object.keys(D.JOBS).filter(a => D.JOBS[a].room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (D.JOBS[a].room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r)).filter(a => P.rankOk(p.st, a));
-  if (jobs.length) out(p, C('m', '» You could: ') + jobs.map(a => C('w', a)).join(', '));
+  if (jobs.length) out(p, C('m', '» You could: ') + jobs.map(a => A(a, a)).join(', '));
   if (r === 'townhall') { const bb = BB.summary(); out(p, C('m', '» ') + (bb ? `${bb} (${C('w', 'bulletin')}). ` : '') + `${C('w', 'pin <message>'.replace('<', '&lt;').replace('>', '&gt;'))} to post one.`); }
   if (r === 'diner' || r === 'sals') out(p, C('m', '» ') + `${C('w', 'shop')}: ${r === 'diner' ? 'coffee, donuts and pie' : 'motor oil'}`);
   if (r === 'motel') out(p, C('m', '» ') + `${C('w', 'rent room')} ($${R.motelRate(st)}/day, showers free) or ${C('w', 'shower')} (${R.showerCost(st) ? '$' + R.showerCost(st) : 'free for you'})`);
@@ -52,8 +52,8 @@ function look(p) {
   if (r === 'townhall') out(p, C('m', '» ') + `${C('w', 'lots')} shows every lot; ${C('w', 'town')} shows how Bootstrap is doing`);
   if (street) {
     const nb = M.neighbors(r);
-    out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${M.DIRS[d][2]} ${C('d', '(' + M.STREETS[k].n + ')')}`).join(', '));
-  } else out(p, C('g', 'Exit: ') + `out ${C('d', '(' + M.STREETS[M.streetOf(r)].n + ')')}`);
+    out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${A(d, M.DIRS[d][2])} ${C('d', '(' + M.STREETS[k].n + ')')}`).join(', '));
+  } else out(p, C('g', 'Exit: ') + `${A('out', 'out')} ${C('d', '(' + M.STREETS[M.streetOf(r)].n + ')')}`);
 }
 function lookAt(p, w) {
   const t = norm(w), st = p.st;
@@ -549,22 +549,37 @@ function cmdSend(p, rest) {
   out(p, `You hand ${$$(n)} to ${C('G', esc(t.display))}.`); out(t, `${C('G', esc(p.display))} hands you ${$$(n)}.`);
 }
 
-function cmdHelp(p) {
-  const L = (c, d) => out(p, `  ${C('w', esc(c.padEnd(26)))}${d}`);
-  out(p, C('Y', '=== Bootstrap: commands ==='));
-  out(p, C('C', 'Getting around'));
+// help: the ten things you need first, and topics for the rest (help building, help money, ...).
+const HELP_TOPICS = { around: 'Getting around', money: 'Work and money', building: 'Building', owners: 'Landlords and owners', townsfolk: 'Townsfolk and jobs', you: 'You', players: 'Other players' };
+function cmdHelp(p, args) {
+  const want = norm(args), topic = Object.keys(HELP_TOPICS).find(k => want && (k.startsWith(want) || norm(HELP_TOPICS[k]).includes(want)));
+  if (!topic) {
+    const E = (c, d) => out(p, `  ${A(c.split(' <')[0].split(' /')[0] + (c.includes('<') ? ' ' : ''), esc(c), 'w', c.includes('<'))}${' '.repeat(Math.max(1, 22 - c.length))}${d}`);
+    out(p, C('Y', '=== Bootstrap ===') + C('d', '   the essentials (click any command)'));
+    E('look', 'where you are, who\'s here, what you could do'); E('map', 'the whole town'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
+    E('jobs', 'every job and what it pays'); E('stop', 'stop working or walking'); E('talk <name>', 'chat with people; get to know them');
+    E('inventory', 'your backpack'); E('stats', 'your money and progress'); E('goals', 'ideas for what to do, with small rewards'); E('shop', 'what\'s for sale where you are');
+    out(p, C('d', '  More: ') + Object.entries(HELP_TOPICS).map(([k, t]) => A('help ' + k, 'help ' + k)).join(C('d', ' · ')));
+    out(p, C('d', '  Shortcuts: most commands work from their first few letters (blue, inv, fri). The town keeps running while you\'re away; jobs keep going for up to 36 hours.'));
+    return;
+  }
+  const L = (c, d) => { if (secName === HELP_TOPICS[topic]) out(p, `  ${C('w', esc(c))}${' '.repeat(Math.max(1, 26 - c.length))}${d}`); };
+  let secName = '';
+  const head = t => { secName = t; if (t === HELP_TOPICS[topic]) out(p, C('C', t)); };
+  out(p, C('Y', '=== Bootstrap: ' + HELP_TOPICS[topic].toLowerCase() + ' ==='));
+  head('Getting around');
   L('look (l)', 'describe where you are'); L('look <thing>', 'look closer at something or someone'); L('n s e w', 'walk along the streets');
   L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the whole town');
-  out(p, C('C', 'Work and money'));
+  head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('forage', 'look for wildflowers, berries and old finds at the creek');
   L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
-  out(p, C('C', 'Building'));
+  head('Building');
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site');
   L('rate <$>', 'what your Contractor\'s Yard charges per unit of work'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');
   L('town', 'how Bootstrap is doing'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
-  out(p, C('C', 'Landlords and owners'));
+  head('Landlords and owners');
   L('list room <rent> / unlist', 'rent out spare rooms in your home (per day)'); L('apps', 'applications for your rooms and jobs');
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
@@ -572,19 +587,18 @@ function cmdHelp(p) {
   L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
-  out(p, C('C', 'Townsfolk and jobs'));
+  head('Townsfolk and jobs');
   L('residents', 'everyone who has moved to town'); L('board', 'player businesses that are hiring'); L('apply <business>', 'apply for a job there');
   L('resign', 'quit your job at a player business'); L('notices', 'what happened while you were away'); L('knock <place>', 'knock on a private home');
-  out(p, C('C', 'You'));
+  head('You');
   L('stats (sc)', 'your money, home and progress'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
   L('wardrobe / wear / remove', 'your clothes'); L('talk <name> / friends', 'the people of Bootstrap');
   L('give <item> to <name>', 'a gift (one a day each), or a favor they asked for'); L('perks', 'what friendship with each person gets you');
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
-  out(p, C('C', 'Other players'));
+  head('Other players');
   L('who', 'everyone online'); L('say / emote', 'talk or act for the room'); L('tell <player> <msg>', 'a private message');
   L('shout <msg>', 'talk to the whole town'); L('sound on / off', 'a soft ping for tells and notices'); L('send <player> <amount>', 'hand cash to someone here'); L('top', 'the wealthiest people in town'); L('logout', 'log out on this device');
-  out(p, C('d', 'Shortcuts: most commands work from their first few letters (blue, inv, fri, resi), plus i, l, sc, bp.'));
-  out(p, C('d', 'The town keeps running while you\'re away. Jobs keep going for up to 36 hours. ↑/↓ recalls commands, Tab completes.'));
+  out(p, C('d', '  Other topics: ') + Object.entries(HELP_TOPICS).filter(([k]) => k !== topic).map(([k]) => A('help ' + k, k)).join(C('d', ' · ')));
 }
 
 // ---------- the command line ----------
@@ -639,7 +653,7 @@ function run(p, line) {
   const me = esc(p.display);
   switch (verb) {
     case 'look': case 'l': case 'examine': case 'x': return args ? lookAt(p, args.replace(/^at\s+/i, '')) : look(p);
-    case 'help': case '?': case 'commands': return cmdHelp(p);
+    case 'help': case '?': case 'commands': return cmdHelp(p, args);
     case 'map': return cmdMap(p);
     case 'goto': case 'go': case 'walk': case 'travel': case 'visit': return cmdGoto(p, args);
     case 'enter': case 'in': case 'inside': return cmdEnter(p, args);
@@ -753,7 +767,12 @@ function ui(p) {
   if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i]); from = tr.path[i]; } status += `walking to ${M.roomName(tr.to)} ${fmtT(left)}`; }
   else if (st.act) { const T = P.shiftTime(st, st.act); status += `${D.JOBS[st.act].ing} [${bar(st.prog / T)}] ${fmtT(T - st.prog)}`; }
   else status += 'idle';
-  return { prompt, status };
+  // Structured version for the status bar: where, what, a progress bar, cash, clean time and unread notices.
+  const hud = { name: p.display, where: M.roomName(st.room), cash: money(st.cash), rate: rate ? money(rate) + '/hr' : '', clean: P.isClean(st) ? fmtT(st.clean - now()) : '', notices: (st.notices || []).filter(n => !n.read).length };
+  if (st.travel) { hud.doing = 'walking to ' + M.roomName(st.travel.to); hud.left = status.split(' ').pop(); }
+  else if (st.act) { const T = P.shiftTime(st, st.act); hud.doing = D.JOBS[st.act].ing === 'helping out' && st.helping ? st.helping.ing : D.JOBS[st.act].ing; hud.pct = Math.round(st.prog / T * 20) * 5; hud.left = fmtT(T - st.prog); }
+  else hud.doing = 'idle';
+  return { prompt, status, hud: JSON.stringify(hud) };
 }
 
 function arrive(p) {
@@ -767,9 +786,12 @@ function arrive(p) {
   out(p, 'The trucker hasn\'t said a word in two hundred miles. Now he pulls onto the shoulder, air brakes hissing.');
   out(p, `"This is as far as I go," he says. You climb down with your backpack and ${$$(D.START_CASH)}. The truck pulls away, and the dust settles.`);
   out(p, `A faded sign: ${C('w', `WELCOME TO BOOTSTRAP, POP. ${W.population()}`)}. Beyond it, a gas station, a motel, and a main street that has seen better days.`);
-  out(p, C('d', 'Things take real time here: start a job, close the page, and come back in an hour, or tomorrow. Type help for commands, map, or goals for ideas.'));
+  out(p, C('d', 'Things take real time here: start a job, close the page, and come back in an hour, or tomorrow.'));
+  out(p, '');
+  out(p, `A man in a grease-stained cap leans out of the garage across the road. ${C('Y', 'Sal')} says, "New in town? I could use somebody on the pumps. Or ask around, everybody needs a hand with something."`);
+  out(p, C('d', '  Try: ') + [A('enter sals', 'enter sals'), A('map', 'map'), A('goals', 'goals'), A('help', 'help')].join(C('d', ' · ')) + C('d', '   (anything in white you can click)'));
   out(p, '');
   look(p);
 }
 
-module.exports = { run, look, complete, ui, arrive };
+module.exports = { run, look, complete, ui, arrive, VERBS };
