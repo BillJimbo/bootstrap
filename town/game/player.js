@@ -54,9 +54,12 @@ function jobRoom(p, a) {
   if (J.room === 'HOME') { const h = homeLot(p.st); return h ? h.id : null; } // crafts at your own place
   if (J.room === 'HELP') return p.st.helping ? D.NPCS[p.st.helping.id].room : null; // a favor someone asked for
   if (J.room !== 'SITE') return J.room;
-  if (G.world.lots[p.st.room] && G.world.lots[p.st.room].site && G.world.lots[p.st.room].owner === p.name) return p.st.room;
+  const K = require('./contract'), here = G.world.lots[p.st.room];
+  if (here && K.canBuildOn(p, here)) return here.id; // your site, or one your yard is contracted on
   const mine = Object.values(G.world.lots).find(l => l.site && l.owner === p.name);
-  return mine ? mine.id : null;
+  if (mine) return mine.id;
+  const job = K.contractedSiteFor(p);
+  return job ? job.id : null;
 }
 // Why this player can't do this job right now, or null
 // The jobs at Sal's and Rosie's follow your rank there: you pump gas until Sal makes you a mechanic, then you wrench.
@@ -111,10 +114,21 @@ function finishShift(p) {
     const l = G.world.lots[jobRoom(p, a)], site = l.site, B = D.BLUEPRINTS[site.bp];
     const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
     const tools = R.perk(st, 'sal', R.CLOSE) ? 1.1 : 1; // Sal's tools
-    site.prog = Math.min(site.need, site.prog + (1 + .06 * (L - 1)) * gloves * tools);
+    const units = (1 + .06 * (L - 1)) * gloves * tools, K = require('./contract');
+    const forClient = l.owner !== p.name; // building on someone else's site, for your yard
+    if (forClient) { // staff (not the yard's owner) are paid their wage for the shift, like any job
+      const y = K.yardOfPlayer(p), boss = y && G.players.get(y.building.owner);
+      if (y && boss && boss !== p) {
+        const pay = (p.st.job ? p.st.job.wage : 0) * shiftTime(st, a) / 3600;
+        if (boss.st.cash < pay) { stopAct(p, C('R', `${esc(y.building.name)} can't pay you for that shift.`)); return; }
+        boss.st.cash -= pay; boss.dirty = true; require('./people').bdata(y).day.wages += pay; earn(p, pay); msg += ' ' + C('Y', '+' + money(pay));
+      }
+    }
     gainXp(p, 'construction', 10 + L);
-    out(p, `${msg} ${C('d', `(${B.n}: ${Math.floor(site.prog / site.need * 100)}%)`)}`);
-    if (site.prog >= site.need) completeBuilding(p, l);
+    const pct = Math.floor(Math.min(1, (site.prog + units) / site.need) * 100);
+    const res = K.addWork(l, units, forClient);
+    if (res === 'unpaid') { stopAct(p, C('y', `${esc(require('./state').displayOf(l.owner))} can't pay for more work right now. You stop.`)); return; }
+    if (res !== 'done') out(p, `${msg} ${C('d', `(${B.n}${forClient ? ` for ${esc(require('./state').displayOf(l.owner))}` : ''}: ${pct}%)`)}`);
     return;
   }
   if (a === 'helpout') { require('./favors').finishHelp(p); return; }
@@ -182,8 +196,12 @@ function sideBenefit(p, a, J) {
 function completeBuilding(p, l) {
   const st = p.st, B = D.BLUEPRINTS[l.site.bp];
   l.building = { bp: l.site.bp, name: `${p.display}'s ${B.n}`, owner: p.name, built: now() };
-  l.site = null; st.stats.built++;
-  stopAct(p, C('Y', `*** You finish building ${esc(l.building.name)}! ***`));
+  const by = l.site.contract ? ' with help from your contractor' : '';
+  l.site = null; st.stats.built++; p.dirty = true;
+  const done = C('Y', `*** You finish building ${esc(l.building.name)}${by}! ***`);
+  if (st.act === 'build' && st.room === l.id) stopAct(p, done); else out(p, done);
+  if (!p.conn) require('./people').notice(p.name, `Your ${B.n.toLowerCase()} on lot ${l.n} is finished${by}.`);
+  for (const x of G.players.values()) if (x !== p && x.st.act === 'build' && x.st.room === l.id) stopAct(x, C('G', `The ${B.n.toLowerCase()} is finished.`));
   require('./world').townLog(`${p.display} finished building a ${B.n.toLowerCase()} on ${M.STREETS[l.street].n}.`);
   require('./state').news(`${esc(p.display)} finished building a ${B.n.toLowerCase()} on ${M.STREETS[l.street].n}. Bootstrap grows.`);
   if (B.kind === 'business') {
@@ -257,4 +275,4 @@ function netWorth(p) {
   return st.cash + lots.reduce((a, l) => a + l.paid + bval(l), 0) - st.taxOwed;
 }
 
-module.exports = { stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
+module.exports = { completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };

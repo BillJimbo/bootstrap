@@ -26,8 +26,10 @@ function buildingInfo(p, l) {
     const staff = b.staff.map(id => G.world.residents[id]).filter(Boolean).map(r => resName(r) + (r.title ? C('d', ` (${H.TITLES[r.title]})`) : '')), pstaff = H.playerStaff(l).map(x => C('G', esc(x.display)));
     lines.push(C('d', `Staff (${staff.length + pstaff.length}/${H.slots(l)}): `) + ([...staff, ...pstaff].join(', ') || C('d', 'nobody yet')) + (b.posts > 0 && H.openSlots(l) > 0 ? C('G', `   Hiring: ${Math.min(b.posts, H.openSlots(l))} at ${money(b.wage)}/hr (apply ${esc(b.name.toLowerCase())})`) : ''));
     const w = H.staffWeight(l);
-    lines.push(w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
-    if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
+    if (bp.cat === 'contract') lines.push(w > 0 ? C('G', 'The crew is ready to work.') : C('y', 'No crew yet.') + (own ? C('d', ' (post job <wage> to hire builders)'.replace('<wage>', '&lt;wage&gt;')) : ''));
+    else lines.push(w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
+    if (bp.cat === 'contract') lines.push(...require('./contract').yardLines(l));
+    else if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
     if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty.`));
     if (own) { const d = b.day, y = b.yday; lines.push(C('d', `Today: ${money(d.rev)} in sales, ${money(d.cogs)} supplies, ${money(d.wages)} wages.`) + (y ? C('d', `  Yesterday: ${money(y.rev - y.cogs - y.wages)} profit.`) : '')); }
   }

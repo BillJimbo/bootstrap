@@ -146,6 +146,10 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 
 **Balance.** Townsfolk now hope for about $25 to $45 an hour, supplies cost 25% of sales, and `biz` shows what the town spent on food, goods and fun yesterday. In a 25-person village a café with one worker makes about $1,100 a day, a shop about $500, a sawmill with a few workers $1,200 to $1,700; a bar with three workers loses money. Staff to match the town.
 
+## Contracting (added after phase 4)
+
+A **Contractor's Yard** (construction 4; 100 lumber, 8 nails) is a business whose staff build for other players. The owner sets `rate <$>` per unit of construction work (a cabin is 50 units, a house 200, an apartment 450). A player standing on their own site types `contract <yard>` (or `contract none`); `contractors` lists every yard. The yard's NPC crew works contracted sites on its own (about 15 units an hour each, more for hardworking and high-labor crew), even offline, splitting time across jobs. The yard owner and players employed at the yard can `build` on contracted sites too; employees are paid their wage per shift by the yard owner. The site owner pays the rate for every unit the yard puts in (their own work stays free); if they can't pay, the crew stops and both get a notice, and it resumes once they have money. The finished building belongs to the site owner.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.

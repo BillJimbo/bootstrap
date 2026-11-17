@@ -230,6 +230,7 @@ function econStep(dt) {
     const full = sw > 0 ? Math.min(1, (b.staff.length + playerStaff(l).length) / slots(l)) : 0;
     const target = sw > 0 ? 55 + 20 * full + (b.price === 'low' ? 15 : b.price === 'high' ? -15 : 0) : 20;
     b.rep += (target - b.rep) * .004 * (dt / 60);
+    if (bp.cat === 'contract') continue; // contractors earn from contracts (contract.js), not from shoppers
     if (bp.cat === 'industry') { // exports: paid by the outside world for every worker on duty
       if (sw <= 0) continue;
       const rev = sw * bp.export * hours, cogs = rev * D.COGS, owner = ownerOf(l);
@@ -270,6 +271,7 @@ function econStep(dt) {
     if (Math.random() < .05) seek(r);
   }
   managersStep();
+  require('./contract').crewStep(dt);
   require('./world').checkLevel();
   // old applications expire
   const before = w.apps.length;

@@ -106,6 +106,9 @@ const BLUEPRINTS = {
     d: 'A shop with shelves, a bell over the door and a counter worn smooth already.' },
   bar: { n: 'Bar', kind: 'business', cat: 'fun', slots: 3, weight: 1.2, mat: { lumber: 90, nails: 8, glass: 2 }, work: 170, req: { construction: 3 },
     d: 'A dark wood bar, a jukebox, a dartboard and a neon sign that buzzes.' },
+  // A building crew for hire: its staff build on other players' sites (contract.js). No customers.
+  yard: { n: 'Contractor\'s Yard', kind: 'business', cat: 'contract', slots: 4, weight: 1, mat: { lumber: 100, nails: 8 }, work: 120, req: { construction: 4 },
+    d: 'A fenced yard of stacked lumber, sawhorses, a beat-up pickup and a sign: FREE ESTIMATES.' },
   // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
   market: { n: 'Market', kind: 'business', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 140, nails: 12, glass: 8 }, work: 240, req: { construction: 4 },
