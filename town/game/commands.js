@@ -430,7 +430,7 @@ const PETE_TIPS = [
   'Sal\'ll let you pump gas with no experience. Get boots, learn engines, then ask him for the garage.',
   'Town Hall sells the empty lots. Build something. Folks follow buildings.',
   'This town had two thousand people when the cannery ran. It could again.',
-  'A cabin takes forty boards and four boxes of nails. I built three in my day.',
+  'A cabin takes eighty boards and eight boxes of nails. I built three in my day.',
   'Mayor Briggs talks big. Thing is, she means it.',
   'Want to learn carpentry before you build? The mayor pays for repairs at Town Hall.',
 ];

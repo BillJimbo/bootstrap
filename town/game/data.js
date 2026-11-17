@@ -47,7 +47,7 @@ const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'ch
 // Goods at Finch's. sell = what Mabel pays you for one.
 const GOODS = {
   lumber:   { p: 6, sell: 3, unit: 'board', d: 'A pine board. The bones of every building in town.' },
-  nails:    { p: 12, unit: 'box', d: 'A box of nails. A cabin eats four boxes.' },
+  nails:    { p: 12, unit: 'box', d: 'A box of nails. A cabin eats eight boxes.' },
   shingles: { p: 15, unit: 'bundle', d: 'A bundle of cedar shingles, for a roof that keeps the rain out.' },
   glass:    { p: 20, unit: 'pane', d: 'A pane of window glass, wrapped in newspaper.' },
   // Small things people in town like to be given (give <item> to <person>). p: 0 means you can't buy it.
@@ -97,43 +97,43 @@ const STARTER_CLOTHES = ['faded t-shirt', 'worn jeans', 'old sneakers'];
 
 // kind: home (rooms to live in or rent out) or business (slots = staff it can use, cat = what townsfolk buy there).
 const BLUEPRINTS = {
-  cabin: { n: 'Cabin', kind: 'home', rooms: 1, mat: { lumber: 40, nails: 4 }, work: 50, req: {},
+  cabin: { n: 'Cabin', kind: 'home', rooms: 1, mat: { lumber: 80, nails: 8 }, work: 50, req: {},
     d: 'One room, a woodstove, a cot and a door that mostly closes. Home.' },
-  house: { n: 'House', kind: 'home', rooms: 3, mat: { lumber: 120, nails: 12, shingles: 10, glass: 6 }, work: 200, req: { construction: 5 },
+  house: { n: 'House', kind: 'home', rooms: 3, mat: { lumber: 240, nails: 24, shingles: 20, glass: 12 }, work: 200, req: { construction: 5 },
     d: 'Two bedrooms, a porch and real glass windows. Room for a family, or for tenants.' },
-  bunkhouse: { n: 'Bunkhouse', kind: 'home', rooms: 4, mat: { lumber: 90, nails: 8, shingles: 6 }, work: 140, req: { construction: 3 },
+  bunkhouse: { n: 'Bunkhouse', kind: 'home', rooms: 4, mat: { lumber: 180, nails: 16, shingles: 12 }, work: 140, req: { construction: 3 },
     d: 'Four small rooms off a long hallway, a shared kitchen and a porch full of boots. Built to rent.' },
-  foodcart: { n: 'Food Cart', kind: 'business', supply: 'groceries', cat: 'food', slots: 1, weight: 1, mat: { lumber: 25, nails: 2 }, work: 30, req: {},
+  foodcart: { n: 'Food Cart', kind: 'business', supply: 'groceries', cat: 'food', slots: 1, weight: 1, mat: { lumber: 50, nails: 4 }, work: 30, req: {},
     d: 'A plywood cart with a griddle, a striped awning and a chalkboard menu.' },
-  cafe: { n: 'Café', kind: 'business', supply: 'groceries', cat: 'food', slots: 3, weight: 1.2, mat: { lumber: 80, nails: 8, glass: 4 }, work: 160, req: { construction: 3 },
+  cafe: { n: 'Café', kind: 'business', supply: 'groceries', cat: 'food', slots: 3, weight: 1.2, mat: { lumber: 160, nails: 16, glass: 8 }, work: 160, req: { construction: 3 },
     d: 'A little café with mismatched chairs, a counter and the smell of fresh coffee.' },
-  shop: { n: 'Shop', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 2, weight: 1.2, mat: { lumber: 70, nails: 6, glass: 4 }, work: 140, req: { construction: 3 },
+  shop: { n: 'Shop', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 2, weight: 1.2, mat: { lumber: 140, nails: 12, glass: 8 }, work: 140, req: { construction: 3 },
     d: 'A shop with shelves, a bell over the door and a counter worn smooth already.' },
-  bar: { n: 'Bar', kind: 'business', supply: 'beer', cat: 'fun', slots: 3, weight: 1.2, mat: { lumber: 90, nails: 8, glass: 2 }, work: 170, req: { construction: 3 },
+  bar: { n: 'Bar', kind: 'business', supply: 'beer', cat: 'fun', slots: 3, weight: 1.2, mat: { lumber: 180, nails: 16, glass: 4 }, work: 170, req: { construction: 3 },
     d: 'A dark wood bar, a jukebox, a dartboard and a neon sign that buzzes.' },
   // A building crew for hire: its staff build on other players' sites (contract.js). No customers.
-  yard: { n: 'Contractor\'s Yard', kind: 'business', cat: 'contract', slots: 4, weight: 1, mat: { lumber: 100, nails: 8 }, work: 120, req: { construction: 4 },
+  yard: { n: 'Contractor\'s Yard', kind: 'business', cat: 'contract', slots: 4, weight: 1, mat: { lumber: 200, nails: 16 }, work: 120, req: { construction: 4 },
     d: 'A fenced yard of stacked lumber, sawhorses, a beat-up pickup and a sign: FREE ESTIMATES.' },
   // Producers (supply.js): staff make a business supply from an input (supply), and other owners buy it with order.
-  farm: { n: 'Farm', kind: 'business', cat: 'producer', makes: 'groceries', rate: 4, price: 10, slots: 4, weight: 1, mat: { lumber: 60, nails: 4 }, work: 80, req: { construction: 2 },
+  farm: { n: 'Farm', kind: 'business', cat: 'producer', makes: 'groceries', rate: 4, price: 10, slots: 4, weight: 1, mat: { lumber: 120, nails: 8 }, work: 80, req: { construction: 2 },
     d: 'Rows of vegetables, a chicken coop, a few pigs and a red barn with a sagging roof.' },
-  workshop: { n: 'Workshop', kind: 'business', cat: 'producer', makes: 'merchandise', supply: 'lumber', per: .5, rate: 4, price: 12, slots: 3, weight: 1, lvl: 1, mat: { lumber: 100, nails: 8 }, work: 160, req: { construction: 3 },
+  workshop: { n: 'Workshop', kind: 'business', cat: 'producer', makes: 'merchandise', supply: 'lumber', per: .5, rate: 4, price: 12, slots: 3, weight: 1, lvl: 1, mat: { lumber: 200, nails: 16 }, work: 160, req: { construction: 3 },
     d: 'Workbenches, a lathe and shelves of chairs, toys and birdhouses waiting to be shipped to shops.' },
-  brewery: { n: 'Brewery', kind: 'business', cat: 'producer', makes: 'beer', supply: 'groceries', per: .25, rate: 4, price: 13, slots: 3, weight: 1, lvl: 1, mat: { lumber: 120, nails: 10, glass: 6 }, work: 200, req: { construction: 4 },
+  brewery: { n: 'Brewery', kind: 'business', cat: 'producer', makes: 'beer', supply: 'groceries', per: .25, rate: 4, price: 13, slots: 3, weight: 1, lvl: 1, mat: { lumber: 240, nails: 20, glass: 12 }, work: 200, req: { construction: 4 },
     d: 'Copper kettles, oak barrels and the warm smell of malt. The first beer brewed in Bootstrap since Prohibition.' },
   // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
-  market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 140, nails: 12, glass: 8 }, work: 240, req: { construction: 4 },
+  market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 280, nails: 24, glass: 16 }, work: 240, req: { construction: 4 },
     d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
-  sawmill: { n: 'Sawmill', kind: 'business', supply: 'lumber', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd'], mat: { lumber: 160, nails: 14, shingles: 8 }, work: 260, req: { construction: 4 },
+  sawmill: { n: 'Sawmill', kind: 'business', supply: 'lumber', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
     d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },
-  apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, lvl: 2, mat: { lumber: 260, nails: 24, shingles: 20, glass: 16 }, work: 450, req: { construction: 7 },
+  apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, lvl: 2, mat: { lumber: 520, nails: 48, shingles: 40, glass: 32 }, work: 450, req: { construction: 7 },
     d: 'Three stories of apartments with a laundry room in the basement and bikes on every balcony.' },
-  restaurant: { n: 'Restaurant', kind: 'business', supply: 'groceries', cat: 'food', slots: 5, weight: 1.6, lvl: 2, mat: { lumber: 180, nails: 16, glass: 10 }, work: 320, req: { construction: 6 },
+  restaurant: { n: 'Restaurant', kind: 'business', supply: 'groceries', cat: 'food', slots: 5, weight: 1.6, lvl: 2, mat: { lumber: 360, nails: 32, glass: 20 }, work: 320, req: { construction: 6 },
     d: 'White tablecloths, a real kitchen and a waiting list on Friday nights.' },
-  theater: { n: 'Theater', kind: 'business', supply: 'film', cat: 'fun', slots: 4, weight: 1.6, lvl: 2, mat: { lumber: 200, nails: 16, shingles: 10, glass: 6 }, work: 340, req: { construction: 6 },
+  theater: { n: 'Theater', kind: 'business', supply: 'film', cat: 'fun', slots: 4, weight: 1.6, lvl: 2, mat: { lumber: 400, nails: 32, shingles: 20, glass: 12 }, work: 340, req: { construction: 6 },
     d: 'A little movie theater with a marquee, red velvet seats and popcorn that smells like 1955.' },
-  cannery: { n: 'Cannery', kind: 'business', supply: 'trout', cat: 'industry', slots: 8, weight: 1, export: 80, lvl: 2, zone: ['canrow'], mat: { lumber: 300, nails: 30, shingles: 20, glass: 10 }, work: 500, req: { construction: 7 },
+  cannery: { n: 'Cannery', kind: 'business', supply: 'trout', cat: 'industry', slots: 8, weight: 1, export: 80, lvl: 2, zone: ['canrow'], mat: { lumber: 600, nails: 60, shingles: 40, glass: 20 }, work: 500, req: { construction: 7 },
     d: 'Bootstrap Canning Co., reborn: conveyor belts, steam, and trucks full of canned fish heading for the interstate.' },
 };
 
