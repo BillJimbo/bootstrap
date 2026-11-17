@@ -275,18 +275,30 @@ function tickPlayer(p, dt) {
   let bill = 0;
   if (st.motel) bill += R.motelRate(st) / 86400 * dt;
   const owned = Object.values(G.world.lots).filter(l => l.owner === p.name);
-  const tax = owned.reduce((a, l) => a + l.paid * D.LOT_TAX_DAY / 86400 * dt, 0);
+  const tax = owned.reduce((a, l) => a + taxPerDay(l) / 86400 * dt, 0);
   if (st.motel && st.cash < bill) { st.motel = false; out(p, C('R', 'You can\'t cover the motel. Dale sets your bag outside the door.')); bill = 0; }
   st.cash -= bill;
   st.taxOwed += tax;
   if (st.taxOwed > 0 && st.cash > 0) { const pay = Math.min(st.cash, st.taxOwed); st.cash -= pay; st.taxOwed -= pay; G.world.treasury += pay; st.stats.taxes += pay; }
 }
 
+// What a property is worth: the land at today's lot price (or what you paid, if that was more), plus the
+// building: its materials at Finch's base prices, $3 for each unit of work that went into it, and any upgrades.
+// A site under construction counts its materials and the work done so far. Property tax is 0.5% of this a day.
+const WORK_VALUE = 3;
+function buildingValue(l) {
+  const bpk = l.building ? l.building.bp : l.site ? l.site.bp : null; if (!bpk) return 0;
+  const B = D.BLUEPRINTS[bpk], mats = Object.entries(B.mat).reduce((a, [k, v]) => a + v * D.GOODS[k].p, 0);
+  if (l.site) return mats + l.site.prog * WORK_VALUE;
+  const up = l.building.up || 0;
+  return mats + B.work * WORK_VALUE + 250 * up * (up + 1) / 2 + 30 * D.GOODS.lumber.p * up * (up + 1) / 2;
+}
+function propertyValue(l) { return Math.max(l.paid || 0, require('./world').lotPrice()) + buildingValue(l); }
+const taxPerDay = l => propertyValue(l) * D.LOT_TAX_DAY;
 function netWorth(p) {
   const st = p.st;
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
-  const bval = l => l.building ? Object.entries(D.BLUEPRINTS[l.building.bp].mat).reduce((a, [k, v]) => a + v * D.GOODS[k].p, 0) : 0;
-  return st.cash + lots.reduce((a, l) => a + l.paid + bval(l), 0) - st.taxOwed;
+  return st.cash + lots.reduce((a, l) => a + propertyValue(l), 0) - st.taxOwed;
 }
 
-module.exports = { hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
+module.exports = { propertyValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };

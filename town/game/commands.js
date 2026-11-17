@@ -352,7 +352,7 @@ function cmdBuyLot(p, w) {
   st.cash -= price; l.owner = p.name; l.paid = price; G.world.lotsSold++; G.world.treasury += price; p.dirty = true;
   out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n} on ${M.STREETS[l.street].n} is yours.`) + ` ${$$(price)}`);
   out(p, `Mayor Briggs says, "We're keeping land cheap to encourage growth. Build something people need!"`);
-  out(p, C('d', `Property tax is ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of the price a day (${money(price * D.LOT_TAX_DAY)}), paid to the town. Go look at it: goto lot ${l.n}. Then blueprints.`));
+  out(p, C('d', `Property tax is ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of what the property is worth, per day (${money(P.taxPerDay(l))} now; more once you build on it, and as land prices rise). It goes to the town. Go look at it: goto lot ${l.n}. Then blueprints.`));
   W.townLog(`${p.display} bought lot ${l.n} on ${M.STREETS[l.street].n}.`);
   news(`${esc(p.display)} bought lot ${l.n} on ${M.STREETS[l.street].n}. The next lot costs ${money(W.lotPrice())}.`);
 }
@@ -526,7 +526,7 @@ function cmdStats(p) {
   out(p, `  Location    ${C('w', rn(st.room))}     Doing: ${C('w', st.travel ? 'walking' : st.act ? D.JOBS[st.act].ing : 'nothing')}`);
   out(p, `  Clean       ${P.isClean(st) ? C('G', `yes, for ${fmtT(st.clean - now())}`) : C('d', 'no')}`);
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
-  if (lots.length) out(p, `  Property    ${lots.map(l => C('w', rn(l.id))).join(', ')}`);
+  if (lots.length) { out(p, `  Property    ${lots.map(l => C('w', rn(l.id))).join(', ')}`); out(p, `              ${C('d', `worth ${money(lots.reduce((a, l) => a + P.propertyValue(l), 0))}; tax ${money(lots.reduce((a, l) => a + P.taxPerDay(l), 0))} a day (0.5% of value)`)}`); }
   const tt = K.titles(st); if (tt.length) out(p, `  Titles      ${tt.map(t => C('Y', t)).join(', ')}`);
   out(p, `  Lifetime    ${money(st.stats.earned)} earned, ${st.stats.shifts} shifts worked, ${st.stats.built} built, ${money(st.stats.taxes)} paid in taxes`);
 }
