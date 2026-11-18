@@ -29,8 +29,11 @@ function fmtT(sec) {
   return `${s}s`;
 }
 function bar(p, w = 10) { const f = Math.round(Math.max(0, Math.min(1, p)) * w); return '#'.repeat(f) + '-'.repeat(w - f); }
-const plural = (n, word, many) => `${n} ${n === 1 ? word : (many || word + 's')}`;
+const plWord = w => /(s|x|z|ch|sh)$/.test(w) ? w + 'es' : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's';
+const plural = (n, word, many) => `${n} ${n === 1 ? word : (many || plWord(word))}`;
+// "teaches at the high school" -> "teach at the high school" (for "They ..." and "I ...")
+const plainVerb = s => String(s).replace(/^(\w+)/, v => v === 'does' ? 'do' : v === 'has' ? 'have' : /(ch|sh|ss|x)es$/.test(v) ? v.slice(0, -2) : v.replace(/s$/, ''));
 
 // Highlighted command text. (It was clickable in a UI prototype; now it's just colored, for the classic terminal look.)
 const A = (cmd, label, cls = 'w') => `<span class="${cls}">${label}</span>`;
-module.exports = { A, esc, C, pick, rf, rnd, cap, norm, lt, money, $$, fmtT, bar, plural };
+module.exports = { A, esc, C, pick, rf, rnd, cap, norm, lt, money, $$, fmtT, bar, plural, plWord, plainVerb };

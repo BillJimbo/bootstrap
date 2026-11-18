@@ -15,6 +15,8 @@ const TZ = process.env.TOWN_TZ || 'America/Los_Angeles';
 const wallMs = t => (G.epoch || Date.now() - G.world.t * 1000) + t * 1000;
 const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const fmtClock = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const clock = (t = G.world.t) => fmtClock.format(new Date(wallMs(t))); // "7:42 PM", town time
 function dayNum(t = G.world.t) { const [y, m, d] = fmtDay.format(new Date(wallMs(t))).split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
 function secsToMidnight(t = G.world.t) { const [h, mi, s] = fmtTime.format(new Date(wallMs(t))).split(':').map(Number); return 86400 - (h * 3600 + mi * 60 + s); }
 function createWorld() {
@@ -68,9 +70,11 @@ function nextLevel() { const p = population(); return TOWN_LEVELS.find(([n]) => 
 const KIND_PRICE = { main: 1.25, highway: 1.1, local: .9, industrial: .9 };
 // Today's price for a particular lot: the base lot price, adjusted for what kind of street it's on.
 function lotPriceAt(l) { return Math.round(lotPrice() * (KIND_PRICE[STREETS[l.street].kind] || 1)); }
+// What the cheapest lot for sale costs right now (before friends' discounts).
+function cheapestLot() { const free = Object.values(G.world.lots).filter(l => !l.owner && !l.foreclosed); return free.length ? Math.min(...free.map(lotPriceAt)) : lotPrice(); }
 function lotPrice() { return Math.round(LOT_BASE * Math.pow(LOT_GROWTH, G.world.lotsSold)); }
 function townLog(text) { const w = G.world; w.log.push({ t: w.t, text }); if (w.log.length > 30) w.log.shift(); }
 
 function tickWorld(dt) { G.world.t += dt; require('./people').tickPeople(dt); }
 
-module.exports = { zoneLots, lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };
+module.exports = { clock, cheapestLot, zoneLots, lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };

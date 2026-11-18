@@ -172,6 +172,8 @@ Owners buy locally and carry it in (`stock` unloads it), or `order <n>` by phone
 NPC jobs used to pay ten times the town's own wages. Now:
 - **NPC pay is on the town's scale:** about $21-47/hr to start, $40-90 mid-game, $100-220 at the top (cook). Skill adds 6% a level instead of 10%.
 - **NPC jobs have daily hours:** 8 hours at each workplace and 12 hours of NPC work in all, reset at midnight. The boss sends you home ("That's enough for today, kid."). `jobs` shows what's left. Businesses run all day.
+- **Back to work after midnight:** when the daily hours run out, the job picks back up on its own after midnight if you're still there (within the 36-hour offline limit). `stop` cancels it. The status bar shows the town time, and `time` shows when midnight resets happen and how many NPC hours you have left.
+- **Walking queues a job:** typing a job while you walk (`goto rosie`, then `dishwash`) starts it when you arrive.
 - **Commission:** `post job <wage> [n] +10%` gives player staff on shift a share of sales (split by how much they pull in), paid by the owner. Townsfolk just take the wage.
 - **Owners on duty count 1.5x** and raise their business's reputation faster.
 
@@ -232,6 +234,8 @@ Homes now differ: **house** (3 rooms) tenants are happiest (+15 mood), pay up to
 - **Renting:** `list room <rent/day>` in your home. Newcomers apply if rent is at most 15% of their daily income. `apps`, `approve`, `reject`, `tenants`, `evict`. Rent is paid every minute, even offline; flaky tenants pay late.
 - **Businesses:** sales come from townsfolk spending 30% of income on food, 20% on goods and 15% on fun, split among open businesses by staff on duty (Rosie's and Finch's compete). Supplies cost 30% of sales. A business is open only while someone works: the owner (`work`), NPC staff (always on), or player staff on shift.
 - **Hiring:** `post job <wage> [n]` (minimum $15/hr), `board`, `apply <business>`, `approve`, `staff`, `fire`, `resign`. NPC staff are paid every minute; player staff per shift. Unpaid NPCs quit after 8 hours.
+- **Warnings (from the AI playtests):** a business warns half a day before it runs out of supplies (from its recent pace), and staff are sent home unpaid while it's closed for lack of stock. The boss and landlord hear when a townsperson is miserable enough to leave. The whole town hears 12 hours before a roomless newcomer leaves. Someone with a job in town stays on at the motel instead of leaving. Walking away from your own business with nobody else on duty warns that it closes. Applications that can't happen anymore (the house filled up, they found a place or took a job) disappear.
+- **Talking:** a townsperson's menu stays open after an answer until you leave or talk to someone else, and `talk sal 2` picks an option in one go. A bare number with no conversation says so.
 - **Balance check:** with ~13 townsfolk, a food cart with one NPC worker clears about $236/day; a full bunkhouse brings $600/day in rent.
 - **Private homes:** only the owner and invited players can enter (`invite`, `uninvite`, `knock`). Businesses are open to everyone.
 - **Notices:** applications, hires, quits, unpaid wages and daily summaries go to `notices` and show on login.

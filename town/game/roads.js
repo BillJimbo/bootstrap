@@ -76,13 +76,23 @@ function cleanName(raw) {
 }
 
 // ---------- commands ----------
+// Where to stand to work on the road being built: { at, text } or null.
+function standHint() {
+  for (const [k, r] of Object.entries(roads())) {
+    if (r.stage !== 'building') continue;
+    const from = Object.entries(M().graphOf(k)).find(([, a]) => open(a)); if (!from) continue;
+    const s = M().STREETS[from[1]];
+    return { k, at: from[1], text: `${M().blockName(from[1])} (goto ${s.n.toLowerCase()} ${s.no})` };
+  }
+  return null;
+}
 function cmdRoads(p) {
   const list = Object.entries(roads()).filter(([, r]) => r.stage !== 'done');
   out(p, C('C', 'New roads') + C('d', '   (built by volunteers: stand next to the survey stakes and type roadwork)'));
   if (!list.length) { const nx = W().nextLevel(); out(p, C('d', `  Nothing planned right now.${nx ? ` Mayor Briggs surveys new roads when Bootstrap becomes a ${nx[1]} (${nx[0]} people).` : ''}`)); return; }
   for (const [k, r] of list) {
     const from = Object.entries(M().graphOf(k)).find(([, a]) => open(a)), opp = { n: 'north', s: 'south', e: 'east', w: 'west' }, back = { n: 's', s: 'n', e: 'w', w: 'e' };
-    const where = from ? `${opp[back[from[0]]]} of ${M().blockName(from[1])}` : 'out past the edge of town';
+    const where = from ? `${opp[back[from[0]]]} of ${M().blockName(from[1])} (goto ${M().STREETS[from[1]].n.toLowerCase()} ${M().STREETS[from[1]].no})` : 'out past the edge of town';
     if (r.stage === 'building') out(p, `  ${C('w', blockLabel(k))}, ${where}: ${C('y', Math.floor(r.prog / r.need * 100) + '% built')}${Object.keys(r.workers).length ? C('d', ` (volunteers: ${Object.keys(r.workers).map(displayOf).join(', ')})`) : ''}`);
     else {
       const tally = {}; for (const n of Object.values(r.votes)) tally[n] = (tally[n] || 0) + 1;
@@ -95,7 +105,7 @@ function cmdRoads(p) {
 }
 const naming = () => Object.entries(roads()).find(([, r]) => r.stage === 'naming');
 function cmdPropose(p, args) {
-  const nm = naming(); if (!nm) { out(p, 'There\'s no new road waiting for a name right now. (roads)'); return; }
+  const nm = naming(); if (!nm) { const h = standHint(); out(p, h ? `The new road has to be built before it gets a name. It's ${Math.floor(roads()[h.k].prog / roads()[h.k].need * 100)}% done; volunteers work on it at ${h.text}. (roads)` : 'There\'s no new road waiting for a name right now. (roads)'); return; }
   const [, r] = nm, name = cleanName(args);
   if (!name) { out(p, lt('Propose what name? (propose <name>, like propose Maple Street; 3 to 28 letters)')); return; }
   if (Object.values(r.proposals).some(x => x.name === name && x.by !== p.name)) { out(p, `${name} is already proposed. Vote for it instead.`); return; }
@@ -118,5 +128,5 @@ function lookLine(room) {
   return `Survey stakes run ${dir}: ${blockLabel(pr.k)} is planned, ${Math.floor(r.prog / r.need * 100)}% built. ${C('d', 'roadwork to volunteer; roads for the full list.')}`;
 }
 
-module.exports = { survey, projectFrom, work, step, open, cmdRoads, cmdPropose, cmdVote, lookLine, cleanName, NEED };
+module.exports = { standHint, survey, projectFrom, work, step, open, cmdRoads, cmdPropose, cmdVote, lookLine, cleanName, NEED };
 void D;

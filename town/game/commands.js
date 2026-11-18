@@ -85,7 +85,8 @@ function startTravel(p, to) {
   if (tl && tl.building && !H.canEnter(p, tl)) { out(p, `The door of ${rn(to)} is locked. ${C('d', `It's a private home. (knock ${esc(tl.building.name.toLowerCase())}, and the owner can invite you)`)}`); return; }
   const path = P.routeTo(st.room, to);
   if (!path) { out(p, 'You can\'t get there from here.'); return; }
-  if (st.act) P.stopAct(p, C('d', `You stop ${D.JOBS[st.act].ing}.`));
+  if (st.act) { const warn = ownerLeaving(p); P.stopAct(p, C('d', `You stop ${D.JOBS[st.act].ing}.`)); if (warn) out(p, warn); }
+  st.resume = null;
   let total = 0, from = st.room;
   for (const r of path) { total += P.stepCost(from, r); from = r; }
   if (!total) { // stepping into or out of a place on the same street
@@ -182,23 +183,45 @@ function startJob(p, a) {
     if (now2) { out(p, C('d', `You're past ${a} now. Starting ${now2} instead.`)); a = now2; }
   }
   const st = p.st, J = D.JOBS[a], r = P.jobRoom(p, a);
-  if (st.travel) { out(p, 'You\'re walking. (stop first)'); return; }
+  if (st.travel) { st.travel.then = a; out(p, `You'll start ${J.ing} when you get to ${C('w', rn(st.travel.to))}.`); return; }
   if (a === 'work' && r && require('./contract').isYard(M.lot(r))) { const s = require('./contract').contractedSiteFor(p); out(p, s ? `A contractor's work is out on the job site. Go to ${C('w', rn(s.id))} and type ${C('w', 'build')}.` : 'Your yard has no jobs right now. When someone hires you (contract), go to their site and type build.'); return; }
-  if ((a === 'build' || a === 'work' || D.JOBS[a].room === 'HOME' || a === 'helpout') && !r) { out(p, C('y', P.blocker(p, a))); return; }
-  if (r !== st.room) { out(p, `You can't do that here. That's at ${C('w', rn(r))} (${C('w', 'goto ' + (M.PLACES[r] ? M.PLACES[r].short.split(' ')[0] : 'lot ' + M.lot(r).n))}).`); return; }
+  if ((a === 'build' || a === 'work' || D.JOBS[a].room === 'HOME' || D.JOBS[a].room === 'ROAD' || a === 'helpout') && !r) { out(p, C('y', P.blocker(p, a))); return; }
+  if (r !== st.room) { out(p, `You can't do that here. That's at ${C('w', rn(r))} (${C('w', 'goto ' + goHint(r))}).`); return; }
   if (st.act === a) { out(p, `You're already ${J.ing}.`); return; }
   const b = P.blocker(p, a);
-  if (b) { out(p, C('y', b)); return; }
-  st.act = a; st.prog = 0; p.dirty = true;
+  if (b) { out(p, C('y', b)); if (J.pay && P.hoursLeft(st, a) <= 0) { st.resume = { act: a, day: W.dayNum() }; out(p, C('d', `  You'll start on your own after midnight (in ${fmtT(W.secsToMidnight())}) if you're still here.`)); } return; }
+  st.act = a; st.prog = 0; st.resume = null; p.dirty = true;
   out(p, C('G', `You start ${J.ing}.`) + C('d', ' (it keeps going on its own, even after you close the page; stop to quit)'));
   const rate = P.rateFor(st, a);
   out(p, C('d', `Each shift takes about ${fmtT(P.shiftTime(st, a))}.${rate ? ` At your level it pays about ${money(rate)}/hr.` : ''}`));
+  if (a === 'work' && M.lot(r) && M.lot(r).building && M.lot(r).building.owner === p.name) out(p, C('d', 'It\'s your place, so there\'s no wage: being on duty brings customers in, and every sale is yours. (biz shows how it\'s doing)'));
+  if (J.pay) { const left = P.hoursLeft(st, a); if (left < D.NPC_HOURS) out(p, C('d', `You have ${fmtT(left)} of work left here today.`)); }
 }
 function cmdStop(p) {
   const st = p.st;
   if (st.travel) { st.travel = null; out(p, `You stop at ${C('w', rn(st.room))}.`); look(p); return; }
-  if (!st.act) { out(p, 'You\'re not doing anything.'); return; }
+  if (!st.act) {
+    if (st.resume) { st.resume = null; out(p, 'You won\'t go back to work after midnight.'); return; }
+    const jl = st.job && M.lot(st.job.lot);
+    out(p, `You're not doing anything.${jl && jl.building ? C('d', ` (To quit your job at ${esc(jl.building.name)}, type resign.)`) : ''}`); return;
+  }
+  const warn = ownerLeaving(p);
   P.stopAct(p, `You stop ${D.JOBS[st.act].ing}.`);
+  if (warn) out(p, warn);
+}
+// Walking away from your own business with nobody else on duty: say what happens.
+function ownerLeaving(p) {
+  const st = p.st, l = M.lot(st.room);
+  if (st.act !== 'work' || !l || !l.building || l.building.owner !== p.name || D.BLUEPRINTS[l.building.bp].kind !== 'business') return null;
+  const b = H.bdata(l); if (b.staff.length || H.playerStaff(l).some(x => x !== p)) return null;
+  return C('y', `Nobody else is on duty at ${esc(b.name)}, so it's closed until someone works there, and its reputation slips while it's closed.`) + C('d', ' (post job &lt;wage&gt; to hire help)');
+}
+// How to get somewhere, for "goto ..." hints.
+function goHint(r) { if (M.PLACES[r]) return M.PLACES[r].short.split(' ')[0]; const l = M.lot(r); if (l) return 'lot ' + l.n; const s = M.STREETS[r]; return s ? `${s.n.toLowerCase()} ${s.no}` : String(r); }
+function cmdTime(p) {
+  const h = P.hoursToday(p.st), left = Math.max(0, D.NPC_HOURS_TOTAL - h.all);
+  out(p, `It's ${C('w', W.clock())} in Bootstrap. Midnight is in ${fmtT(W.secsToMidnight())}: gifts, favors, NPC job hours and Mabel's shelves reset then.`);
+  out(p, C('d', `  You have ${fmtT(left)} of NPC work left today (up to ${D.NPC_HOURS / 3600} hours at each place).${p.st.resume ? ` You'll go back to ${D.JOBS[p.st.resume.act].ing} after midnight.` : ''}`));
 }
 
 // ---------- the store, the motel, showers ----------
@@ -235,6 +258,7 @@ function cmdShop(p) {
   }
   if (r !== 'store') { out(p, `Mabel's shop is ${C('w', 'Finch\'s General Store')} on Main Street. Rosie sells coffee, donuts and pie at the diner; Sal keeps motor oil.`); return; }
   out(p, C('Y', 'Finch\'s General Store') + C('d', '   (buy <n> <item>; sell <n> lumber)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  out(p, C('d', '  Prices climb as Mabel\'s shelves empty, and drop back when the truck comes at midnight.'));
   out(p, C('w', '  Building supplies'));
   const m = R.shopMult(p.st);
   if (m < 1) out(p, C('G', `  You get ${Math.round((1 - m) * 100)}% off${R.perk(p.st, 'mabel', R.FRIEND) ? ' (Mabel\'s friend)' : ''}${p.st.lastOdd && now() - p.st.lastOdd < 86400 ? ' (staff discount)' : ''}.`));
@@ -266,13 +290,14 @@ function cmdBuy(p, args) {
     let n = q;
     if (q === Infinity) { n = 0; while (n < Math.min(have, 10000) && costFor(n + 1) <= st.cash) n++; }
     if (have < 1) { out(p, C('y', `Mabel's sold out of ${g} today. The truck comes at midnight. ${C('d', '(suppliers, or order it by phone from your business)')}`)); return; }
-    if (n > have) { out(p, C('y', `Mabel only has ${plural(have, G2.unit)} of ${g} left today. The truck comes at midnight.`)); return; }
+    if (n > have) { out(p, C('y', `Mabel only has ${D.qtyOf(have, g)} left today. The truck comes at midnight.`)); return; }
     if (n < 1) { out(p, C('y', 'You can\'t afford any.')); return; }
     const cost = costFor(n);
     if (cost > st.cash) { out(p, C('y', `${n} ${g} cost ${money(cost)}. You have ${money(st.cash)}.`)); return; }
     st.cash -= cost; st.inv[g] = (st.inv[g] || 0) + n; p.dirty = true;
     if (atStore) FN.take(g, n);
-    out(p, `You buy ${plural(n, G2.unit)} of ${g} for ${$$(cost)}. ${C('d', `(${st.inv[g]} total${atStore && FN.limited(g) ? `; Mabel has ${FN.left(g)} left today` : ''})`)}`); return;
+    const climbed = atStore && cost > n * G2.p * m * 1.02 ? ` About ${money(cost / n)} each: her price climbs as the shelf empties.` : '';
+    out(p, `You buy ${D.qtyOf(n, g)} for ${$$(cost)}. ${C('d', `(${st.inv[g]} total${atStore && FN.limited(g) ? `; Mabel has ${FN.left(g)} left today` : ''}.${climbed})`)}`); return;
   }
   const c = findCloth(name);
   if (c && D.CLOTHES[c].p) {
@@ -299,8 +324,8 @@ function cmdSell(p, args) {
   got = Math.round(got * 100) / 100;
   st.inv[g] -= n; if (!st.inv[g]) delete st.inv[g];
   P.earn(p, got);
-  if (n < want) out(p, C('d', `Mabel only has room for ${plural(n, D.GOODS[g].unit)}. You keep the rest.`));
-  out(p, `Mabel counts your boards twice and pays ${$$(got)} for ${plural(n, D.GOODS[g].unit)} of ${g}.${FN.buyback(g, base) < base ? C('d', ' "I\'m swimming in lumber, dear. I can\'t pay what I used to."') : ''}`);
+  if (n < want) out(p, C('d', `Mabel only has room for ${D.qtyOf(n, g)}. You keep the rest.`));
+  out(p, `Mabel counts your boards twice and pays ${$$(got)} for ${D.qtyOf(n, g)}.${FN.buyback(g, base) < base ? C('d', ' "I\'m swimming in lumber, dear. I can\'t pay what I used to."') : ''}`);
 }
 function cmdRentRoom(p) {
   const st = p.st;
@@ -368,8 +393,9 @@ function cmdLots(p) {
   out(p, C('C', 'The plat map of Bootstrap') + C('d', '   (buy lot <n> at Town Hall; Main Street costs more, quiet and industrial roads less)'.replace('<n>', '&lt;n&gt;')));
   for (const l of Object.values(G.world.lots).sort((a, b) => a.n - b.n)) {
     const status = l.foreclosed && !l.owner ? C('y', `${esc(l.building ? l.building.name : 'empty')}: foreclosed, for sale at ${money(l.foreclosed)}`) : l.building ? C('w', esc(l.building.name)) : l.site ? C('y', `${D.BLUEPRINTS[l.site.bp].n} under construction, ${Math.floor(l.site.prog / l.site.need * 100)}%`) : l.owner ? C('d', 'empty') : C('G', 'for sale');
-    out(p, `  Lot ${String(l.n).padEnd(3)} ${(M.LOT_ADDR[l.id] + ' ' + M.STREETS[l.street].n).padEnd(22)} ${(l.owner ? esc(displayOf(l.owner)) : C('Y', money(W.lotPriceAt(l)))).padEnd(14)} ${status}`);
+    out(p, `  Lot ${String(l.n).padEnd(3)} ${(M.LOT_ADDR[l.id] + ' ' + M.STREETS[l.street].n).padEnd(22)} ${(l.owner ? esc(displayOf(l.owner)) : C('Y', money(Math.round(W.lotPriceAt(l) * R.lotMult(p.st))))).padEnd(14)} ${status}`);
   }
+  out(p, C('d', `  Prices are what you'd pay today${R.lotMult(p.st) < 1 ? ', with your discount' : ''}. Every lot sold raises every lot's price ${Math.round((D.LOT_GROWTH - 1) * 100)}%.`));
 }
 function cmdBuyLot(p, w) {
   const st = p.st;
@@ -458,9 +484,9 @@ function cmdTown(p) {
   const ind = lots.filter(l => l.building && D.BLUEPRINTS[l.building.bp].cat === 'industry');
   if (ind.length) out(p, `  Industry     ${ind.map(l => C('w', esc(l.building.name))).join(', ')}`);
   out(p, `  Treasury     ${$$(w.treasury)}   ${C('d', '(lot sales and property tax)')}`);
-  out(p, `  Lots         ${lots.filter(l => l.owner).length} of ${lots.length} sold, ${lots.filter(l => l.building).length} built on, next one ${money(W.lotPrice())}`);
+  out(p, `  Lots         ${lots.filter(l => l.owner).length} of ${lots.length} sold, ${lots.filter(l => l.building).length} built on, cheapest open lot ${money(W.cheapestLot())}`);
   const b = lots.filter(l => l.building);
-  if (b.length) out(p, `  Buildings    ${b.map(l => C('w', esc(l.building.name))).join(', ')}`);
+  if (b.length) out(p, `  Buildings    ${b.map(l => C('w', esc(l.building.name)) + (b.filter(x => x.building.name === l.building.name).length > 1 ? C('d', ` (${M.addrOf(l.id)})`) : '')).join(', ')}`);
   if (w.log.length) { out(p, C('d', '  Recently:')); for (const e of w.log.slice(-6)) out(p, C('d', `    ${fmtT(now() - e.t)} ago: `) + esc(e.text)); }
 }
 
@@ -485,7 +511,7 @@ function peteSharpTip() {
   if (roomless) tips.push(`${roomless} ${roomless > 1 ? 'folks are' : 'person is'} sleeping at Dale's, looking for a room. Somebody ought to build a bunkhouse.`);
   if (jobless) tips.push(`${jobless} ${jobless > 1 ? 'people need' : 'person needs'} work. Post a job and they'll come running.`);
   const free = lots.filter(l => !l.owner);
-  if (free.length) tips.push(`${free.length} lot${free.length > 1 ? 's' : ''} left for sale, next one ${money(W.lotPrice())}. Price only goes up from here.`);
+  if (free.length) tips.push(`${free.length} lot${free.length > 1 ? 's' : ''} left for sale, the cheapest ${money(W.cheapestLot())}. Prices only go up from here.`);
   else tips.push('Every lot in town is sold. The mayor\'s going to have to zone a new street.');
   return pick(tips);
 }
@@ -511,7 +537,7 @@ function npcLine(p, id) {
     case 'pete':
       return R.perk(st, 'pete', R.FRIEND) && Math.random() < .7 ? peteSharpTip() : pick([...PETE_TIPS, ...require('./chat').TIPS]);
     case 'hattie':
-      return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots are just ${money(W.lotPrice())} right here. We're keeping land cheap to encourage growth. Build something, and people will come.`,
+      return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots start at just ${money(W.cheapestLot())}. We're keeping land cheap to encourage growth. Build something, and people will come.`,
         'Short on cash? Bootstrap Savings & Loan, right next door, will write you a mortgage. Twenty percent down.',
         `The treasury has ${money(G.world.treasury)}. Someday that pays for a school. And a stoplight that actually changes.`,
         'Every lot you buy funds this town. Every building you put up brings us closer to a real main street again.',
@@ -528,6 +554,8 @@ function npcLine(p, id) {
 function cmdTalk(p, w) {
   const here = Object.entries(D.NPCS).filter(([, n]) => n.room === p.st.room);
   const folk = X.residentsHere(p.st.room);
+  const pl = w && inRoom(p.st.room, p).find(x => x.name.startsWith(norm(w)));
+  if (pl) { out(p, `${esc(pl.display)} is another player. ${C('d', `Say something to everyone here with say <message>, or just to them with tell ${pl.name} <message>.`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
   if (!here.length && !folk.length) { out(p, pick(['Nobody here wants to chat.', 'You talk to yourself. Good listener.'])); return; }
   const hit = w ? here.find(([, n]) => norm(n.n).includes(norm(w))) : here[0];
   if (!hit) { const r = H.findResident(w, p.st.room) || (!w && folk[0]); if (r) return X.talkResident(p, r); out(p, `There's no one called "${esc(w)}" here.`); return; }
@@ -569,7 +597,7 @@ function cmdStats(p) {
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
   if (lots.length) { out(p, `  Property    ${lots.map(l => C('w', rn(l.id))).join(', ')}`); out(p, `              ${C('d', `worth ${money(lots.reduce((a, l) => a + P.propertyValue(l), 0))}; tax ${money(lots.reduce((a, l) => a + P.taxPerDay(l), 0))} a day (0.5% of value)`)}`); }
   const tt = K.titles(st); if (tt.length) out(p, `  Titles      ${tt.map(t => C('Y', t)).join(', ')}`);
-  out(p, `  Lifetime    ${money(st.stats.earned)} earned, ${st.stats.shifts} shifts worked, ${st.stats.built} built, ${money(st.stats.taxes)} paid in taxes`);
+  out(p, `  Lifetime    ${money(st.stats.earned)} from work${st.stats.sales ? `, ${money(st.stats.sales)} from business` : ''}${st.stats.rent ? `, ${money(st.stats.rent)} in rent` : ''}, ${st.stats.shifts} shifts worked, ${st.stats.built} built, ${money(st.stats.taxes)} paid in taxes`);
 }
 function cmdSkills(p) {
   out(p, C('C', 'Skills'));
@@ -652,7 +680,7 @@ function cmdHelp(p, args) {
   L('residents', 'everyone who has moved to town'); L('board', 'player businesses that are hiring'); L('apply <business>', 'apply for a job there');
   L('resign', 'quit your job at a player business'); L('notices', 'what happened while you were away'); L('knock <place>', 'knock on a private home');
   head('You');
-  L('stats (sc)', 'your money, home and progress'); L('bank / deposit / withdraw', 'your savings at Bootstrap Savings & Loan'); L('borrow / repay', 'loans against your property (paid back daily)'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
+  L('stats (sc)', 'your money, home and progress'); L('time', 'the time in town, and when things reset'); L('bank / deposit / withdraw', 'your savings at Bootstrap Savings & Loan'); L('borrow / repay', 'loans against your property (paid back daily)'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
   L('wardrobe / wear / remove', 'your clothes'); L('talk <name> / friends', 'the people of Bootstrap');
   L('give <item> to <name>', 'a gift (one a day each), or a favor they asked for'); L('perks', 'what friendship with each person gets you');
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
@@ -666,7 +694,7 @@ function cmdHelp(p, args) {
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
-  'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
+  'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
 // Words the game already understands (every case label below) are never rewritten.
@@ -703,7 +731,7 @@ function run(p, line) {
   const raw = String(line).slice(0, 300), trimmed = raw.trim();
   if (!trimmed) return;
   out(p, C('echo', '> ' + esc(trimmed)));
-  if (p.dlg) { if (/^\d+$/.test(trimmed)) return K.pickOption(p, +trimmed); p.dlg = null; }
+  if (/^\d+$/.test(trimmed)) return K.pickOption(p, +trimmed);
   const [v0, ...rest] = trimmed.split(/\s+/), args = rest.join(' ');
   let verb = expand(v0.toLowerCase());
   const dirs = { n: 'n', north: 'n', s: 's', south: 's', e: 'e', east: 'e', w: 'w', west: 'w' };
@@ -767,7 +795,14 @@ function run(p, line) {
     case 'promote': return args.trim() ? MG.cmdPromote(p, args) : K.cmdPromotion(p); // promote <name> is for your staff; promote alone asks your boss
     case 'raise': return args.trim() ? MG.cmdRaise(p, args) : K.cmdPromotion(p);
     case 'career': case 'careers': case 'title': return K.cmdCareer(p);
-    case 'talk': case 'chat': case 'ask': case 'greet': return /promot|raise/i.test(args) ? K.cmdPromotion(p) : cmdTalk(p, args.replace(/^(to|with)\s+/i, ''));
+    case 'talk': case 'chat': case 'ask': case 'greet': {
+      if (/promot|raise/i.test(args)) return K.cmdPromotion(p);
+      const tm = args.match(/^(.*?)\s+(\d+)$/); // talk sal 2: talk, then pick option 2
+      cmdTalk(p, (tm ? tm[1] : args).replace(/^(to|with)\s+/i, ''));
+      if (tm && p.dlg) K.pickOption(p, +tm[2]);
+      return;
+    }
+    case 'time': case 'clock': case 'date': return cmdTime(p);
     case 'friends': return cmdFriends(p);
     case 'roads': case 'road': return require('./roads').cmdRoads(p);
     case 'propose': return require('./roads').cmdPropose(p, args);
@@ -814,7 +849,16 @@ function run(p, line) {
       if (t === p) return out(p, 'You mutter to yourself.');
       out(p, `You tell ${C('G', esc(t.display))}, "${esc(msg)}"`); out(t, `${C('G', me)} tells you, "${esc(msg)}"`); return require('./state').alert(t);
     }
-    case 'give': case 'gift': case 'offer': if (require('./trade').give(p, args)) return; if (F.cmdGive(p, args)) return; return verb === 'give' ? cmdSend(p, rest) : out(p, lt('Give what to whom? (give <item> to <name>)'));
+    case 'give': case 'gift': case 'offer': {
+      if (require('./trade').give(p, args)) return; if (F.cmdGive(p, args)) return;
+      const gm = args.match(/^(.*?)\s+to\s+(\S+)\s*$/i);
+      if (gm) {
+        const t = findOnline(gm[2]);
+        if (t && t.st.room === p.st.room && /^\$?[\d,.]+$/.test(gm[1].trim())) return cmdSend(p, [gm[2], gm[1]]);
+        out(p, t ? `${esc(t.display)} isn't here. You have to hand things over in person.` : `There's nobody called "${esc(gm[2])}" here to give that to. ${C('d', 'You can give gifts to the folks who run things in town (Sal, Rosie, Mabel, Pete...) and to other players standing with you.')}`); return;
+      }
+      return verb === 'give' ? cmdSend(p, rest) : out(p, lt('Give what to whom? (give <item> to <name>)'));
+    }
     case 'send': case 'wire': return cmdSend(p, rest);
     case 'clear': case 'cls': return send(p, { t: 'clear' });
     case 'save': return out(p, C('g', 'Your progress saves on its own.'));
@@ -846,7 +890,8 @@ function ui(p) {
   let status = ` ${p.display} | ${M.roomName(st.room)} | `;
   if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i]); from = tr.path[i]; } status += `walking to ${M.roomName(tr.to)} ${fmtT(left)}`; }
   else if (st.act) { const T = P.shiftTime(st, st.act); status += `${D.JOBS[st.act].ing} [${bar(st.prog / T)}] ${fmtT(T - st.prog)}`; }
-  else status += 'idle';
+  else status += st.resume ? `idle (back to ${D.JOBS[st.resume.act].ing} after midnight)` : 'idle';
+  status += ` | ${W.clock()}`;
   return { prompt, status };
 }
 
@@ -860,7 +905,7 @@ function arrive(p) {
   out(p, '');
   out(p, 'The trucker hasn\'t said a word in two hundred miles. Now he pulls onto the shoulder, air brakes hissing.');
   out(p, `"This is as far as I go," he says. You climb down with your backpack and ${$$(D.START_CASH)}. The truck pulls away, and the dust settles.`);
-  out(p, `A faded sign: ${C('w', `WELCOME TO BOOTSTRAP, POP. ${W.population()}`)}. Beyond it, a gas station, a motel, and a main street that has seen better days.`);
+  out(p, `A faded sign: ${C('w', `WELCOME TO BOOTSTRAP, POP. ${W.population() - 1}`)}. Make that ${W.population()}. Beyond it, a gas station, a motel, and a main street that has seen better days.`);
   out(p, C('d', 'Things take real time here: start a job, close the page, and come back in an hour, or tomorrow.'));
   out(p, '');
   out(p, `A man in a grease-stained cap leans out of the garage across the road. ${C('Y', 'Sal')} says, "New in town? I could use somebody on the pumps. Or ask around, everybody needs a hand with something."`);
@@ -869,4 +914,4 @@ function arrive(p) {
   look(p);
 }
 
-module.exports = { run, look, complete, ui, arrive, VERBS };
+module.exports = { run, look, complete, ui, arrive, VERBS, startJob };

@@ -1,7 +1,7 @@
 // The townsfolk: newcomers arrive, rent rooms, take jobs, spend their wages, and leave if life here is bad.
 // Also: the money that flows between them, player landlords and player businesses.
 const { G, now, out, news, displayOf } = require('./state');
-const { C, esc, pick, rnd, rf, money } = require('./util');
+const { C, esc, pick, rnd, rf, money, plainVerb, fmtT } = require('./util');
 const D = require('./data');
 const M = require('./map');
 
@@ -81,7 +81,7 @@ function newResident() {
 }
 function arrive() {
   const r = newResident();
-  const want = (r.outside ? `They ${r.outsideJob}, and they need a room.` : 'They need a room and a job.') + (r.family ? ' They\'ve got a family with them, so they\'re looking for a house.' : '');
+  const want = (r.outside ? `They ${plainVerb(r.outsideJob)}, and they need a room.` : 'They need a room and a job.') + (r.family ? ' They\'ve got a family with them, so they\'re looking for a house.' : '');
   news(`A pickup drops ${C('w', esc(fullName(r)))}${r.family ? ' and family' : ''} on Route 9 with ${r.family ? 'a car full of boxes' : 'a duffel bag'}. ${want}`);
   require('./world').townLog(`${fullName(r)} arrived on Route 9.`);
   // Rosie hears everything first. Her close friends get the details.
@@ -122,7 +122,7 @@ function approve(a) {
     if (!r) return 'They already left town.';
     if (roomsFree(l) < 1) return 'There\'s no free room anymore.';
     if (r.home) return `${fullName(r)} already found a place.`;
-    r.home = l.id; r.rent = b.listing ? b.listing.rent : 0; b.tenants.push(r.id); r.happy = Math.min(100, r.happy + 10);
+    r.home = l.id; r.rent = b.listing ? b.listing.rent : 0; b.tenants.push(r.id); r.happy = Math.min(100, r.happy + 10); r.warnLeave = false;
     require('./world').townLog(`${fullName(r)} moved into ${b.name}.`);
     return `${C('G', esc(fullName(r)))} moves into ${esc(b.name)} at ${money(r.rent)}/day.`;
   }
@@ -227,6 +227,7 @@ function econStep(dt) {
     if (r.outside) { r.cash += r.outside * hours; continue; }
     if (!r.job) continue;
     const l = w.lots[r.job.lot]; if (!l || !l.building) { r.job = null; continue; }
+    if (bpOf(l).supply && bdata(l).stock <= 0) continue; // closed, out of supplies: staff are sent home, unpaid
     const owner = ownerOf(l), due = (r.job.wage + (owner && owner.st.mgr && owner.st.mgr.res === r.id ? 10 : 0)) * hours;
     if (owner && owner.st.cash >= due) { owner.st.cash -= due; owner.dirty = true; r.cash += due; bdata(l).day.wages += due; r.unpaid = Math.max(0, r.unpaid - hours); }
     else { r.unpaid += hours; if (r.unpaid >= 1 && r.unpaid - hours < 1) notice(l.building.owner, `${C('R', 'You can\'t pay ' + esc(fullName(r)) + '.')} Wages at ${esc(l.building.name)} are going unpaid.`); }
@@ -300,7 +301,10 @@ function econStep(dt) {
     if (r.home) { const l = w.lots[r.home], mates = bdata(l).tenants.map(id => R()[id]).filter(x => x && x !== r); if (mates.some(m => has(m, 'messy')) && has(r, 'tidy')) target -= 10; }
     r.happy += (Math.max(0, Math.min(100, target)) - r.happy) * .02;
     r.low = r.happy < 15 ? r.low + dt : 0;
-    if (!r.home && now() - (r.since || r.arrived) > D.HOMELESS_LEAVE) { leave(r, 'couldn\'t find a place to live and hitched a ride out of town.'); continue; }
+    // Without a room, they leave after two days. (Someone with a job here stays on at the motel.) A warning goes out 12 hours before.
+    if (!r.home && !r.job && !r.warnLeave && now() - (r.since || r.arrived) > D.HOMELESS_LEAVE - 12 * 3600) { r.warnLeave = true; news(`${C('w', esc(fullName(r)))}${r.family ? ' and family' : ''} still ${r.family ? 'haven\'t' : 'hasn\'t'} found a room, and will leave town in about 12 hours unless someone rents them one. ${C('d', `(they can pay about ${money(rentMax(r))} a day; residents)`)}`); }
+    if (!r.home && !r.job && now() - (r.since || r.arrived) > D.HOMELESS_LEAVE) { leave(r, 'couldn\'t find a place to live and hitched a ride out of town.'); continue; }
+    if (r.low > 12 * 3600 && !r.warnLow) { r.warnLow = true; warnMiserable(r); } else if (!r.low) r.warnLow = false;
     if (r.low > 86400) { leave(r, 'was miserable here, packed up and left Bootstrap.'); continue; }
     if (r.cash < -200) { leave(r, 'ran out of money and left town.'); continue; }
     if (r.job && r.unpaid > 8) { leaveJob(r, `${C('R', esc(fullName(r)) + ' quit ' + esc(w.lots[r.job.lot].building.name) + ':')} eight hours without pay.`); r.unpaid = 0; }
@@ -315,7 +319,21 @@ function econStep(dt) {
   // old applications expire
   const before = w.apps.length;
   w.apps = w.apps.filter(a => now() - a.t < D.APP_EXPIRE || a.player);
+  w.apps = w.apps.filter(a => { // applications that can't happen anymore (they found a place, the house is full, they took a job)
+    if (!a.res) return true;
+    const r = R()[a.res], l = w.lots[a.lot]; if (!r || !l || !l.building) return false;
+    if (a.kind === 'room') return !r.home && roomsFree(l) > 0;
+    return a.switch || !r.job;
+  });
   void before;
+}
+// Tell the boss and the landlord when someone's miserable enough to leave town in the next half day.
+function warnMiserable(r) {
+  const w = G.world, why = r.unpaid > 2 ? 'Their pay is late.' : !r.home ? 'They have nowhere to live.' : !r.job && !r.outside ? 'They can\'t find work.' : r.job && r.job.wage < r.wage * .85 ? `They feel underpaid (they hoped for ${money(r.wage)}/hr).` : 'Things just aren\'t working out for them.';
+  const to = new Set();
+  if (r.job && w.lots[r.job.lot] && w.lots[r.job.lot].building) to.add(w.lots[r.job.lot].building.owner);
+  if (r.home && w.lots[r.home] && w.lots[r.home].building) to.add(w.lots[r.home].building.owner);
+  for (const o of to) notice(o, `${C('y', esc(fullName(r)) + ' is miserable')} (mood ${Math.round(r.happy)}) and talking about leaving town. ${why}`);
 }
 function seek(r) {
   const w = G.world;

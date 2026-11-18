@@ -10,7 +10,7 @@ const D = require('./data');
 const OFFER_FOR = 600;
 const offers = new Map(); // buyer name -> { from, item, n, price, at }
 const unitOf = k => (D.GOODS[k] && D.GOODS[k].unit) || 'unit';
-const qty = (n, k) => k === 'trout' || k === 'six-pack' ? `${n} ${k}${n > 1 && k === 'six-pack' ? 's' : ''}` : `${plural(n, unitOf(k))} of ${k}`;
+const qty = (n, k) => D.qtyOf(n, k); void plural; void unitOf;
 // A player standing here, by (part of) their name.
 function playerHere(p, w) { const t = norm(w); if (!t) return null; return online().find(x => x !== p && x.st.room === p.st.room && (x.name === t || x.name.startsWith(t))) || null; }
 // Parse "<n> <item>" (n optional, defaults to 1), using the same item names as the shop and gifts.

@@ -52,7 +52,7 @@ function business(p, id) {
 function townNews() {
   const w = G.world, lots = Object.values(w.lots), free = lots.filter(l => !l.owner), pop = W().population(), nx = W().nextLevel();
   const lines = [`We're a ${W().townLevel()} of ${pop}.` + (nx ? ` ${nx[0] - pop} more and we'll be a ${nx[1]}, and I can zone new streets.` : ' Biggest this town has ever been.')];
-  lines.push(free.length ? `${free.length} lot${free.length > 1 ? 's' : ''} still for sale, ${money(W().lotPrice())} for the next one. We're keeping land cheap to encourage growth.` : 'Every lot in town is sold! When we grow, I\'ll zone more.');
+  lines.push(free.length ? `${free.length} lot${free.length > 1 ? 's' : ''} still for sale, from ${money(W().cheapestLot())}. We're keeping land cheap to encourage growth.` : 'Every lot in town is sold! When we grow, I\'ll zone more.');
   const recent = (w.log || []).slice(-3).map(e => e.text);
   if (recent.length) lines.push(`Lately: ${recent.join(' ')}`);
   const sites = lots.filter(l => l.site).map(l => `a ${D.BLUEPRINTS[l.site.bp].n.toLowerCase()} on ${require('./map').STREETS[l.street].n}`);
@@ -103,7 +103,7 @@ function tip() { return pick(TIPS); }
 function next(p) {
   const st = p.st, Pl = P(), lvl = s => Pl.lvl(st, s), lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
   const mine = H().allBuildings().filter(l => l.building.owner === p.name), biz = mine.filter(l => bp(l).kind === 'business'), home = Pl.homeLot(st);
-  const price = W().lotPrice();
+  const price = W().cheapestLot();
   if (!st.stats.shifts) return 'First thing: get some money in your pocket. Sal lets anybody pump gas. Or fish the creek; it\'s free.';
   if (!st.clean && !st.motel && !home && st.cash >= D.SHOWER && !Pl.isClean(st)) return 'Get a shower at the motel. Rosie won\'t hire you smelling like the highway, and her kitchen pays better.';
   if (!Object.values(st.rel).some(r => r.f >= D.REL_AT[0])) return 'Talk to folks. Every day. Friends get you promotions, discounts and the good jobs.';

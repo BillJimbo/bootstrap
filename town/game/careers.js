@@ -52,17 +52,21 @@ function needs(p, room) {
 }
 
 // ---------- dialogue menus (p.dlg lives in memory only; a number picks an option) ----------
-function menu(p, opts) {
-  p.dlg = { opts, room: p.st.room };
+// keep: the menu stays open after an answer (type another number), until you leave or talk to someone else.
+function menu(p, opts, keep) {
+  p.dlg = { opts, room: p.st.room, keep: !!keep };
   opts.forEach(([t], i) => out(p, `  ${require('./util').A(String(i + 1), `${i + 1}) ${esc(t)}`)}`));
-  out(p, C('d', '  (type a number; anything else ends the conversation)'));
+  out(p, C('d', '  (type a number)'));
 }
 function pickOption(p, i) {
-  const d = p.dlg; p.dlg = null;
-  const o = d && d.room === p.st.room && d.opts[i - 1];
-  if (!o) { out(p, 'You trail off. The conversation ends.'); return; }
+  const d = p.dlg;
+  if (!d || d.room !== p.st.room) { p.dlg = null; out(p, `You're not talking to anyone. ${C('d', '(talk &lt;name&gt; first)')}`); return; }
+  const o = d.opts[i - 1];
+  if (!o) { out(p, `Pick a number from 1 to ${d.opts.length}.`); return; }
+  p.dlg = null;
   out(p, C('d', `You: "${esc(o[0])}"`));
   o[1]();
+  if (d.keep && !p.dlg) p.dlg = d; // still talking: another number picks again
 }
 
 function bossMenu(p, id) {
@@ -83,20 +87,22 @@ function bossMenu(p, id) {
       else if (!miss.length) say(p, id, 'Honestly? I think you\'re ready for more. Maybe you should ask me.');
       else {
         say(p, id, `You're a good ${titleOf(room, j.r).toLowerCase()}. ${miss[0][1]}`);
-        if (miss.length > 1) out(p, C('d', `  ${D.NPCS[id].n} has ${miss.length - 1} other ${miss.length > 2 ? 'concerns' : 'concern'}, but doesn't go into it.`));
+        for (const m of miss.slice(1)) say(p, id, `And: ${m[1]}`);
       }
-      if (Math.random() < .6) out(p, C('d', `  ${D.NPCS[id].n} adds, "${esc(c.value)}"`));
+      if (miss && Math.random() < .6) out(p, C('d', `  ${D.NPCS[id].n} adds, "When you do ask me, remember: ${esc(c.value)}"`));
       back();
     }]);
     if (next) opts.push(['I\'d like a promotion.', () => askPromo(p, id)]);
     if (next) opts.push(['What\'s the next step up?', () => {
-      say(p, id, `Next step up is ${next.t}. Pays about ${raise(j.r + 1)}% more than you make now, on every job here.`);
+      const here = Object.keys(D.JOBS).filter(a => D.JOBS[a].room === room && D.JOBS[a].pay), nowJ = here.filter(a => P.rankOk(p.st, a)), nj = here.find(a => D.JOBS[a].rank === j.r + 1);
+      const cur = Math.max(0, ...nowJ.map(a => P.rateFor(p.st, a))), nxt = Math.max(0, ...(nj ? [nj] : nowJ).map(a => P.rateFor(p.st, a))) * D.RANK_MULT[j.r + 1] / D.RANK_MULT[j.r];
+      say(p, id, `Next step up is ${next.t}. That pays about ${money(nxt)} an hour${nj ? ` ${D.JOBS[nj].ing}` : ''}, at your level. You make about ${money(cur)} now.`);
       back();
     }]);
   }
   opts.push(...F.options(p, id, back));
   opts.push(['Goodbye.', () => out(p, `You say goodbye to ${D.NPCS[id].n}.`)]);
-  menu(p, opts);
+  menu(p, opts, true);
 }
 
 function askPromo(p, id) {

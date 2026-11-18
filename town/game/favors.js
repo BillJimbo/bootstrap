@@ -61,7 +61,7 @@ const FAVORS = {
 };
 const value = item => D.GOODS[item] ? (D.GOODS[item].p || 4) : 4;
 const reward = f => f.task === 'stay' ? Math.round(f.secs / 60 * .6 + 5) : f.task === 'deliver' ? 12 : Math.round(value(f.item) * f.n * 1.2 + 5);
-const qty = (n, item) => item === 'trout' ? `${n} trout` : `${plural(n, D.GOODS[item].unit)} of ${item}`;
+const qty = (n, item) => D.qtyOf(n, item); void plural;
 const say = (p, id, text) => out(p, `${C('w', D.NPCS[id].n)} says, "${esc(text)}"`);
 const thanks = () => pick(['You came through. I won\'t forget it.', 'Well, look at that. Thank you.', 'You\'re a lifesaver.']);
 const findItem = w => { if (/^(beers?|six ?packs?|sixpacks?)$/.test(w)) return 'six-pack'; const K = Object.keys(D.GOODS); return K.find(k => k === w || norm(k) === w || k === w.replace(/s$/, '') || norm(k) === w.replace(/s$/, '')) || (w && (K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)))) || null; };
@@ -116,7 +116,7 @@ function options(p, id, back) {
       st.errand = { from: id, to, toName, thing: f.thing, day: day() };
       st.inv[f.thing] = (st.inv[f.thing] || 0) + 1; r.fav.ok = true; p.dirty = true;
       const e2 = st.errand;
-      out(p, C('d', `  ${D.NPCS[id].n} hands you the ${f.thing}. Take it to ${recipientName(e2)} (${recipientWhere(e2)}), then give ${f.thing} to ${(toName || D.NPCS[to].n).split(' ')[0].toLowerCase()}.`));
+      out(p, C('d', `  ${D.NPCS[id].n} hands you the ${f.thing}. Take it to ${recipientName(e2)} (${recipientWhere(e2)}), then give ${f.thing} to ${toName ? toName.split(' ')[0].toLowerCase() : to}.`));
       return;
     }
     // stay and help
@@ -169,7 +169,7 @@ function deliver(p, words) {
   if (hit === 'away') { out(p, `${recipientName(e)} isn't here. Last seen at ${recipientWhere(e)}.`); return true; }
   st.inv[e.thing]--; if (!st.inv[e.thing]) delete st.inv[e.thing];
   st.errand = null;
-  const lines = { letter: 'reads the letter and groans. "Business license renewal. Again."', package: 'tears the paper open. "Finally! I ordered this weeks ago."', lunch: 'peeks in the sack. "Rosie\'s pickles. She knows me too well."' };
+  const lines = { letter: 'reads the letter and groans. "Business license renewal. Again."', package: 'tears the paper open. "Finally! I\'ve been waiting on this."', lunch: 'peeks in the sack. "Rosie\'s pickles. She knows me too well."' };
   out(p, `${esc(recipientName(e))} ${lines[e.thing] || 'takes it. "Thanks."'}`);
   if (!e.to.startsWith('r:')) addF(p, e.to, 2); // they appreciate it too
   const f = FAVORS[e.from].find(x => x.thing === e.thing) || { task: 'deliver' };

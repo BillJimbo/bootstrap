@@ -47,7 +47,8 @@ async function loadSnapshot(world, recs) {
   const seen = new Set();
   for (const rec of recs) {
     const fresh = fromRecord(rec), cur = G.players.get(rec.name);
-    if (cur) { cur.st = fresh.st; cur.dirty = true; } // passwords stay as they are now else G.players.set(rec.name, Object.assign(fresh, { dirty: true }));
+    if (cur) { cur.st = fresh.st; cur.dirty = true; } // passwords stay as they are now
+    else G.players.set(rec.name, Object.assign(fresh, { dirty: true }));
     seen.add(rec.name);
   }
   for (const p of G.players.values()) if (!seen.has(p.name)) { p.st = P.freshState(); p.dirty = true; } // joined after the backup

@@ -84,7 +84,7 @@ function blocker(p, a) {
   if (J.room === 'HOME' && !homeLot(st)) return 'You need a place of your own for that. (build a cabin or house, then movein)';
   if (J.use) for (const [k, n] of Object.entries(J.use)) if ((st.inv[k] || 0) < n) return `You need ${n} ${k} for that. You have ${st.inv[k] || 0}.${k === 'blackberries' ? ' (forage at Willow Creek)' : k === 'trout' ? ' (fish at Willow Creek)' : ''}`;
   if (J.pay && hoursLeft(st, a) <= 0) return `${HOME_TIME[J.room] || 'That\'s all the work there is today.'} (NPC jobs: ${D.NPC_HOURS / 3600} hours a day at each place, ${D.NPC_HOURS_TOTAL / 3600} in all; resets at midnight)`;
-  if (a === 'roadwork' && !require('./roads').projectFrom(st.room)) return 'There\'s no road being built from here (if you were working on one, it\'s done). Stand next to the survey stakes. (roads)';
+  if (a === 'roadwork' && !require('./roads').projectFrom(st.room)) { const h = require('./roads').standHint(); return h ? `There's no road being built from here. Volunteers work at ${h.text}, next to the survey stakes.` : 'No new roads are being built right now. (roads)'; }
   if (a === 'helpout' && !st.helping) return 'Nobody needs your help right now. (ask someone: Need a hand with anything?)';
   if (a === 'helpout' && st.helping.clean && !isClean(st)) return 'Rosie won\'t let you behind the counter until you\'ve had a shower.';
   if (a === 'work') { const r = jobRoom(p, a); if (!r) return 'You don\'t have a job at a player business, or a business of your own. (board shows open jobs)'; }
@@ -174,7 +174,7 @@ function finishShift(p) {
   if (a === 'work') {
     const l = G.world.lots[jobRoom(p, a)], b = l.building;
     gainXp(p, 'service', 9 + L);
-    if (b.owner === p.name) { out(p, `${msg} ${C('d', '(your own place: you keep the sales)')}`); return; }
+    if (b.owner === p.name) { out(p, `${msg} ${C('d', '(your own place: no wage, but every sale is yours)')}`); return; }
     const owner = G.players.get(b.owner), pay = st.job.wage * shiftTime(st, a) / 3600;
     if (!owner || owner.st.cash < pay) {
       stopAct(p, C('R', `${esc(b.name)} can't pay you for that shift.`) + C('d', ' You stop working. (resign to quit for good)'));
@@ -263,10 +263,19 @@ function tickPlayer(p, dt) {
       const from = st.room;
       st.room = next;
       if (!G.catchup) { toRoom(from, p, C('d', `${esc(p.display)} leaves.`)); toRoom(next, p, C('d', `${esc(p.display)} arrives.`)); }
-      if (tr.i >= tr.path.length) { st.travel = null; out(p, `You arrive at ${C('w', M.roomName(st.room))}.`); require('./commands').look(p); }
+      if (tr.i >= tr.path.length) { st.travel = null; out(p, `You arrive at ${C('w', M.roomName(st.room))}.`); require('./commands').look(p); if (tr.then) require('./commands').startJob(p, tr.then); }
       else tr.left += stepCost(st.room, tr.path[tr.i]);
     }
     p.dirty = true;
+  }
+  // a new day: back to the NPC job that ran out of hours yesterday
+  if (st.resume && !st.act && !st.travel && require('./world').dayNum() > st.resume.day) {
+    const a = st.resume.act; st.resume = null;
+    if (D.JOBS[a] && st.room === jobRoom(p, a) && (p.conn || now() - st.lastSeen <= D.OFFLINE_CAP)) {
+      const b = blocker(p, a);
+      if (b) out(p, C('y', `A new day, but you can't get back to ${D.JOBS[a].ing}: ${b}`));
+      else { st.act = a; st.prog = 0; p.dirty = true; out(p, C('G', `A new day. You get back to ${D.JOBS[a].ing}.`)); }
+    }
   }
   // working (stops after 36 hours away)
   if (st.act && !st.travel) {
@@ -277,7 +286,12 @@ function tickPlayer(p, dt) {
       while (st.act && st.prog >= shiftTime(st, st.act) && guard++ < 500) {
         st.prog -= shiftTime(st, st.act);
         const b = blocker(p, st.act) || (jobRoom(p, st.act) !== st.room ? 'You\'re not at work anymore.' : null);
-        if (b) { stopAct(p, C('y', `You stop ${D.JOBS[st.act].ing}. ${b}`)); break; }
+        if (b) {
+          const a = st.act, capped = D.JOBS[a].pay && hoursLeft(st, a) <= 0 && jobRoom(p, a) === st.room;
+          stopAct(p, C('y', `You stop ${D.JOBS[a].ing}. ${b}`));
+          if (capped) { st.resume = { act: a, day: require('./world').dayNum() }; out(p, C('d', `  You'll get back to it on your own after midnight (in ${require('./util').fmtT(require('./world').secsToMidnight())}) if you're still here. (stop cancels that)`)); }
+          break;
+        }
         finishShift(p);
       }
     }

@@ -59,13 +59,17 @@ function consume(l, dollars) {
   const b = H().bdata(l), need = dollars / SUPPLY[s].value;
   const used = Math.min(need, b.stock);
   b.stock -= used;
+  // recent pace in units per hour (smoothed over about six hours), for "how long will it last"
+  const t = now(), dtc = b.paceAt != null ? t - b.paceAt : 0;
+  if (dtc > 0) { const inst = used / dtc * 3600; b.pace = b.pace == null ? inst : b.pace + (inst - b.pace) * Math.min(1, dtc / (6 * 3600)); }
+  b.paceAt = t;
   if (b.stock <= 1e-6) {
     b.stock = 0;
-    if (!b.outNote) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + s + '!')} It's closed until you restock. ${C('d', `(order <n> ${s} there${SUPPLY[s].local ? `, or buy ${s} at Finch's and type stock there` : ''})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); }
-  } else if (b.stock < 10 && !b.lowNote) { b.lowNote = true; H().notice(b.owner, `${esc(b.name)} is running low on ${s}: ${qty(b.stock, s)} left.`); }
+    if (!b.outNote) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + s + '!')} It's closed, and staff are sent home unpaid, until you restock. ${C('d', `(order <n> ${s} there${SUPPLY[s].local ? `, or buy ${s} at Finch's and type stock there` : ''})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); }
+  } else if (!b.lowNote && (b.stock < 10 || (b.pace > 0 && b.stock / b.pace < 12))) { b.lowNote = true; H().notice(b.owner, `${C('y', esc(b.name) + ' is running low on ' + s)}: ${qty(b.stock, s)} left${b.pace > 0 ? `, about ${fmtT(b.stock / b.pace * 3600)} at the current pace` : ''}. ${C('d', '(order more there; staff are sent home if it runs out)')}`); }
   return used * SUPPLY[s].value;
 }
-function addStock(l, n) { const b = H().bdata(l); b.stock += n; b.outNote = false; if (b.stock >= 10) b.lowNote = false; }
+function addStock(l, n) { const b = H().bdata(l); b.stock += n; b.outNote = false; if (b.stock >= 10 && !(b.pace > 0 && b.stock / b.pace < 12)) b.lowNote = false; }
 
 // Phone orders arrive after a couple of hours; townsperson managers reorder by the owner's rule.
 function step(dt = 60) {
@@ -114,8 +118,8 @@ function cmdStock(p) {
 }
 function stockLine(l) {
   const b = H().bdata(l), s = supplyOf(l), p = pending(b), y = b.yday || {};
-  const usedDay = y.rev ? y.rev / SUPPLY[s].value : 0, lasts = usedDay > 0 ? fmtT(b.stock / usedDay * 86400) : null;
-  return `${C('w', esc(b.name))}: ${b.stock < 1 ? C('R', 'out of ' + s) : C(b.stock < 10 ? 'y' : 'G', qty(b.stock, s))}${lasts && b.stock >= 1 ? C('d', ` (about ${lasts} at yesterday's pace)`) : ''}${p ? C('d', `, ${qty(p, s)} on the way`) : ''}`;
+  const usedDay = y.rev ? y.rev / SUPPLY[s].value : 0, perHr = b.pace > 0 ? b.pace : usedDay / 24, lasts = perHr > 0 ? fmtT(b.stock / perHr * 3600) : null;
+  return `${C('w', esc(b.name))}: ${b.stock < 1 ? C('R', 'out of ' + s) : C(b.stock < 10 || (perHr > 0 && b.stock / perHr < 12) ? 'y' : 'G', qty(b.stock, s))}${lasts && b.stock >= 1 ? C('d', ` (about ${lasts} at the current pace)`) : ''}${p ? C('d', `, ${qty(p, s)} on the way`) : ''}`;
 }
 // order <n> [from <producer> | phone]: restock the business you're standing in. By default it buys from the
 // cheapest producer in town that has enough (delivered in half an hour), or by phone (two hours) if nobody does.

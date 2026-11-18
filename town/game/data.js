@@ -3,8 +3,8 @@
 const SKILLS = ['hustle', 'service', 'mechanics', 'construction', 'fitness'];
 const SKILL_INFO = {
   hustle: 'odd jobs and fishing pay more',
-  service: 'diner work pays more; Rosie needs 3 before she\'ll make you a cook',
-  mechanics: 'garage work pays more; Sal needs 3 before he\'ll make you a mechanic',
+  service: 'diner work pays more, and Rosie promotes on it',
+  mechanics: 'garage work pays more, and Sal promotes on it',
   construction: 'you build faster; houses need 5',
   fitness: 'you chop faster, and everything goes a little quicker',
 };
@@ -57,7 +57,7 @@ const GOODS = {
   coffee:      { p: 2, at: 'diner', gift: true, unit: 'cup', d: 'A paper cup of Rosie\'s coffee. Strong enough to strip paint.' },
   donuts:      { p: 6, at: 'diner', gift: true, unit: 'box', d: 'A box of Rosie\'s glazed donuts. Mostly intact.' },
   pie:         { p: 9, at: 'diner', gift: true, unit: 'pie', d: 'A whole apple pie from Rosie\'s case, still warm.' },
-  crossword:   { p: 3, gift: true, unit: 'book', d: 'A book of crossword puzzles, the hard kind, in pen.' },
+  crossword:   { p: 3, gift: true, unit: 'book', of: 'crosswords', d: 'A book of crossword puzzles, the hard kind, in pen.' },
   flowers:     { p: 8, gift: true, unit: 'bunch', d: 'A bunch of hothouse roses wrapped in cellophane.' },
   tobacco:     { p: 10, gift: true, unit: 'pouch', d: 'A pouch of cherry pipe tobacco. Smells like 1965.' },
   'motor oil': { p: 12, at: 'sals', gift: true, unit: 'quart', d: 'A quart of good synthetic motor oil. The expensive stuff.' },
@@ -186,6 +186,14 @@ const REL_AT = [20, 45, 75], REL_LABEL = ['stranger', 'acquaintance', 'friend', 
 
 const TOWN_LEVELS = [[0, 'Hamlet'], [20, 'Village'], [75, 'Town'], [300, 'City'], [1500, 'Metropolis']];
 
-module.exports = { LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
+// "3 boxes of nails", "1 book of crosswords", "2 pies": how many of an item, in words.
+const SELF = new Set(['pie', 'berry pie', 'six-pack', 'trout', 'smoked trout', 'arrowhead', 'old lure', 'cannery bottle', 'carved bird', 'letter', 'package', 'lunch']);
+function qtyOf(n, k) {
+  const U = require('./util'), g = GOODS[k]; n = Math.floor(n);
+  if (!g) return `${n} ${k}`;
+  if (SELF.has(k)) return n === 1 ? `1 ${k}` : `${n} ${/trout$/.test(k) ? k : U.plWord(k)}`;
+  return `${U.plural(n, g.unit)} of ${g.of || k}`;
+}
+module.exports = { qtyOf, LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
   SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };
