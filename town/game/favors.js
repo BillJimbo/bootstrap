@@ -14,22 +14,22 @@ const day = () => require('./world').dayNum(); // the town's calendar day: reset
 const GIFT = { love: 8, like: 4, meh: 1, hate: -3 }, FAVOR_F = 10, WORK_EVERY = 5, WORK_MAX = 3;
 
 const TASTES = {
-  sal: { love: ['motor oil', 'old lure'], like: ['coffee', 'donuts', 'tobacco', 'smoked trout'], hate: ['flowers', 'wildflowers'],
+  sal: { love: ['motor oil', 'old lure'], like: ['coffee', 'donuts', 'tobacco', 'smoked trout', 'six-pack'], hate: ['flowers', 'wildflowers'],
     hint: 'Me? A quart of good synthetic and a quiet afternoon. I used to collect old fishing lures, too, before the creek ate them all.',
     say: { love: 'Now that\'s a gift. You know me better than I thought.', like: 'Huh. Thanks, kid.', meh: 'Uh. Okay. Thanks, I guess.', hate: 'Flowers. For me. In a garage. ...I\'ll put \'em by the register.' } },
   rosie: { love: ['flowers', 'wildflowers', 'morels'], like: ['trout', 'crossword', 'blackberries', 'carved bird'], hate: ['tobacco'],
     hint: 'Nobody\'s brought me flowers since 1994, sugar. And if you ever find morels under the burned pines, I\'ll put them on the special.',
     say: { love: 'Oh, would you look at these. I\'m putting them right on the counter.', like: 'Well, aren\'t you sweet.', meh: 'Thank you, hon.', hate: 'Tobacco? Not in my diner, sugar. I\'ll hold onto it for Pete.' } },
-  pete: { love: ['tobacco', 'arrowhead', 'carved bird'], like: ['crossword', 'coffee', 'donuts', 'cannery bottle', 'smoked trout'], hate: ['motor oil'],
+  pete: { love: ['tobacco', 'arrowhead', 'carved bird'], like: ['crossword', 'coffee', 'donuts', 'cannery bottle', 'smoked trout', 'six-pack'], hate: ['motor oil'],
     hint: 'Cherry pipe tobacco, mostly. I collect arrowheads, too. Found my first one in the creek when I was eight. And I\'ve always wanted one of those little carved birds, but my hands shake too much to whittle anymore.',
     say: { love: 'Well, I\'ll be. You\'re all right, you know that?', like: 'Thank you kindly.', meh: 'That\'s... thoughtful. I suppose.', hate: 'Motor oil? What am I supposed to do with motor oil? Drink it?' } },
-  hattie: { love: ['pie', 'berry pie'], like: ['flowers', 'wildflowers', 'donuts', 'coffee', 'blackberries', 'cannery bottle'], hate: ['tobacco'],
+  hattie: { love: ['pie', 'berry pie'], like: ['flowers', 'wildflowers', 'donuts', 'coffee', 'blackberries', 'cannery bottle'], hate: ['tobacco', 'six-pack'],
     hint: 'Pie. Any pie. Homemade, if you\'re trying to get elected to something.',
-    say: { love: 'PIE! This is the nicest thing anyone\'s done for this office all year!', like: 'How thoughtful! Bootstrap\'s people are its greatest resource.', meh: 'Thank you! I\'ll find a place for it.', hate: 'Tobacco? This is a smoke-free government building, I\'ll have you know.' } },
+    say: { love: 'PIE! This is the nicest thing anyone\'s done for this office all year!', like: 'How thoughtful! Bootstrap\'s people are its greatest resource.', meh: 'Thank you! I\'ll find a place for it.', hate: 'In a government building? Take that out of here before the council sees.' } },
   mabel: { love: ['crossword', 'cannery bottle'], like: ['flowers', 'wildflowers', 'trout', 'carved bird', 'arrowhead'], hate: ['donuts'],
     hint: 'Crosswords, in pen. And the old cannery bottles that wash up in the creek. My husband worked the line there.',
     say: { love: 'Oh. You\'ve been paying attention.', like: 'That\'s very kind of you.', meh: 'Thank you, dear.', hate: 'Rosie\'s donuts? I\'m watching my figure, dear.' } },
-  dale: { love: ['donuts', 'smoked trout'], like: ['coffee', 'crossword', 'pie', 'berry pie', 'blackberries'], hate: ['flowers', 'wildflowers'],
+  dale: { love: ['donuts', 'smoked trout'], like: ['coffee', 'crossword', 'pie', 'berry pie', 'blackberries', 'six-pack'], hate: ['flowers', 'wildflowers'],
     hint: 'Donuts. Glazed. Or smoked trout, if anybody in this town ever learns to smoke trout.',
     say: { love: 'Oh, you beautiful person.', like: 'Hey, thanks. Seriously.', meh: 'Oh. Cool. Thanks.', hate: 'I\'m allergic to those. I\'m going to sneeze on the guest book now.' } },
 };
@@ -64,7 +64,7 @@ const reward = f => f.task === 'stay' ? Math.round(f.secs / 60 * .6 + 5) : f.tas
 const qty = (n, item) => item === 'trout' ? `${n} trout` : `${plural(n, D.GOODS[item].unit)} of ${item}`;
 const say = (p, id, text) => out(p, `${C('w', D.NPCS[id].n)} says, "${esc(text)}"`);
 const thanks = () => pick(['You came through. I won\'t forget it.', 'Well, look at that. Thank you.', 'You\'re a lifesaver.']);
-const findItem = w => { const K = Object.keys(D.GOODS); return K.find(k => k === w || k === w.replace(/s$/, '')) || (w && (K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)))) || null; };
+const findItem = w => { if (/^(beers?|six ?packs?|sixpacks?)$/.test(w)) return 'six-pack'; const K = Object.keys(D.GOODS); return K.find(k => k === w || norm(k) === w || k === w.replace(/s$/, '') || norm(k) === w.replace(/s$/, '')) || (w && (K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)))) || null; };
 
 // Today's favor for this person: the one you agreed to, or a fresh pick (changes each day).
 function todaysFavor(st, id) {

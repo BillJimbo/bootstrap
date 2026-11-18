@@ -59,6 +59,7 @@ const GOODS = {
   flowers:     { p: 8, gift: true, unit: 'bunch', d: 'A bunch of hothouse roses wrapped in cellophane.' },
   tobacco:     { p: 10, gift: true, unit: 'pouch', d: 'A pouch of cherry pipe tobacco. Smells like 1965.' },
   'motor oil': { p: 12, at: 'sals', gift: true, unit: 'quart', d: 'A quart of good synthetic motor oil. The expensive stuff.' },
+  'six-pack':       { p: 0, gift: true, unit: 'six-pack', d: 'Six cold bottles from a bar in town, in a cardboard carrier.' }, // sold by player bars
   // Found, not bought (p: 0).
   trout:            { p: 0, gift: true, unit: 'fish', d: 'A fresh brown trout from Willow Creek, wrapped in leaves. Catch your own by fishing.' },
   wildflowers:      { p: 0, gift: true, unit: 'bunch', d: 'Lupine, fireweed and black-eyed Susans, picked along the creek.' },
@@ -160,6 +161,7 @@ const APP_EXPIRE = 24 * 3600, HOMELESS_LEAVE = 2 * 86400;
 
 // Phase 1 economy
 // Land is cheap on purpose while the town is young (the mayor wants growth). Once there's a bank, prices go up and mortgages come in.
+const LOTS_PER_DAY = 1; // temporary: one lot per player per day, while the town is getting started
 const LOT_BASE = 300, LOT_GROWTH = 1.15, LOT_TAX_DAY = .005;
 const MOTEL_DAY = 10, SHOWER = 3, CLEAN_FOR = 12 * 3600, WALK = 10, OFFLINE_CAP = 36 * 3600, TALK_COOLDOWN = 8 * 3600;
 const START_CASH = 20;
@@ -182,6 +184,6 @@ const REL_AT = [20, 45, 75], REL_LABEL = ['stranger', 'acquaintance', 'friend', 
 
 const TOWN_LEVELS = [[0, 'Hamlet'], [20, 'Village'], [75, 'Town'], [300, 'City'], [1500, 'Metropolis']];
 
-module.exports = { NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
+module.exports = { LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
   SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };

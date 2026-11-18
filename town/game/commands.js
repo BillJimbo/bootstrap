@@ -197,8 +197,20 @@ const findCloth = w => { w = norm(w); return Object.keys(D.CLOTHES).find(k => k 
 // What each place sells, besides Finch's: Rosie's counter and Sal's oil shelf.
 const SHOPS = { diner: 'Rosie\'s counter', sals: 'Sal\'s shelf' };
 const soldAt = g => D.GOODS[g].at || 'store';
+// Player bars sell six-packs to players, from the bar's beer stock. The bar's price setting sets the price.
+const SIXPACK = { low: 8, normal: 10, high: 13 }, SIX_KEG = .2; // a six-pack uses a fifth of a keg
+const barHere = p => { const l = M.lot(p.st.room); return l && l.building && l.building.bp === 'bar' && l.building.owner ? (H.bdata(l), l) : null; };
+function buySixpack(p, q) {
+  const l = barHere(p), b = l.building, each = SIXPACK[b.price] || 10, n = Math.max(1, Math.min(20, q === Infinity ? Math.floor(p.st.cash / each) : q));
+  if (b.stock < SIX_KEG * n) { out(p, C('y', `${esc(b.name)} ${b.stock < SIX_KEG ? 'is out of beer' : `only has enough beer for ${Math.floor(b.stock / SIX_KEG)}`}.`)); return; }
+  if (p.st.cash < each * n) { out(p, C('y', `${n > 1 ? n + ' six-packs cost' : 'A six-pack costs'} ${money(each * n)}. You have ${money(p.st.cash)}.`)); return; }
+  p.st.cash -= each * n; b.stock -= SIX_KEG * n; b.day.rev += each * n; p.st.inv['six-pack'] = (p.st.inv['six-pack'] || 0) + n; p.dirty = true;
+  const owner = G.players.get(b.owner); if (owner && owner !== p) { owner.st.cash += each * n; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + each * n; }
+  out(p, `The bartender slides ${n > 1 ? n + ' six-packs' : 'a six-pack'} across the bar. ${$$(each * n)} ${C('d', `(${p.st.inv['six-pack']} total; a good gift for some folks)`)}`);
+}
 function cmdShop(p) {
   const r = p.st.room;
+  if (barHere(p)) { const b = barHere(p).building; out(p, C('Y', esc(b.name))); out(p, `    ${'six-pack'.padEnd(14)} ${C(b.stock >= SIX_KEG ? 'Y' : 'R', (b.stock >= SIX_KEG ? money(SIXPACK[b.price] || 10) : 'out of beer').padEnd(9))}${C('d', ' (buy beer)')}`); return; }
   if (SHOPS[r]) {
     out(p, C('Y', SHOPS[r]) + C('d', '   (buy <n> <item>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
     for (const [k, g] of Object.entries(D.GOODS)) if (g.p && soldAt(k) === r) out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p).padEnd(8))} per ${g.unit}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
@@ -222,6 +234,7 @@ function cmdShop(p) {
 function cmdBuy(p, args) {
   if (/^lot\b/i.test(args.trim())) return cmdBuyLot(p, args.trim().replace(/^lot\s*/i, ''));
   if (/^(the )?bank$/i.test(args.trim())) return require('./bank').cmdBuyBank(p);
+  if (barHere(p) && /^(\d+\s+)?(beers?|six-?packs?|drinks?)$/i.test(args.trim())) return buySixpack(p, parseQty(args).q);
   const st = p.st;
   if (st.room !== 'store' && !SHOPS[st.room]) { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}, Rosie's Diner or Sal's${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
@@ -350,12 +363,14 @@ function cmdBuyLot(p, w) {
   if (!l) { out(p, 'There\'s no lot with that number.'); return; }
   if (l.owner) { out(p, l.owner === p.name ? 'You already own that lot.' : `Lot ${l.n} belongs to ${esc(displayOf(l.owner))}.`); return; }
   const mine = Object.values(G.world.lots).filter(x => x.owner === p.name).length, useLoan = /\bmortgage\b/i.test(String(w)), fore = l.foreclosed;
-  const cap = R.maxLots(st);
+  const cap = R.maxLots(st), today = W.dayNum();
+  if (D.LOTS_PER_DAY && (st.lotDay || {}).day === today && st.lotDay.n >= D.LOTS_PER_DAY) { out(p, `Mayor Briggs shakes her head. "One lot per person per day while we get the town going. Come back tomorrow!" ${C('d', `(resets at midnight, in ${fmtT(W.secsToMidnight())})`)}`); return; }
   if (mine >= cap) { out(p, `Mayor Briggs shakes her head. "${cap} lots per person while the town is this small. Leave some for the next folks off the highway."`); return; }
   const price = fore ? fore : Math.round(W.lotPrice() * R.lotMult(st));
   if (useLoan) { if (!require('./bank').mortgage(p, price)) return; st.cash += price; } // the bank pays; mortgage() took the down payment
   if (st.cash < price) { out(p, C('y', `Lot ${l.n} costs ${money(price)}. You have ${money(st.cash)}.${price > st.cash * 1.2 ? C('d', ` (buy lot ${l.n} mortgage: 20% down, the bank lends the rest)`) : ''}`)); return; }
   st.cash -= price; l.owner = p.name; l.paid = price; G.world.treasury += price; p.dirty = true;
+  st.lotDay = { day: today, n: ((st.lotDay || {}).day === today ? st.lotDay.n : 0) + 1 };
   if (fore) { delete l.foreclosed; if (l.building) l.building.owner = p.name; out(p, C('G', `You buy the foreclosed property${l.building ? `, ${esc(l.building.name)} and all` : ''}.`)); }
   else G.world.lotsSold++;
   out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n} on ${M.STREETS[l.street].n} is yours.`) + ` ${$$(price)}`);
