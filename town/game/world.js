@@ -43,9 +43,9 @@ const levelFor = pop => { let i = 0; TOWN_LEVELS.forEach(([n], k) => { if (pop >
 function townLevel() { return TOWN_LEVELS[Math.max(G.world.level || 0, levelFor(population()))][1]; }
 const levelName = i => TOWN_LEVELS[i][1];
 const LEVEL_LINES = [null,
-  'Bootstrap is a VILLAGE now! Mayor Briggs has zoned Pine Street for homes and Mill Road for industry. A sawmill and a market can be built.',
-  'Bootstrap is a TOWN now! Cannery Row and Elm Street are open. Apartments, restaurants, a theater, and maybe even a new cannery.',
-  'Bootstrap is a CITY now! Ridge Road is zoned, with lots overlooking the whole town.',
+  'Bootstrap is a VILLAGE now! Mayor Briggs opened Pine Street for homes and Mill Road for industry, and Creek Road runs further north. A sawmill and a market can be built.',
+  'Bootstrap is a TOWN now! Main Street runs east to the 300 block, Pine Street keeps going, and Cannery Row is open. Apartments, restaurants, a theater, and maybe even a new cannery.',
+  'Bootstrap is a CITY now! Main Street reaches the 400 block, and Ridge Road climbs above the whole town.',
   'Bootstrap is a METROPOLIS. Nobody saw this coming, least of all Old Pete.'];
 function checkLevel() {
   const w = G.world, want = levelFor(population());
@@ -54,16 +54,22 @@ function checkLevel() {
   while ((w.level || 0) < want) {
     w.level = (w.level || 0) + 1;
     zoneLots(w);
-    const streets = Object.keys(STREETS).filter(k => streetLvl(k) === w.level).map(k => STREETS[k].n);
+    // new blocks: a street that already had blocks was extended; otherwise it's a new street
+    const blocks = Object.keys(STREETS).filter(k => streetLvl(k) === w.level), streets = [];
+    for (const k of blocks) { const S = STREETS[k], older = Object.values(STREETS).some(o => o.st === S.st && (o.lvl || 0) < w.level);
+      const line = older ? `${S.n} extended to the ${S.no} block` : `${S.n} opened`; if (!streets.includes(line)) streets.push(line); }
     townLog(`Bootstrap became a ${levelName(w.level)}${streets.length ? `; ${streets.join(' and ')} zoned` : ''}.`);
     news(`*** ${LEVEL_LINES[w.level] || `Bootstrap is a ${levelName(w.level)} now!`} ***`);
-    for (const p of G.players.values()) H.notice(p.name, `Bootstrap grew into a ${levelName(w.level)}.${streets.length ? ` New streets: ${streets.join(', ')}. New lots are for sale at Town Hall.` : ''}`);
+    for (const p of G.players.values()) H.notice(p.name, `Bootstrap grew into a ${levelName(w.level)}.${streets.length ? ` ${streets.join('; ')}. New lots are for sale at Town Hall.` : ''}`);
   }
 }
 function nextLevel() { const p = population(); return TOWN_LEVELS.find(([n]) => n > p) || null; }
+const KIND_PRICE = { main: 1.25, highway: 1.1, local: .9, industrial: .9 };
+// Today's price for a particular lot: the base lot price, adjusted for what kind of street it's on.
+function lotPriceAt(l) { return Math.round(lotPrice() * (KIND_PRICE[STREETS[l.street].kind] || 1)); }
 function lotPrice() { return Math.round(LOT_BASE * Math.pow(LOT_GROWTH, G.world.lotsSold)); }
 function townLog(text) { const w = G.world; w.log.push({ t: w.t, text }); if (w.log.length > 30) w.log.shift(); }
 
 function tickWorld(dt) { G.world.t += dt; require('./people').tickPeople(dt); }
 
-module.exports = { TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };
+module.exports = { lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };

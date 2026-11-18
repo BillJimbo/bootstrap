@@ -26,15 +26,15 @@ function lotDesc(p, l) {
   if (l.site) { const K = require('./contract'), cl = K.siteLine(l); return `A construction site: a ${B.n.toLowerCase()} taking shape. ${C('w', Math.floor(l.site.prog / l.site.need * 100) + '% done.')}${K.canBuildOn(p, l) ? C('d', ' Type build to keep working.') : ''}${l.owner === p.name && !l.site.contract ? C('d', ' (contract <yard> hires a crew; allow <player> lets a friend help)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''}${cl ? ' ' + cl : ''}`; }
   if (l.owner === p.name) return `An empty lot with fresh survey stakes. ${C('G', 'It\'s yours.')} ${C('d', 'blueprints shows what you can build; build <blueprint> starts it.'.replace('<blueprint>', '&lt;blueprint&gt;'))}`;
   if (l.owner) return `An empty lot with fresh survey stakes. A sign says PRIVATE PROPERTY: ${esc(displayOf(l.owner).toUpperCase())}.`;
-  return `Weeds, a few wildflowers and a rusted FOR SALE sign. ${C('d', `Buy it at Town Hall for ${money(W.lotPrice())}.`)}`;
+  return `Weeds, a few wildflowers and a rusted FOR SALE sign. ${C('d', `Buy it at Town Hall for ${money(W.lotPriceAt(l))}.`)}`;
 }
 function look(p) {
   const st = p.st, r = st.room, street = M.isStreet(r), l = M.lot(r);
-  out(p, C('C', rn(r)) + C('d', street ? '' : '  ·  ' + M.STREETS[M.streetOf(r)].n));
+  out(p, C('C', rn(r)) + C('d', street ? `  ·  ${M.STREETS[r].kind === 'highway' ? 'highway' : M.STREETS[r].kind === 'main' ? 'main street' : M.STREETS[r].kind === 'industrial' ? 'industrial road' : 'local street'}` : '  ·  ' + (M.addrOf(r) || M.STREETS[M.streetOf(r)].n)));
   out(p, street ? M.STREETS[r].d.replace('{pop}', W.population()) : M.PLACES[r] ? M.PLACES[r].d : lotDesc(p, l));
   if (street) {
     const here = M.placesOn(r);
-    if (here.length) out(p, C('d', 'Here: ') + here.map(k => A(`enter ${M.lot(k) ? 'lot ' + M.lot(k).n : M.PLACES[k].short.split(' ')[0]}`, rn(k), M.lot(k) && !M.lot(k).building && !M.lot(k).site ? 'd' : 'w')).join(C('d', ', ')) + C('d', '  (enter <place>)'.replace('<place>', '&lt;place&gt;')));
+    if (here.length) out(p, C('d', 'Here: ') + here.sort((a, b) => ((M.PLACES[a] || {}).addr || M.LOT_ADDR[a] || 0) - ((M.PLACES[b] || {}).addr || M.LOT_ADDR[b] || 0)).map(k => A(`enter ${M.lot(k) ? 'lot ' + M.lot(k).n : M.PLACES[k].short.split(' ')[0]}`, rn(k), M.lot(k) && !M.lot(k).building && !M.lot(k).site ? 'd' : 'w') + C('d', ` (${(M.PLACES[k] || {}).addr || M.LOT_ADDR[k]})`)).join(C('d', ', ')) + C('d', '  (enter <place>)'.replace('<place>', '&lt;place&gt;')));
   }
   const things = M.PLACES[r] && M.PLACES[r].things;
   if (things) out(p, C('d', 'You notice: ') + Object.keys(things).map(t => A('look ' + t, t)).join(', ') + C('d', '  (look <thing>)'.replace('<thing>', '&lt;thing&gt;')));
@@ -55,8 +55,8 @@ function look(p) {
   if (r === 'townhall') out(p, C('m', '» ') + `${C('w', 'lots')} shows every lot; ${C('w', 'town')} shows how Bootstrap is doing`);
   if (street) {
     const nb = M.neighbors(r);
-    out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${A(d, M.DIRS[d][2])} ${C('d', '(' + M.STREETS[k].n + ')')}`).join(', '));
-  } else out(p, C('g', 'Exit: ') + `${A('out', 'out')} ${C('d', '(' + M.STREETS[M.streetOf(r)].n + ')')}`);
+    out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${A(d, M.DIRS[d][2])} ${C('d', '(' + (M.STREETS[k].st === M.STREETS[r].st ? `${M.STREETS[k].no} block` : `${M.STREETS[k].n}, ${M.STREETS[k].no} block`) + ')')}`).join(', '));
+  } else out(p, C('g', 'Exit: ') + `${A('out', 'out')} ${C('d', '(' + rn(M.streetOf(r)) + ')')}`);
 }
 function lookAt(p, w) {
   const t = norm(w), st = p.st;
@@ -119,27 +119,36 @@ function cmdGoto(p, w) {
   if (!r) { out(p, `You don't know any place called "${esc(w)}". (map)`); return; }
   startTravel(p, r);
 }
+// The map: each street drawn as a line of blocks (═ for the highway and Main Street, ─ for the rest),
+// with intersections where streets cross. You're the *.
 function cmdMap(p) {
   const S = Object.fromEntries(M.openStreets().map(k => [k, M.STREETS[k]])), xs = Object.values(S).map(s => s.x), ys = Object.values(S).map(s => s.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), here = M.streetOf(p.st.room);
-  out(p, C('C', `Bootstrap`) + C('d', `  (${W.townLevel()}, population ${W.population()})   * = you`));
-  const CELL = 12, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
+  out(p, C('C', 'Bootstrap') + C('d', `  (${W.townLevel()}, population ${W.population()})   * = you`));
+  const CELL = 14, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
+  const big = k => S[k].kind === 'highway' || S[k].kind === 'main';
   for (let y = minY; y <= maxY; y++) {
     let row = '', link = '';
     for (let x = minX; x <= maxX; x++) {
       const k = at(x, y);
       if (!k) { row += ' '.repeat(CELL); link += ' '.repeat(CELL); continue; }
-      const cell = `[${S[k].ab}${k === here ? '*' : ''}]`;
-      const joint = at(x + 1, y) ? '-'.repeat(CELL - cell.length) : ' '.repeat(CELL - cell.length);
-      row += C(k === here ? 'Y' : 'w', esc(cell)) + C('d', joint);
-      link += (at(x, y + 1) ? '    |' : '     ').padEnd(CELL, ' ');
+      const label = `${S[k].ab} ${S[k].no}${k === here ? '*' : ''}`, r = at(x + 1, y), d = at(x, y + 1);
+      const east = r && M.linked(k, r) ? (big(k) && big(r) ? '═' : '─') : ' ';
+      row += C(k === here ? 'Y' : big(k) ? 'w' : 'c', esc(label)) + C('d', east.repeat(CELL - label.length));
+      link += (d && M.linked(k, d) ? (big(k) && big(d) ? '  ║' : '  │') : '   ').padEnd(CELL, ' ');
     }
     out(p, '  ' + row);
     if (y < maxY) out(p, '  ' + C('d', link));
   }
   out(p, '');
-  for (const [k, s] of Object.entries(S)) out(p, `  ${C(k === here ? 'Y' : 'w', s.n.padEnd(18))} ${C('d', M.placesOn(k).map(rn).join(', ') || 'nothing yet')}`);
-  out(p, C('d', '  goto <place> walks you anywhere. Walking takes 10 seconds a block.'.replace('<place>', '&lt;place&gt;')));
+  const byStreet = {};
+  for (const k of Object.keys(S).sort((a, b) => S[a].no - S[b].no)) (byStreet[S[k].st] = byStreet[S[k].st] || []).push(k);
+  for (const [st, ks] of Object.entries(byStreet)) {
+    const places = ks.flatMap(k => M.placesOn(k).filter(id => M.PLACES[id] || (M.lot(id) && (M.lot(id).building || M.lot(id).site))).map(id => `${rn(id)} (${M.addrOf(id).split(' ')[0]})`));
+    const free = ks.reduce((a, k) => a + M.placesOn(k).filter(id => M.lot(id) && !M.lot(id).owner).length, 0);
+    out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', M.STREET_INFO[st].n.padEnd(13))} ${C('d', `${ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`}`.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
+  }
+  out(p, C('d', '  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block.'.replace('<place or address>', '&lt;place or address&gt;')));
 }
 
 // ---------- work ----------
@@ -348,10 +357,10 @@ function cmdWardrobe(p) {
 
 // ---------- lots and building ----------
 function cmdLots(p) {
-  out(p, C('C', 'The plat map of Bootstrap') + C('d', `   (next lot: ${money(W.lotPrice())} at Town Hall; buy lot <n>)`.replace('<n>', '&lt;n&gt;')));
+  out(p, C('C', 'The plat map of Bootstrap') + C('d', '   (buy lot <n> at Town Hall; Main Street costs more, quiet and industrial roads less)'.replace('<n>', '&lt;n&gt;')));
   for (const l of Object.values(G.world.lots).sort((a, b) => a.n - b.n)) {
     const status = l.foreclosed && !l.owner ? C('y', `${esc(l.building ? l.building.name : 'empty')}: foreclosed, for sale at ${money(l.foreclosed)}`) : l.building ? C('w', esc(l.building.name)) : l.site ? C('y', `${D.BLUEPRINTS[l.site.bp].n} under construction, ${Math.floor(l.site.prog / l.site.need * 100)}%`) : l.owner ? C('d', 'empty') : C('G', 'for sale');
-    out(p, `  Lot ${String(l.n).padEnd(3)} ${M.STREETS[l.street].n.padEnd(18)} ${(l.owner ? esc(displayOf(l.owner)) : '').padEnd(14)} ${status}`);
+    out(p, `  Lot ${String(l.n).padEnd(3)} ${(M.LOT_ADDR[l.id] + ' ' + M.STREETS[l.street].n).padEnd(22)} ${(l.owner ? esc(displayOf(l.owner)) : C('Y', money(W.lotPriceAt(l)))).padEnd(14)} ${status}`);
   }
 }
 function cmdBuyLot(p, w) {
@@ -366,18 +375,18 @@ function cmdBuyLot(p, w) {
   const cap = R.maxLots(st), today = W.dayNum();
   if (D.LOTS_PER_DAY && (st.lotDay || {}).day === today && st.lotDay.n >= D.LOTS_PER_DAY) { out(p, `Mayor Briggs shakes her head. "${D.LOTS_PER_DAY === 1 ? 'One lot' : D.LOTS_PER_DAY + ' lots'} per person per day while we get the town going. Come back tomorrow!" ${C('d', `(resets at midnight, in ${fmtT(W.secsToMidnight())})`)}`); return; }
   if (mine >= cap) { out(p, `Mayor Briggs shakes her head. "${cap} lots per person while the town is this small. Leave some for the next folks off the highway."`); return; }
-  const price = fore ? fore : Math.round(W.lotPrice() * R.lotMult(st));
+  const price = fore ? fore : Math.round(W.lotPriceAt(l) * R.lotMult(st));
   if (useLoan) { if (!require('./bank').mortgage(p, price)) return; st.cash += price; } // the bank pays; mortgage() took the down payment
   if (st.cash < price) { out(p, C('y', `Lot ${l.n} costs ${money(price)}. You have ${money(st.cash)}.${price > st.cash * 1.2 ? C('d', ` (buy lot ${l.n} mortgage: 20% down, the bank lends the rest)`) : ''}`)); return; }
   st.cash -= price; l.owner = p.name; l.paid = price; G.world.treasury += price; p.dirty = true;
   st.lotDay = { day: today, n: ((st.lotDay || {}).day === today ? st.lotDay.n : 0) + 1 };
   if (fore) { delete l.foreclosed; if (l.building) l.building.owner = p.name; out(p, C('G', `You buy the foreclosed property${l.building ? `, ${esc(l.building.name)} and all` : ''}.`)); }
   else G.world.lotsSold++;
-  out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n} on ${M.STREETS[l.street].n} is yours.`) + ` ${$$(price)}`);
+  out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n}, ${M.addrOf(l.id)}, is yours.`) + ` ${$$(price)}`);
   out(p, `Mayor Briggs says, "We're keeping land cheap to encourage growth. Build something people need!"${useLoan ? ' And congratulations on your first mortgage.' : ''}`);
   out(p, C('d', `Property tax is ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of what the property is worth, per day (${money(P.taxPerDay(l))} now; more once you build on it, and as land prices rise). It goes to the town. Go look at it: goto lot ${l.n}. Then blueprints.`));
   W.townLog(`${p.display} bought lot ${l.n} on ${M.STREETS[l.street].n}.`);
-  news(`${esc(p.display)} bought lot ${l.n} on ${M.STREETS[l.street].n}. The next lot costs ${money(W.lotPrice())}.`);
+  news(`${esc(p.display)} bought lot ${l.n}, ${M.addrOf(l.id)}. Land prices just went up again.`);
 }
 function cmdBlueprints(p) {
   const st = p.st;

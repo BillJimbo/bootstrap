@@ -295,7 +295,7 @@ function buildingValue(l) {
   const up = l.building.up || 0;
   return mats + B.work * WORK_VALUE + 250 * up * (up + 1) / 2 + 30 * D.GOODS.lumber.p * up * (up + 1) / 2;
 }
-function propertyValue(l) { return Math.max(l.paid || 0, require('./world').lotPrice()) + buildingValue(l); }
+function propertyValue(l) { return Math.max(l.paid || 0, require('./world').lotPriceAt(l)) + buildingValue(l); }
 const taxPerDay = l => { const o = G.players.get(l.owner); return propertyValue(l) * D.LOT_TAX_DAY * (o ? R.taxMult(o.st) : 1); };
 function netWorth(p) {
   const st = p.st;

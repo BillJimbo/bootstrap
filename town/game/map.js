@@ -3,63 +3,86 @@
 const { G, displayOf } = require('./state');
 const { norm } = require('./util');
 
-const STREETS = {
-  route9:  { n: 'Route 9', ab: 'Route 9', x: 0, y: 1,
-    d: 'Two lanes of cracked asphalt cut through the pines. Trucks blow past without slowing down. A faded sign reads WELCOME TO BOOTSTRAP, POP. {pop}.' },
-  mainw:   { n: 'Main Street', ab: 'Main St', x: 1, y: 1,
-    d: 'The old heart of town: a few brick storefronts, a traffic light that only blinks yellow, and a bench where Old Pete holds court.' },
-  maine:   { n: 'East Main Street', ab: 'E Main', x: 2, y: 1,
-    d: 'Main Street runs out of buildings here. Town Hall stands alone among empty lots, their FOR SALE signs gone gray in the sun.' },
-  creekrd: { n: 'Creek Road', ab: 'Creek Rd', x: 1, y: 0,
-    d: 'A gravel road heading north into the trees, toward the sound of running water. A few overgrown lots wait for someone with ambition.' },
-  // Zoned as the town grows: lvl is the town level that opens them (1 Village, 2 Town, 3 City).
-  pine:    { n: 'Pine Street', ab: 'Pine St', x: 2, y: 0, lvl: 1,
-    d: 'A fresh-graded street of red dirt and survey stakes, lined with tall pines. The mayor calls it "the new neighborhood."' },
-  millrd:  { n: 'Mill Road', ab: 'Mill Rd', x: 1, y: 2, lvl: 1,
-    d: 'A wide gravel road south of Main Street, zoned for industry. The old sawmill foundation is still here, waiting for someone with a plan.' },
-  canrow:  { n: 'Cannery Row', ab: 'Cannery', x: 2, y: 2, lvl: 2,
-    d: 'The burned-out shell of the Bootstrap Canning Co. looms over cracked loading docks. Zoned for industry, if anyone dares.' },
-  elm:     { n: 'Elm Street', ab: 'Elm St', x: 3, y: 1, lvl: 2,
-    d: 'Main Street keeps going east now: new sidewalks, young elm trees and lots with a view of the ridge.' },
-  ridge:   { n: 'Ridge Road', ab: 'Ridge Rd', x: 3, y: 0, lvl: 3,
-    d: 'A winding road up the ridge with the whole town spread out below. The lots up here cost a fortune.' },
+// The town's streets. Each entry is one BLOCK of a street (a room you walk through): st is the street it belongs
+// to, no its block number (100, 200...), x/y where it sits on the map. Blocks link to the next block along the
+// street and to cross streets at intersections (LINKS below). lvl: the town level that opens it (zoning).
+// kind: highway (arterial), main (the town's spine), local (homes), industrial.
+const STREET_INFO = {
+  route9: { n: 'Route 9', ab: 'Route 9', kind: 'highway' },
+  main:   { n: 'Main Street', ab: 'Main St', kind: 'main' },
+  creek:  { n: 'Creek Road', ab: 'Creek Rd', kind: 'local' },
+  pine:   { n: 'Pine Street', ab: 'Pine St', kind: 'local' },
+  mill:   { n: 'Mill Road', ab: 'Mill Rd', kind: 'industrial' },
+  cannery:{ n: 'Cannery Row', ab: 'Cannery', kind: 'industrial' },
+  ridge:  { n: 'Ridge Road', ab: 'Ridge Rd', kind: 'local' },
 };
+const B = (st, no, x, y, d, lvl) => ({ st, no, x, y, lvl: lvl || 0, d, n: STREET_INFO[st].n, ab: STREET_INFO[st].ab, kind: STREET_INFO[st].kind });
+const STREETS = {
+  route9:   B('route9', 100, 0, 2, 'Two lanes of cracked asphalt cut through the pines. Trucks blow past without slowing down. A faded sign reads WELCOME TO BOOTSTRAP, POP. {pop}.'),
+  route9s:  B('route9', 200, 0, 3, 'Route 9 runs south through the pines toward the interstate, forty miles off. A billboard for a diner that closed in 1991.'),
+  mainw:    B('main', 100, 1, 2, 'The old heart of town: a few brick storefronts, a traffic light that only blinks yellow, and a bench where Old Pete holds court.'),
+  maine:    B('main', 200, 2, 2, 'Main Street\'s second block. Town Hall and the bank stand among empty lots, their FOR SALE signs gone gray in the sun.'),
+  elm:      B('main', 300, 3, 2, 'Main Street keeps going east: new sidewalks, young elm trees and lots with a view of the ridge.', 2),
+  main4:    B('main', 400, 4, 2, 'The far end of Main Street, where the sidewalk gives way to gravel and the town is still deciding what to be.', 3),
+  creekrd:  B('creek', 100, 1, 1, 'A gravel road heading north into the trees, toward the sound of running water. A few overgrown lots wait for someone with ambition.'),
+  creekrd2: B('creek', 200, 1, 0, 'Creek Road narrows to one lane past the creek. Old homesteads, apple trees gone wild, and room for a few more cabins.', 1),
+  pine:     B('pine', 100, 2, 1, 'A fresh-graded street of red dirt and survey stakes running north from Main, lined with tall pines. The mayor calls it "the new neighborhood."', 1),
+  pine2:    B('pine', 200, 2, 0, 'Pine Street ends in a gravel turnaround. Quiet, shady, and a long walk to anywhere, which is the point.', 2),
+  millrd:   B('mill', 100, 1, 3, 'A wide gravel road running south from Main Street, zoned for industry. The old sawmill foundation is still here, waiting for someone with a plan.', 1),
+  canrow:   B('cannery', 100, 2, 3, 'The burned-out shell of the Bootstrap Canning Co. looms over cracked loading docks. Zoned for industry, if anyone dares.', 2),
+  ridge:    B('ridge', 100, 3, 1, 'A winding road up the ridge with the whole town spread out below. The lots up here cost a fortune.', 3),
+};
+// Which blocks connect, and in which direction (the reverse is added automatically).
+const LINKS = [
+  ['route9', 's', 'route9s'], ['route9', 'e', 'mainw'],
+  ['mainw', 'e', 'maine'], ['maine', 'e', 'elm'], ['elm', 'e', 'main4'],
+  ['mainw', 'n', 'creekrd'], ['creekrd', 'n', 'creekrd2'],
+  ['maine', 'n', 'pine'], ['pine', 'n', 'pine2'],
+  ['mainw', 's', 'millrd'], ['millrd', 'e', 'canrow'], ['maine', 's', 'canrow'],
+  ['elm', 'n', 'ridge'],
+];
+
 
 const PLACES = {
-  sals: { n: "Sal's Gas & Garage", street: 'route9', short: 'sals garage gas station',
+  sals: { addr: 110, n: "Sal's Gas & Garage", street: 'route9', short: 'sals garage gas station',
     d: 'Two pumps, a one-bay garage and a hand-painted sign: SAL\'S GAS & REPAIRS — NO CREDIT. A radio plays a ballgame nobody is winning.',
     things: { pumps: 'Old mechanical pumps. The numbers roll over with a satisfying clunk.', radio: 'The home team is down nine runs in the third. Sal turns it up anyway.' } },
-  motel: { n: 'Route 9 Motel', street: 'route9', short: 'motel',
+  motel: { addr: 130, n: 'Route 9 Motel', street: 'route9', short: 'motel',
     d: 'Six rooms, one ice machine and a VACANCY sign with a burned-out V. Dale watches a tiny TV behind the desk. Rooms are $10 a day; showers are $3.',
     things: { sign: 'ACANCY. Dale says he\'ll fix it when somebody complains. Nobody has.', tv: 'A game show. Dale knows all the answers and says them a beat too late.' } },
-  diner: { n: "Rosie's Diner", street: 'mainw', short: 'rosies diner',
+  diner: { addr: 110, n: "Rosie's Diner", street: 'mainw', short: 'rosies diner',
     d: 'Chrome stools, red booths patched with tape, and the smell of bacon soaked into the walls. A sign in the window: DISHWASHER WANTED. MUST BE CLEAN.',
     things: { sign: 'DISHWASHER WANTED. MUST BE CLEAN. Underlined twice.', booths: 'Somebody carved R + S into one of the tables a long time ago.' } },
-  store: { n: "Finch's General Store", street: 'mainw', short: 'finchs general store',
+  store: { addr: 125, n: "Finch's General Store", street: 'mainw', short: 'finchs general store',
     d: 'Shelves of everything: canned beans, fishing line, work boots, and lumber stacked out back. Mabel Finch has run it for forty years and remembers every debt.',
     things: { lumber: 'Pine boards, stacked and stickered out back. Six dollars apiece.', shelves: 'Beans, bullets, bait and birthday cards, in no particular order.' } },
-  bank: { n: 'Bootstrap Savings & Loan', street: 'maine', short: 'bank savings loan',
+  bank: { addr: 210, n: 'Bootstrap Savings & Loan', street: 'maine', short: 'bank savings loan',
     d: 'Marble floors, a brass teller cage and a vault door that has been painted shut since 1974. A sign on the counter: SAVINGS, LOANS, MORTGAGES.',
     things: { vault: 'The vault door says HALVORSEN SAFE CO. 1923. The teller says it opens. The teller is lying.', sign: 'SAVINGS 0.2% A DAY. LOANS 1% A DAY. ASK ABOUT MORTGAGES.' } },
-  townhall: { n: 'Town Hall', street: 'maine', short: 'town hall',
+  townhall: { addr: 220, n: 'Town Hall', street: 'maine', short: 'town hall',
     d: 'A two-story brick building far too grand for a town this size, built when the cannery was booming. A plat map of every lot in town hangs on the wall.',
     things: { map: 'The plat map shows every lot in town, who owns it and what\'s on it. (lots)', plaque: 'BOOTSTRAP, FOUNDED 1911. "WE PULL OUR OWN WEIGHT."' } },
-  creek: { n: 'Willow Creek', street: 'creekrd', short: 'willow creek', outdoor: true,
+  creek: { addr: 110, n: 'Willow Creek', street: 'creekrd', short: 'willow creek', outdoor: true,
     d: 'Cold, clear water runs over smooth stones. Fallen pines lie everywhere, and the fishing is honest. People camp here for free.',
     things: { water: 'Cold enough to make you gasp. Not exactly a shower.', pines: 'Plenty of deadfall. Chop it into lumber and you\'ll never pay for a board again.' } },
 };
 
 // Lots start empty; the world keeps who owns them and what's on them.
 const LOTS = [
-  { id: 'lot1', n: 1, street: 'mainw' }, { id: 'lot2', n: 2, street: 'mainw' },
-  { id: 'lot3', n: 3, street: 'maine' }, { id: 'lot4', n: 4, street: 'maine' }, { id: 'lot5', n: 5, street: 'maine' },
-  { id: 'lot6', n: 6, street: 'creekrd' }, { id: 'lot7', n: 7, street: 'creekrd' }, { id: 'lot8', n: 8, street: 'creekrd' },
-  { id: 'lot9', n: 9, street: 'pine' }, { id: 'lot10', n: 10, street: 'pine' }, { id: 'lot11', n: 11, street: 'pine' },
-  { id: 'lot12', n: 12, street: 'millrd' }, { id: 'lot13', n: 13, street: 'millrd' },
-  { id: 'lot14', n: 14, street: 'canrow' }, { id: 'lot15', n: 15, street: 'canrow' }, { id: 'lot16', n: 16, street: 'canrow' },
-  { id: 'lot17', n: 17, street: 'elm' }, { id: 'lot18', n: 18, street: 'elm' }, { id: 'lot19', n: 19, street: 'elm' },
-  { id: 'lot20', n: 20, street: 'ridge' }, { id: 'lot21', n: 21, street: 'ridge' }, { id: 'lot22', n: 22, street: 'ridge' },
+  { id: 'lot1', n: 1, street: 'mainw', addr: 140 }, { id: 'lot2', n: 2, street: 'mainw', addr: 160 },
+  { id: 'lot3', n: 3, street: 'maine', addr: 240 }, { id: 'lot4', n: 4, street: 'maine', addr: 260 }, { id: 'lot5', n: 5, street: 'maine', addr: 280 },
+  { id: 'lot6', n: 6, street: 'creekrd', addr: 130 }, { id: 'lot7', n: 7, street: 'creekrd', addr: 150 }, { id: 'lot8', n: 8, street: 'creekrd', addr: 170 },
+  { id: 'lot9', n: 9, street: 'pine', addr: 110 }, { id: 'lot10', n: 10, street: 'pine', addr: 130 }, { id: 'lot11', n: 11, street: 'pine', addr: 150 },
+  { id: 'lot12', n: 12, street: 'millrd', addr: 120 }, { id: 'lot13', n: 13, street: 'millrd', addr: 160 },
+  { id: 'lot14', n: 14, street: 'canrow', addr: 110 }, { id: 'lot15', n: 15, street: 'canrow', addr: 140 }, { id: 'lot16', n: 16, street: 'canrow', addr: 170 },
+  { id: 'lot17', n: 17, street: 'elm', addr: 310 }, { id: 'lot18', n: 18, street: 'elm', addr: 340 }, { id: 'lot19', n: 19, street: 'elm', addr: 370 },
+  { id: 'lot20', n: 20, street: 'ridge', addr: 110 }, { id: 'lot21', n: 21, street: 'ridge', addr: 140 }, { id: 'lot22', n: 22, street: 'ridge', addr: 170 },
+  { id: 'lot23', n: 23, street: 'creekrd2', addr: 220 }, { id: 'lot24', n: 24, street: 'creekrd2', addr: 260 },
+  { id: 'lot25', n: 25, street: 'pine2', addr: 220 }, { id: 'lot26', n: 26, street: 'pine2', addr: 250 },
+  { id: 'lot27', n: 27, street: 'main4', addr: 420 }, { id: 'lot28', n: 28, street: 'main4', addr: 460 },
 ];
+const LOT_ADDR = Object.fromEntries(LOTS.map(l => [l.id, l.addr]));
+
 
 // A street exists once the town is big enough to have zoned it.
 const zoned = id => !!STREETS[id] && (STREETS[id].lvl || 0) <= ((G.world && G.world.level) || 0);
@@ -72,19 +95,28 @@ function lotName(l) {
   if (l.building) return l.building.name;
   if (l.site) return `${displayOf(l.owner)}'s construction site (lot ${l.n})`;
   if (l.owner) return `Lot ${l.n}, owned by ${displayOf(l.owner)}`;
-  return `Lot ${l.n} (for sale)`;
+  return `Lot ${l.n}, for sale`;
 }
-function roomName(id) { return STREETS[id] ? STREETS[id].n : PLACES[id] ? PLACES[id].n : lot(id) ? lotName(lot(id)) : id; }
+function roomName(id) { return STREETS[id] ? blockName(id) : PLACES[id] ? PLACES[id].n : lot(id) ? lotName(lot(id)) : id; }
 function placesOn(street) { return [...Object.keys(PLACES).filter(k => PLACES[k].street === street), ...Object.keys(G.world.lots).filter(k => lot(k).street === street)]; }
 
 const DIRS = { n: [0, -1, 'north'], s: [0, 1, 'south'], e: [1, 0, 'east'], w: [-1, 0, 'west'] };
+const OPP = { n: 's', s: 'n', e: 'w', w: 'e' };
+const GRAPH = {};
+for (const [a, d, b] of LINKS) { (GRAPH[a] = GRAPH[a] || {})[d] = b; (GRAPH[b] = GRAPH[b] || {})[OPP[d]] = a; }
+// Blocks you can walk to from here (only ones the town has zoned).
 function neighbors(street) {
-  const s = STREETS[street], res = {};
-  for (const [d, [dx, dy]] of Object.entries(DIRS)) {
-    const k = openStreets().find(k => STREETS[k].x === s.x + dx && STREETS[k].y === s.y + dy);
-    if (k) res[d] = k;
-  }
+  const res = {};
+  for (const [d, k] of Object.entries(GRAPH[street] || {})) if (zoned(k)) res[d] = k;
   return res;
+}
+const linked = (a, b) => Object.values(GRAPH[a] || {}).includes(b);
+// "Main Street, 200 block" for a block; addresses like "210 Main Street" for places and lots.
+const blockName = id => `${STREETS[id].n}, ${STREETS[id].no} block`;
+function addrOf(id) {
+  const st = streetOf(id); if (!st || STREETS[id]) return null;
+  const n = PLACES[id] ? PLACES[id].addr : LOT_ADDR[id];
+  return n ? `${n} ${STREETS[st].n}` : null;
 }
 function streetPath(from, to) { // streets to walk through, not counting the start
   if (from === to) return [];
@@ -102,8 +134,15 @@ function findRoom(w) {
   if (!t) return null;
   const m = t.match(/^(?:lot )?(\d+)$/);
   if (m) { const l = Object.values(G.world.lots).find(l => l.n === +m[1]); if (l) return l.id; }
+  const am = t.match(/^(\d{3})\s+(.+)$/) || t.match(/^(.+?)\s+(\d{3})$/);
+  if (am) { // an address or a block: "210 main", "main 300"
+    const num = +(/^\d/.test(am[1]) ? am[1] : am[2]), word = /^\d/.test(am[1]) ? am[2] : am[1];
+    const sts = openStreets().filter(k => norm(STREETS[k].n).startsWith(word) || norm(STREETS[k].ab).startsWith(word) || STREETS[k].st === word);
+    for (const k of sts) { const hit = [...Object.keys(PLACES), ...Object.keys(G.world.lots)].find(id => streetOf(id) === k && (PLACES[id] ? PLACES[id].addr : LOT_ADDR[id]) === num); if (hit) return hit; }
+    const blk = sts.find(k => STREETS[k].no === Math.floor(num / 100) * 100); if (blk) return blk;
+  }
   const cands = [];
-  for (const k of openStreets()) { const s = STREETS[k]; cands.push([k, [k, s.n, s.ab]]); }
+  for (const k of openStreets().sort((a, b) => STREETS[a].no - STREETS[b].no)) { const s = STREETS[k]; cands.push([k, [k, s.n, s.ab, blockName(k)]]); }
   for (const [k, p] of Object.entries(PLACES)) cands.push([k, [k, p.n, p.short]]);
   for (const l of Object.values(G.world.lots)) cands.push([l.id, [l.id, lotName(l), l.building ? l.building.name : '']]);
   for (const [k, names] of cands) if (names.some(n => norm(n) === t)) return k;
@@ -111,4 +150,4 @@ function findRoom(w) {
   return null;
 }
 
-module.exports = { STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };
+module.exports = { STREET_INFO, LINKS, linked, blockName, addrOf, LOT_ADDR, STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };

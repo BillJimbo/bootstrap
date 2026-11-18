@@ -201,6 +201,10 @@ NPC jobs used to pay ten times the town's own wages. Now:
 - Possibly savings with interest, and loans for businesses.
 - The mayor's lines change from "encourage growth" to talking about the bank.
 
+## Streets as blocks (prototype, streets branch)
+
+Streets are lines of blocks instead of grid squares (`game/map.js`). Each block is a room ("Main Street, 200 block") linked to the next block along the street and to cross streets at intersections. Places and lots have addresses (Rosie's is 110 Main Street; `goto 210 main` works). Street kinds: Route 9 (highway), Main Street (main), Creek Road / Pine Street / Ridge Road (local), Mill Road / Cannery Row (industrial). Land is priced by street kind: Main Street 1.25x, Route 9 1.1x, local and industrial 0.9x. Growth extends streets and opens new ones: Village opens Pine Street and Mill Road and extends Creek Road to the 200 block; Town extends Main Street to the 300 block and Pine Street to the 200 block and opens Cannery Row; City extends Main Street to the 400 block and opens Ridge Road. The map draws streets as lines (═ highway and Main Street, ─ the rest). Old ids are kept (mainw is Main 100, maine Main 200, elm Main 300), so saves carry over. Later: cars and a town bus to cross a bigger town faster.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.
