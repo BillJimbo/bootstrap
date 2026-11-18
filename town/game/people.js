@@ -303,6 +303,7 @@ function econStep(dt) {
     if (Math.random() < .05) seek(r);
   }
   managersStep();
+  require('./roads').step();
   require('./supply').step(dt);
   require('./contract').crewStep(dt);
   require('./world').checkLevel();

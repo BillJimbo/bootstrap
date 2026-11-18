@@ -52,6 +52,7 @@ function jobRoom(p, a) {
     return mine ? mine.id : null;
   }
   if (J.room === 'HOME') { const h = homeLot(p.st); return h ? h.id : null; } // crafts at your own place
+  if (J.room === 'ROAD') return require('./roads').projectFrom(p.st.room) ? p.st.room : null; // next to survey stakes
   if (J.room === 'HELP') return p.st.helping ? D.NPCS[p.st.helping.id].room : null; // a favor someone asked for
   if (J.room !== 'SITE') return J.room;
   const K = require('./contract'), here = G.world.lots[p.st.room];
@@ -83,6 +84,7 @@ function blocker(p, a) {
   if (J.room === 'HOME' && !homeLot(st)) return 'You need a place of your own for that. (build a cabin or house, then movein)';
   if (J.use) for (const [k, n] of Object.entries(J.use)) if ((st.inv[k] || 0) < n) return `You need ${n} ${k} for that. You have ${st.inv[k] || 0}.${k === 'blackberries' ? ' (forage at Willow Creek)' : k === 'trout' ? ' (fish at Willow Creek)' : ''}`;
   if (J.pay && hoursLeft(st, a) <= 0) return `${HOME_TIME[J.room] || 'That\'s all the work there is today.'} (NPC jobs: ${D.NPC_HOURS / 3600} hours a day at each place, ${D.NPC_HOURS_TOTAL / 3600} in all; resets at midnight)`;
+  if (a === 'roadwork' && !require('./roads').projectFrom(st.room)) return 'There\'s no road being built from here (if you were working on one, it\'s done). Stand next to the survey stakes. (roads)';
   if (a === 'helpout' && !st.helping) return 'Nobody needs your help right now. (ask someone: Need a hand with anything?)';
   if (a === 'helpout' && st.helping.clean && !isClean(st)) return 'Rosie won\'t let you behind the counter until you\'ve had a shower.';
   if (a === 'work') { const r = jobRoom(p, a); if (!r) return 'You don\'t have a job at a player business, or a business of your own. (board shows open jobs)'; }
@@ -146,6 +148,14 @@ function finishShift(p) {
     return;
   }
   if (a === 'helpout') { require('./favors').finishHelp(p); return; }
+  if (a === 'roadwork') { // volunteer work on a new road: construction XP and the mayor's thanks, no pay
+    const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
+    const res = require('./roads').work(p, (1 + .06 * (L - 1)) * gloves);
+    gainXp(p, 'construction', 10 + L); require('./favors').workBonus(p, 'hattie');
+    if (res && !res.done) out(p, `${msg} ${C('d', `(${res.label}: ${res.pct}%)`)}`);
+    if (res && res.done) stopAct(p, C('G', 'The road is built!'));
+    return;
+  }
   if (J.forage) { // what you turn up along the creek
     const roll = Math.random(), L2 = lvl(st, 'hustle'), luck = Math.min(.1, .01 * (L2 - 1));
     const got = roll < .04 + luck / 2 ? 'cannery bottle' : roll < .07 + luck ? 'arrowhead' : roll < .20 + luck ? 'morels' : roll < .58 ? 'wildflowers' : roll < .92 ? 'blackberries' : null;

@@ -7,7 +7,8 @@ const { STREETS } = require('./map');
 const newLot = l => ({ id: l.id, n: l.n, street: l.street, owner: null, paid: 0, site: null, building: null });
 const streetLvl = id => STREETS[id].lvl || 0;
 // Lots appear when their street is zoned (the town reaches that level).
-function zoneLots(w) { for (const l of LOTS) if (streetLvl(l.street) <= (w.level || 0) && !w.lots[l.id]) w.lots[l.id] = newLot(l); }
+const built = (w, k) => !streetLvl(k) || !!(w.roads && w.roads[k] && w.roads[k].stage === 'done');
+function zoneLots(w) { for (const l of LOTS) if (streetLvl(l.street) <= (w.level || 0) && built(w, l.street) && !w.lots[l.id]) w.lots[l.id] = newLot(l); }
 // The town's wall clock. Game time runs at real speed, so wall time = when game time was 0, plus game time.
 // Daily resets (gifts, favors) happen at midnight in the town's timezone (TOWN_TZ, Pacific by default).
 const TZ = process.env.TOWN_TZ || 'America/Los_Angeles';
@@ -17,9 +18,10 @@ const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit'
 function dayNum(t = G.world.t) { const [y, m, d] = fmtDay.format(new Date(wallMs(t))).split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
 function secsToMidnight(t = G.world.t) { const [h, mi, s] = fmtTime.format(new Date(wallMs(t))).split(':').map(Number); return 86400 - (h * 3600 + mi * 60 + s); }
 function createWorld() {
-  const w = { v: 3, t: 0, realAt: Date.now(), founded: Date.now(), treasury: 0, lotsSold: 0, lots: {}, log: [], residents: {}, apps: [], seq: 0, appSeq: 0, level: 0 };
+  const w = { v: 4, roads: {}, streetNames: {}, t: 0, realAt: Date.now(), founded: Date.now(), treasury: 0, lotsSold: 0, lots: {}, log: [], residents: {}, apps: [], seq: 0, appSeq: 0, level: 0 };
   zoneLots(w);
   G.epoch = Date.now();
+  require('./map').applyNames(w);
   return w;
 }
 function loadWorld(json) {
@@ -28,9 +30,11 @@ function loadWorld(json) {
   try {
     const d = JSON.parse(json);
     Object.assign(w, d);
-    w.level = w.level || 0;
+    w.level = w.level || 0; w.roads = w.roads || {}; w.streetNames = w.streetNames || {};
+    if ((d.v || 0) < 4) { for (const k of Object.keys(STREETS)) if (streetLvl(k) && streetLvl(k) <= w.level) w.roads[k] = { stage: 'done' }; w.v = 4; } // roads opened before players built roads stay open
     zoneLots(w);
     G.epoch = (w.realAt || Date.now()) - (w.t || 0) * 1000;
+    require('./map').applyNames(w);
     w.residents = w.residents || {}; w.apps = w.apps || []; w.seq = w.seq || 0; w.appSeq = w.appSeq || 0;
   } catch (e) { console.error('world load failed, starting fresh:', e.message); }
   return w;
@@ -43,9 +47,9 @@ const levelFor = pop => { let i = 0; TOWN_LEVELS.forEach(([n], k) => { if (pop >
 function townLevel() { return TOWN_LEVELS[Math.max(G.world.level || 0, levelFor(population()))][1]; }
 const levelName = i => TOWN_LEVELS[i][1];
 const LEVEL_LINES = [null,
-  'Bootstrap is a VILLAGE now! Mayor Briggs opened Pine Street for homes and Mill Road for industry, and Creek Road runs further north. A sawmill and a market can be built.',
-  'Bootstrap is a TOWN now! Main Street runs east to the 300 block, Pine Street keeps going, and Cannery Row is open. Apartments, restaurants, a theater, and maybe even a new cannery.',
-  'Bootstrap is a CITY now! Main Street reaches the 400 block, and Ridge Road climbs above the whole town.',
+  'Bootstrap is a VILLAGE now! Mayor Briggs has surveyed new roads north and south of Main Street. Volunteers needed to build them (roads). A sawmill and a market can be built.',
+  'Bootstrap is a TOWN now! The mayor has surveyed Main Street east, and more roads besides. Volunteers needed (roads). Apartments, restaurants, a theater, and maybe even a new cannery.',
+  'Bootstrap is a CITY now! New roads are surveyed out to the ridge. Volunteers needed (roads).',
   'Bootstrap is a METROPOLIS. Nobody saw this coming, least of all Old Pete.'];
 function checkLevel() {
   const w = G.world, want = levelFor(population());
@@ -53,14 +57,10 @@ function checkLevel() {
   const { news } = require('./state'), H = require('./people');
   while ((w.level || 0) < want) {
     w.level = (w.level || 0) + 1;
-    zoneLots(w);
-    // new blocks: a street that already had blocks was extended; otherwise it's a new street
-    const blocks = Object.keys(STREETS).filter(k => streetLvl(k) === w.level), streets = [];
-    for (const k of blocks) { const S = STREETS[k], older = Object.values(STREETS).some(o => o.st === S.st && (o.lvl || 0) < w.level);
-      const line = older ? `${S.n} extended to the ${S.no} block` : `${S.n} opened`; if (!streets.includes(line)) streets.push(line); }
+    const blocks = require('./roads').survey(w.level), streets = [`${blocks.length} new road block${blocks.length === 1 ? '' : 's'} surveyed; volunteers needed (roads)`];
     townLog(`Bootstrap became a ${levelName(w.level)}${streets.length ? `; ${streets.join(' and ')} zoned` : ''}.`);
     news(`*** ${LEVEL_LINES[w.level] || `Bootstrap is a ${levelName(w.level)} now!`} ***`);
-    for (const p of G.players.values()) H.notice(p.name, `Bootstrap grew into a ${levelName(w.level)}.${streets.length ? ` ${streets.join('; ')}. New lots are for sale at Town Hall.` : ''}`);
+    for (const p of G.players.values()) H.notice(p.name, `Bootstrap grew into a ${levelName(w.level)}. ${streets.join('; ')}. Stand next to the survey stakes and type roadwork to help build them.`);
   }
 }
 function nextLevel() { const p = population(); return TOWN_LEVELS.find(([n]) => n > p) || null; }
@@ -72,4 +72,4 @@ function townLog(text) { const w = G.world; w.log.push({ t: w.t, text }); if (w.
 
 function tickWorld(dt) { G.world.t += dt; require('./people').tickPeople(dt); }
 
-module.exports = { lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };
+module.exports = { zoneLots, lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };

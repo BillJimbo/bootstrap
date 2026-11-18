@@ -53,6 +53,7 @@ function look(p) {
   if (r === 'store') out(p, C('m', '» ') + `${C('w', 'shop')} to see what Mabel sells`);
   if (r === 'bank') out(p, C('m', '» ') + `${C('w', 'bank')} for your account; ${C('w', 'deposit')}, ${C('w', 'withdraw')}, ${C('w', 'borrow')}, ${C('w', 'repay')}`);
   if (r === 'townhall') out(p, C('m', '» ') + `${C('w', 'lots')} shows every lot; ${C('w', 'town')} shows how Bootstrap is doing`);
+  if (street) { const rl = require('./roads').lookLine(r); if (rl) out(p, C('m', '» ') + rl); }
   if (street) {
     const nb = M.neighbors(r);
     out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${A(d, M.DIRS[d][2])} ${C('d', '(' + (M.STREETS[k].st === M.STREETS[r].st ? `${M.STREETS[k].no} block` : `${M.STREETS[k].n}, ${M.STREETS[k].no} block`) + ')')}`).join(', '));
@@ -146,7 +147,7 @@ function cmdMap(p) {
   for (const [st, ks] of Object.entries(byStreet)) {
     const places = ks.flatMap(k => M.placesOn(k).filter(id => M.PLACES[id] || (M.lot(id) && (M.lot(id).building || M.lot(id).site))).map(id => `${rn(id)} (${M.addrOf(id).split(' ')[0]})`));
     const free = ks.reduce((a, k) => a + M.placesOn(k).filter(id => M.lot(id) && !M.lot(id).owner).length, 0);
-    out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', M.STREET_INFO[st].n.padEnd(13))} ${C('d', `${ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`}`.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
+    out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', S[ks[0]].n.padEnd(13))} ${C('d', `${ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`}`.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
   }
   out(p, C('d', '  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block.'.replace('<place or address>', '&lt;place or address&gt;')));
 }
@@ -628,7 +629,8 @@ function cmdHelp(p, args) {
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('buy lot <n> mortgage', '20% down, the bank lends the rest'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site'); L('allow / unallow <player>', 'let a friend help build your site, for free');
   L('rate <$>', 'what your Contractor\'s Yard charges per unit of work'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');
-  L('town', 'how Bootstrap is doing'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
+  L('town', 'how Bootstrap is doing'); L('roads / roadwork', 'new roads the town is building; volunteer to help');
+  L('propose / vote <name>', 'name a new street'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
   head('Landlords and owners');
   L('list room <rent> / unlist', 'rent out spare rooms in your home (per day)'); L('apps', 'applications for your rooms and jobs');
   L('approve <n> / reject <n>', 'answer an application'); L('tenants / evict <name>', 'who rents from you');
@@ -655,7 +657,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
@@ -759,6 +761,9 @@ function run(p, line) {
     case 'career': case 'careers': case 'title': return K.cmdCareer(p);
     case 'talk': case 'chat': case 'ask': case 'greet': return /promot|raise/i.test(args) ? K.cmdPromotion(p) : cmdTalk(p, args.replace(/^(to|with)\s+/i, ''));
     case 'friends': return cmdFriends(p);
+    case 'roads': case 'road': return require('./roads').cmdRoads(p);
+    case 'propose': return require('./roads').cmdPropose(p, args);
+    case 'vote': return require('./roads').cmdVote(p, args);
     case 'bank': case 'balance': case 'account': return require('./bank').cmdBank(p);
     case 'deposit': return require('./bank').cmdDeposit(p, args);
     case 'withdraw': return require('./bank').cmdWithdraw(p, args);

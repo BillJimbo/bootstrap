@@ -30,6 +30,8 @@ const JOBS = {
     lines: ['You replace a rotten step on the front stairs.', 'You patch a leak in the council chamber roof. Mayor Briggs applauds.', 'You rehang a door that hasn\'t closed since 1987.', 'You fix a loose board on the boardwalk out front.', 'You re-glaze a cracked window. The mayor says it\'s the nicest thing anyone\'s done for her all year.'] },
   work: { room: 'EMPLOYER', skill: 'service', time: 240, ing: 'working',
     lines: ['You serve a line of customers without breaking a sweat.', 'You restock, wipe down the counter and greet a regular by name.', 'A rush hits. You handle it.', 'You count the till twice. It balances.', 'A customer says this place is the best thing to happen to Bootstrap in years.'] },
+  roadwork: { room: 'ROAD', skill: 'construction', time: 180, ing: 'building a new road',
+    lines: ['You shovel gravel and tamp it down.', 'You set a culvert under the new roadbed.', 'You help pour a curb. It\'s almost straight.', 'You rake the gravel smooth and wave at a passing truck.'] },
   forage: { room: 'creek', skill: 'hustle', time: 200, forage: true, perk: 'wildflowers, berries, morels and rare finds', ing: 'foraging along Willow Creek',
     lines: ['You push through the brush along the bank.', 'You check under the burned pines where the ground is soft.', 'You follow a deer trail up the creek.', 'You turn over rocks where the creek bends.'] },
   carve: { room: 'HOME', skill: 'construction', time: 300, use: { lumber: 1 }, make: 'carved bird', ing: 'whittling on your porch',

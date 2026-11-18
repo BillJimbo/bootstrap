@@ -85,7 +85,8 @@ const LOT_ADDR = Object.fromEntries(LOTS.map(l => [l.id, l.addr]));
 
 
 // A street exists once the town is big enough to have zoned it.
-const zoned = id => !!STREETS[id] && (STREETS[id].lvl || 0) <= ((G.world && G.world.level) || 0);
+// A block exists once the town has surveyed it (its level) AND volunteers have built it (roads.js).
+const zoned = id => !!STREETS[id] && (STREETS[id].lvl || 0) <= ((G.world && G.world.level) || 0) && (!STREETS[id].lvl || !!(G.world && G.world.roads && G.world.roads[id] && G.world.roads[id].stage === 'done'));
 const openStreets = () => Object.keys(STREETS).filter(zoned);
 const isStreet = id => zoned(id);
 const lot = id => G.world.lots[id];
@@ -111,6 +112,16 @@ function neighbors(street) {
   return res;
 }
 const linked = (a, b) => Object.values(GRAPH[a] || {}).includes(b);
+const graphOf = k => GRAPH[k] || {}; // every link, built or not
+// Street names players voted on replace the placeholder names.
+const ABBR = { Street: 'St', Road: 'Rd', Avenue: 'Ave', Lane: 'Ln', Drive: 'Dr', Way: 'Way', Boulevard: 'Blvd', Court: 'Ct', Place: 'Pl', Trail: 'Trl', Row: 'Row', Loop: 'Loop', Hill: 'Hill', Circle: 'Cir' };
+function applyNames(w = G.world) {
+  const names = (w && w.streetNames) || {};
+  for (const S of Object.values(STREETS)) {
+    const n = names[S.st] || STREET_INFO[S.st].n;
+    S.n = n; const w = n.split(' '), last = w.pop(); S.ab = names[S.st] ? `${w.join(' ').slice(0, 9)} ${ABBR[last] || last}`.trim() : STREET_INFO[S.st].ab;
+  }
+}
 // "Main Street, 200 block" for a block; addresses like "210 Main Street" for places and lots.
 const blockName = id => `${STREETS[id].n}, ${STREETS[id].no} block`;
 function addrOf(id) {
@@ -150,4 +161,4 @@ function findRoom(w) {
   return null;
 }
 
-module.exports = { STREET_INFO, LINKS, linked, blockName, addrOf, LOT_ADDR, STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };
+module.exports = { graphOf, applyNames, STREET_INFO, LINKS, linked, blockName, addrOf, LOT_ADDR, STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };
