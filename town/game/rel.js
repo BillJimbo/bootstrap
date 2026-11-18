@@ -12,7 +12,7 @@ const PERKS = {
   dale:   ['motel rooms $8 a day, showers $2', 'motel rooms $6 a day, showers free'],
   rosie:  ['10% more pay at Rosie\'s (she slips you extra tips)', 'Rosie tells you about every newcomer: who they are and what they need'],
   sal:    ['Sal shows you tricks: 25% more mechanics XP', 'Sal lends you his tools: you build 10% faster'],
-  hattie: ['lots cost you 5% less', 'you may own a third lot'],
+  hattie: ['lots cost you 5% less', 'property tax 10% lower'],
   pete:   ['Pete\'s tips get sharper: what the town is missing', 'Pete teaches you carpentry: construction XP every time you talk'],
 };
 const FRIEND = 2, CLOSE = 3;
@@ -35,5 +35,6 @@ const showerCost = st => perk(st, 'dale', CLOSE) ? 0 : perk(st, 'dale', FRIEND) 
 const shopMult = st => (perk(st, 'mabel', FRIEND) ? .9 : 1) * (st.lastOdd && require('./state').now() - st.lastOdd < 86400 ? .9 : 1);
 const lumberSell = st => perk(st, 'mabel', CLOSE) ? 4 : D.GOODS.lumber.sell;
 const lotMult = st => perk(st, 'hattie', FRIEND) ? .95 : 1;
-const maxLots = st => perk(st, 'hattie', CLOSE) ? 3 : 2;
-module.exports = { relOf, relTier, relTag, addF, PERKS, perk, perkLines, FRIEND, CLOSE, motelRate, showerCost, shopMult, lumberSell, lotMult, maxLots };
+const maxLots = () => Infinity; // no limit on how many lots a player can own
+const taxMult = st => perk(st, 'hattie', CLOSE) ? .9 : 1;
+module.exports = { relOf, relTier, relTag, addF, PERKS, perk, perkLines, FRIEND, CLOSE, motelRate, showerCost, shopMult, lumberSell, lotMult, maxLots, taxMult };

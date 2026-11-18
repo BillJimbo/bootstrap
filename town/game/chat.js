@@ -86,7 +86,7 @@ const TIPS = [
   'Hire a manager and set rules, and your businesses run themselves while you sleep.',
   'Too many workers in a small town loses money. Check what folks spend before you hire.',
   'A Contractor\'s Yard builds for other people. Everybody wants a house and nobody wants to swing a hammer.',
-  'Being close friends with Mayor Briggs lets you own a third lot.',
+  'Close friends of Mayor Briggs pay less property tax. Bring her pie.',
   'Delivery favors are the quickest way to make friends. And somebody gets their mail.',
   'Low prices bring customers and grow your reputation. High prices only work if you\'re the only one in town.',
   'Pay your people commission and the good ones will work for you instead of Sal.',

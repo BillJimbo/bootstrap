@@ -121,7 +121,7 @@ Besides talking (every 8 hours), there are three more ways to get close (`game/f
 | Dale | motel $8/day, showers $2 | motel $6/day, showers free |
 | Rosie | 10% more pay at the diner | a notice about every newcomer (skills, wage, traits) |
 | Sal | 25% more mechanics XP | build 10% faster |
-| Mayor Briggs | lots 5% cheaper | a third lot |
+| Mayor Briggs | lots 5% cheaper | property tax 10% lower |
 | Pete | tips about what the town is missing | construction XP each talk |
 
 ## Polish (added after phase 2)
