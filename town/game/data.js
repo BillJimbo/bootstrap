@@ -100,11 +100,11 @@ const STARTER_CLOTHES = ['faded t-shirt', 'worn jeans', 'old sneakers'];
 
 // kind: home (rooms to live in or rent out) or business (slots = staff it can use, cat = what townsfolk buy there).
 const BLUEPRINTS = {
-  cabin: { n: 'Cabin', kind: 'home', rooms: 1, mat: { lumber: 80, nails: 8 }, work: 50, req: {},
+  cabin: { n: 'Cabin', kind: 'home', rooms: 1, comfort: 5, rent: 1, mat: { lumber: 80, nails: 8 }, work: 50, req: {},
     d: 'One room, a woodstove, a cot and a door that mostly closes. Home.' },
-  house: { n: 'House', kind: 'home', rooms: 3, mat: { lumber: 240, nails: 24, shingles: 20, glass: 12 }, work: 200, req: { construction: 5 },
+  house: { n: 'House', kind: 'home', rooms: 3, comfort: 15, rent: 1.5, family: true, shower: 24 * 3600, mat: { lumber: 240, nails: 24, shingles: 20, glass: 12 }, work: 200, req: { construction: 5 },
     d: 'Two bedrooms, a porch and real glass windows. Room for a family, or for tenants.' },
-  bunkhouse: { n: 'Bunkhouse', kind: 'home', rooms: 4, mat: { lumber: 180, nails: 16, shingles: 12 }, work: 140, req: { construction: 3 },
+  bunkhouse: { n: 'Bunkhouse', kind: 'home', rooms: 4, comfort: -5, rent: .8, mat: { lumber: 180, nails: 16, shingles: 12 }, work: 140, req: { construction: 3 },
     d: 'Four small rooms off a long hallway, a shared kitchen and a porch full of boots. Built to rent.' },
   foodcart: { n: 'Food Cart', kind: 'business', supply: 'groceries', cat: 'food', slots: 1, weight: 1, mat: { lumber: 50, nails: 4 }, work: 30, req: {},
     d: 'A plywood cart with a griddle, a striped awning and a chalkboard menu.' },
@@ -130,7 +130,7 @@ const BLUEPRINTS = {
     d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
   sawmill: { n: 'Sawmill', kind: 'business', supply: 'lumber', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
     d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },
-  apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, lvl: 2, mat: { lumber: 520, nails: 48, shingles: 40, glass: 32 }, work: 450, req: { construction: 7 },
+  apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, comfort: 5, rent: 1.1, lvl: 2, mat: { lumber: 520, nails: 48, shingles: 40, glass: 32 }, work: 450, req: { construction: 7 },
     d: 'Three stories of apartments with a laundry room in the basement and bikes on every balcony.' },
   restaurant: { n: 'Restaurant', kind: 'business', supply: 'groceries', cat: 'food', slots: 5, weight: 1.6, lvl: 2, mat: { lumber: 360, nails: 32, glass: 20 }, work: 320, req: { construction: 6 },
     d: 'White tablecloths, a real kitchen and a waiting list on Friday nights.' },

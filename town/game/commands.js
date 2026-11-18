@@ -317,7 +317,7 @@ function cmdCheckout(p) {
 }
 function cmdShower(p) {
   const st = p.st, l = M.lot(st.room);
-  if (l && l.building && l.owner === p.name) { st.clean = now() + D.CLEAN_FOR; p.dirty = true; out(p, 'You take a hot shower in your own place. Nobody knocks.'); return; }
+  if (l && l.building && l.owner === p.name) { const B = D.BLUEPRINTS[l.building.bp], dur = B.shower || D.CLEAN_FOR; st.clean = now() + dur; p.dirty = true; out(p, `You take a hot shower in your own place. Nobody knocks. ${C('d', `(clean for ${fmtT(dur)}${B.shower ? '; a real bathroom makes all the difference' : ''})`)}`); return; }
   if (st.room === 'creek') { out(p, 'You splash creek water on your face. You gasp. You are not, in Rosie\'s opinion, clean.'); return; }
   const sc = R.showerCost(st);
   if (st.room !== 'motel') { out(p, `Showers: the ${C('w', 'Route 9 Motel')} ($${sc}, free with a room), or your own place.`); return; }
@@ -403,7 +403,7 @@ function cmdBlueprints(p) {
   for (const [k, B] of Object.entries(D.BLUEPRINTS)) {
     if ((B.lvl || 0) > lv + 1) continue; // only show what's unlocked, plus the next level's
     const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${B.zone.map(z => M.STREETS[z].n).join(', ')}]`) : '';
-    const what = B.kind === 'home' ? `${B.rooms} room${B.rooms > 1 ? 's' : ''}` : B.cat === 'industry' ? `industry, ${B.slots} workers, sells out of town` : `${B.cat}, ${B.slots} staff`;
+    const what = B.kind === 'home' ? `${B.rooms} room${B.rooms > 1 ? 's' : ''}${B.rent > 1 ? `, tenants pay up to ${Math.round((B.rent - 1) * 100)}% more` : B.rent < 1 ? `, tenants pay ${Math.round((1 - B.rent) * 100)}% less` : ''}${B.family ? ', families' : ''}` : B.cat === 'industry' ? `industry, ${B.slots} workers, sells out of town` : `${B.cat}, ${B.slots} staff`;
     const mats = Object.entries(B.mat).map(([g, n]) => C((st.inv[g] || 0) >= n ? 'G' : 'w', `${n} ${g}`) + C('d', ` (${st.inv[g] || 0})`)).join(', ');
     const req = Object.entries(B.req).map(([s, v]) => C(P.lvl(st, s) >= v ? 'G' : 'R', `${s} ${v}`)).join(', ');
     out(p, `  ${C('w', k.padEnd(10))} ${C('d', '(' + what + ')')}${lock}${zone} ${B.d}`);

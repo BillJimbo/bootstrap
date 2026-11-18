@@ -47,7 +47,8 @@ function canEnter(p, l) {
 const R = () => G.world.residents;
 const fullName = r => `${r.first} ${r.last}`;
 const income = r => r.outside ? r.outside : r.job ? r.job.wage : 0; // dollars per hour
-const rentMax = r => Math.round(Math.max(income(r), r.wage) * 24 * .15);
+const rentMax = (r, l) => Math.round(Math.max(income(r), r.wage) * 24 * .15 * (r.family ? 1.3 : 1) * (l ? (bpOf(l).rent || 1) : 1));
+const suits = (r, l) => !r.family || !!bpOf(l).family; // families only rent houses
 const has = (r, t) => r.traits.includes(t);
 function where(r) { // where you'd find them
   if (r.job && G.world.lots[r.job.lot]) return r.job.lot;
@@ -74,13 +75,14 @@ function newResident() {
     wage: 22 + Math.round((skills.service + skills.labor + skills.trade) * 1.5) + rnd(-3, 3), // what they hope to earn, per hour
     cash: rnd(400, 1500), home: null, rent: 0, job: null, happy: 60, arrived: now(), owed: 0, unpaid: 0, low: 0, rej: {}, rel: {},
   };
+  if (Math.random() < .25) { r.family = 3; r.cash = Math.round(r.cash * 1.8); } // a family of three: only rents houses, pays and spends more, counts as 3 people
   w.residents[id] = r;
   return r;
 }
 function arrive() {
   const r = newResident();
-  const want = r.outside ? `They ${r.outsideJob}, and they need a room.` : 'They need a room and a job.';
-  news(`A pickup drops ${C('w', esc(fullName(r)))} on Route 9 with a duffel bag. ${want}`);
+  const want = (r.outside ? `They ${r.outsideJob}, and they need a room.` : 'They need a room and a job.') + (r.family ? ' They\'ve got a family with them, so they\'re looking for a house.' : '');
+  news(`A pickup drops ${C('w', esc(fullName(r)))}${r.family ? ' and family' : ''} on Route 9 with ${r.family ? 'a car full of boxes' : 'a duffel bag'}. ${want}`);
   require('./world').townLog(`${fullName(r)} arrived on Route 9.`);
   // Rosie hears everything first. Her close friends get the details.
   const R = require('./rel');
@@ -277,7 +279,7 @@ function econStep(dt) {
     let pool = (tour.spend[cat] || 0) * days;
     w.tourDay = w.tourDay || {}; w.tourDay[cat] = (w.tourDay[cat] || 0) + pool;
     for (const r of res) {
-      const amt = Math.max(income(r), 15) * 24 * share * days * (.5 + r.happy / 100);
+      const amt = Math.max(income(r), 15) * 24 * share * days * (.5 + r.happy / 100) * (r.family ? 1.5 : 1);
       if (r.cash > amt * 4) { r.cash -= amt; pool += amt; }
     }
     const total = sellers[cat].reduce((a, s) => a + s.w, 0);
@@ -293,7 +295,8 @@ function econStep(dt) {
   // happiness, looking for a room or a job, and leaving
   const funOpen = sellers.fun.length > 0;
   for (const r of res) {
-    let target = 50 + (r.home ? 15 : -20) + (r.outside || r.job ? 15 : -10) - (r.unpaid > 2 ? 25 : 0) - (r.owed > r.rent * 2 ? 10 : 0) + (funOpen ? 5 : 0) - (r.job && r.job.wage < r.wage * .85 ? 10 : 0) + (r.title ? 5 : 0);
+    const homeLot = r.home && w.lots[r.home], comfort = homeLot && homeLot.building ? (bpOf(homeLot).comfort || 0) : 0;
+    let target = 50 + comfort + (r.home ? 15 : -20) + (r.outside || r.job ? 15 : -10) - (r.unpaid > 2 ? 25 : 0) - (r.owed > r.rent * 2 ? 10 : 0) + (funOpen ? 5 : 0) - (r.job && r.job.wage < r.wage * .85 ? 10 : 0) + (r.title ? 5 : 0);
     if (r.home) { const l = w.lots[r.home], mates = bdata(l).tenants.map(id => R()[id]).filter(x => x && x !== r); if (mates.some(m => has(m, 'messy')) && has(r, 'tidy')) target -= 10; }
     r.happy += (Math.max(0, Math.min(100, target)) - r.happy) * .02;
     r.low = r.happy < 15 ? r.low + dt : 0;
@@ -317,7 +320,7 @@ function econStep(dt) {
 function seek(r) {
   const w = G.world;
   if (!r.home && !pendingFor(r.id, 'room')) {
-    const opts = allBuildings().filter(l => l.building.listing && roomsFree(l) > 0 && l.building.listing.rent <= rentMax(r) && !(now() - (r.rej[l.id] || -1e12) < 12 * 3600));
+    const opts = allBuildings().filter(l => l.building.listing && roomsFree(l) > 0 && suits(r, l) && l.building.listing.rent <= rentMax(r, l) && !(now() - (r.rej[l.id] || -1e12) < 12 * 3600));
     if (opts.length) { opts.sort((a, b) => a.building.listing.rent - b.building.listing.rent); apply('room', opts[0].id, { res: r.id }); }
   }
   // A commuter now and then checks the board for a local job paying 15% more than their drive out of town.

@@ -42,7 +42,7 @@ function loadWorld(json) {
 }
 const saveWorld = () => { G.world.realAt = Date.now(); return JSON.stringify(G.world); };
 
-function population() { return Object.keys(NPCS).length + G.players.size + Object.keys(G.world.residents || {}).length; }
+function population() { return Object.keys(NPCS).length + G.players.size + Object.values(G.world.residents || {}).reduce((a, r) => a + (r.family || 1), 0); } // families count as 3
 const levelFor = pop => { let i = 0; TOWN_LEVELS.forEach(([n], k) => { if (pop >= n) i = k; }); return i; };
 // The town's level only goes up: once a street is zoned it stays, even if people leave.
 function townLevel() { return TOWN_LEVELS[Math.max(G.world.level || 0, levelFor(population()))][1]; }

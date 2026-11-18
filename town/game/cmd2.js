@@ -11,7 +11,7 @@ const mine = p => H.allBuildings().filter(l => l.building.owner === p.name);
 // Buildings whose applications this player answers: their own, plus any owner who made them manager.
 const managed = p => H.allBuildings().filter(l => { const b = l.building, o = G.players.get(b.owner); return b.owner === p.name || (o && o.st.mgr && o.st.mgr.player === p.name); });
 const hereOwned = (p, kind) => { const l = M.lot(p.st.room); return l && l.building && l.building.owner === p.name && (!kind || H.bpOf(l).kind === kind) ? (H.bdata(l), l) : null; };
-const resName = r => esc(H.fullName(r));
+const resName = r => esc(H.fullName(r)) + (r.family ? C('d', ' & family') : '');
 
 // ---------- what you see inside a building ----------
 function buildingInfo(p, l) {
@@ -54,7 +54,8 @@ function cmdResidents(p) {
 function residentLine(p, r) {
   const st = r.home ? null : 'room';
   if (r.unpaid > 2) return 'I haven\'t been paid. I\'m not working for free forever.';
-  if (!r.home) return pick([`Know anyone renting? I can pay up to ${money(H.rentMax(r))} a day.`, 'The motel\'s fine, but I can\'t live in a motel. I need a real room.']);
+  if (!r.home && r.family) return `There are three of us, so we need a house. We could pay up to ${money(Math.round(H.rentMax(r) * D.BLUEPRINTS.house.rent))} a day for a nice one.`;
+  if (!r.home) return pick([`Know anyone renting? I can pay up to ${money(H.rentMax(r))} a day, more for a real house.`, 'The motel\'s fine, but I can\'t live in a motel. I need a real room.']);
   if (!r.outside && !r.job) return pick([`I need work. I'm hoping for ${money(r.wage)} an hour. Service ${r.skills.service}, labor ${r.skills.labor}, trade ${r.skills.trade}, if you're asking.`, 'Anybody hiring? I\'ll check the board again.']);
   if (r.happy < 35) return pick(['I don\'t know how much longer I can do this.', 'This town is wearing me down.']);
   void st;
@@ -74,7 +75,8 @@ function cmdListRoom(p, args) {
   if (!(n > 0) || n > 100000) { out(p, lt('List a room for how much a day? (list room <rent>)')); return; }
   if (H.roomsFree(l) < 1) { out(p, `${rn(l.id)} has no empty rooms.`); return; }
   l.building.listing = { rent: Math.round(n * 100) / 100 }; p.dirty = true;
-  out(p, `You put a FOR RENT sign in the window: ${C('w', money(n) + '/day')}. ${C('d', `Newcomers who can afford it will apply. Most can pay 15% of what they earn in a day; that's usually ${money(120)} to ${money(250)}.`)}`);
+  const B = H.bpOf(l);
+  out(p, `You put a FOR RENT sign in the window: ${C('w', money(n) + '/day')}. ${C('d', `Newcomers who can afford it will apply. Most pay ${money(Math.round(120 * (B.rent || 1)))} to ${money(Math.round(250 * (B.rent || 1)))} for a room in a ${B.n.toLowerCase()}${B.family ? ', and families (who only rent houses) a bit more' : ''}.`)}`);
 }
 function cmdUnlist(p) {
   const l = hereOwned(p, 'home');

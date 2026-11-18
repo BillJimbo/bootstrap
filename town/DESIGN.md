@@ -209,6 +209,10 @@ Streets are lines of blocks instead of grid squares (`game/map.js`). Each block 
 
 Tourists come in on Route 9 every day (`game/tourism.js`): 30 by default, plus 8 for each open bar or theater, 5 for each open restaurant, café or food cart, 3 for each open shop or market, 10 more once Ridge Road (the overlook) is open, and 40% more on weekends (town calendar). Each spends about $30 on fun, $40 on food and $15 on goods, added to townsfolk spending and shared the same way. With no bar open, they don't spend on fun. In a Hamlet with a bar, café and food cart (one hired worker each), the bar makes about $1,250 a day, the café $700 and the cart $560. `town` and `biz` show tourist numbers; the mayor and Dale talk about them.
 
+## Home types
+
+Homes now differ: **house** (3 rooms) tenants are happiest (+15 mood), pay up to 50% more per room, and it's the only home **families** rent; living in your own house makes a shower last 24 hours. **Bunkhouse** (4 rooms) is cheap and cramped: -5 mood, tenants pay 20% less. **Cabin** +5 mood; **apartment** +5 mood, 10% more rent. About 1 in 4 newcomers is a family of three: more savings, they pay 30% more, spend 50% more around town, and count as 3 people toward the town's population.
+
 ## Phase 1 details
 
 - **Arrival:** Route 9, $20, a backpack, a faded t-shirt, worn jeans, old sneakers.
