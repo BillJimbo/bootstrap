@@ -83,25 +83,49 @@ function cmdRaise(p, args) {
   out(p, `${who}'s pay: ${money(old)} → ${C('w', money(wage) + '/hr')}.${wage < old ? C('R', ' They are not happy about it.') : ''}`);
 }
 // offer <townsperson> <wage>: try to hire someone away from another business (or someone looking)
+// offer <townsperson> <wage>: try to hire someone away from another business (or someone looking).
+// Too low, and they counter with the wage they'd take; match it (match <name>, or offer that much) within
+// 10 minutes and they're yours. Lowball the counter, or let it lapse, and they won't hear another offer for 6 hours.
+const COUNTER_FOR = 600, COOLDOWN = 6 * 3600;
+function hire(p, l, r, wage) { out(p, H.approve({ id: 0, kind: 'job', lot: l.id, res: r.id, t: now(), switch: true, wage })); r.counter = null; p.dirty = true; }
 function cmdOffer(p, args) {
   const l = needBiz(p); if (!l) return;
   const m = String(args).match(/^(.*?)\s+\$?(\d+(?:\.\d+)?)$/);
   const r = m && H.findResident(m[1]), wage = m && parseFloat(m[2]);
   if (!r) { out(p, lt('Offer a job to whom? (offer <townsperson> <wage per hour>, standing in your business)')); return; }
-
   if (!(wage >= D.MIN_WAGE)) { out(p, `The town minimum is ${money(D.MIN_WAGE)}/hr.`); return; }
   if (H.openSlots(l) < 1) { out(p, `${esc(l.building.name)} has no open spot. (upgrade, or let someone go)`); return; }
   const cur = r.job && G.world.lots[r.job.lot];
   if (cur && cur.building.owner === p.name) { out(p, `${resName(r)} already works for you. (raise ${r.first.toLowerCase()} <wage>)`); return; }
-  if (now() - (r.offered || -1e12) < 6 * 3600) { out(p, `${resName(r)} already heard an offer recently. Give them a few hours.`); return; }
-  r.offered = now();
-  // Commuters will give up the drive for a local job that pays more than the one out of town.
-  if (r.outside && wage <= r.outside) { out(p, `${resName(r)} thinks it over. "I make ${money(r.outside)} an hour out of town. Beat that and I'll quit the commute."`); return; }
+  // Answering their counteroffer?
+  const c = r.counter;
+  if (c && c.by === p.name && now() < c.until) {
+    if (wage >= c.wage) return hire(p, l, r, wage);
+    r.counter = null; r.offered = now();
+    out(p, `${resName(r)} shakes their head. "I told you my number: ${money(c.wage)}. Never mind." ${C('d', '(they won\'t hear another offer for a few hours)')}`); return;
+  }
+  if (c && c.until <= now() && r.offered == null) r.offered = c.until; // a counter that lapsed starts the wait
+  if (r.offered != null && now() - r.offered < COOLDOWN) { out(p, `${resName(r)} already heard an offer recently. Give them ${require('./util').fmtT(COOLDOWN - (now() - r.offered))}.`); return; }
+  // What they'd take: commuters want to beat their pay out of town; people with a job want 15% more (30% if they're happy there).
   const loyal = cur ? (r.happy > 70 ? 1.3 : 1.15) : .9, base = cur ? r.job.wage : r.wage;
-  if (!r.outside && wage < base * loyal) { out(p, `${resName(r)} thinks it over. "${cur ? `I'm making ${money(r.job.wage)} at ${esc(cur.building.name)}. You'd have to do better than that.` : `I was hoping for more like ${money(r.wage)}.`}"`); return; }
-  const a = { id: 0, kind: 'job', lot: l.id, res: r.id, t: now(), switch: true, wage };
-  out(p, H.approve(a)); p.dirty = true;
+  const need = r.outside ? Math.max(r.outside * 1.05, r.outside + 1) : base * loyal;
+  if (wage >= need && !(r.outside && wage <= r.outside)) return hire(p, l, r, wage);
+  const ask = Math.ceil(need);
+  r.counter = { by: p.name, lot: l.id, wage: ask, until: now() + COUNTER_FOR };
+  const why = r.outside ? `I make ${money(r.outside)} an hour out of town.` : cur ? `I'm making ${money(r.job.wage)} at ${esc(cur.building.name)}.` : `That's less than I was hoping for.`;
+  out(p, `${resName(r)} thinks it over. "${why} Make it ${C('Y', money(ask))} and I'll come work for you." ${C('d', `(match ${r.first.toLowerCase()}, or offer ${r.first.toLowerCase()} ${ask}, in the next 10 minutes)`)}`);
+  p.dirty = true;
 }
+// match <townsperson>: take their counteroffer.
+function cmdMatch(p, args) {
+  const r = H.findResident(args), c = r && r.counter;
+  if (!r || !c || c.by !== p.name || now() >= c.until) { out(p, r ? `${resName(r)} isn't waiting on an answer from you.` : lt('Match whose counteroffer? (match <name>)')); return; }
+  const l = G.world.lots[c.lot];
+  if (!l || !l.building || l.building.owner !== p.name) { out(p, 'That business isn\'t yours anymore.'); return; }
+  if (H.openSlots(l) < 1) { out(p, `${esc(l.building.name)} has no open spot anymore.`); return; }
+  hire(p, l, r, c.wage);
+}
+
 // manager <name> | manager none: one of your staff (a townsperson, or a player) handles applications
 function cmdManager(p, args) {
   const w = norm(args);
@@ -137,4 +161,4 @@ function cmdRules(p, args) {
   if (!p.st.mgr || !p.st.mgr.res) out(p, C('d', '  (You don\'t have a townsperson as manager, so nobody follows these yet: manager <name>.)'));
 }
 
-module.exports = { cmdPrice, cmdAdvertise, cmdUpgrade, cmdPromote, cmdRaise, cmdOffer, cmdManager, cmdRules };
+module.exports = { cmdMatch, cmdPrice, cmdAdvertise, cmdUpgrade, cmdPromote, cmdRaise, cmdOffer, cmdManager, cmdRules };
