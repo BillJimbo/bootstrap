@@ -6,7 +6,7 @@ const { G, now, out, news, displayOf } = require('./state');
 const { esc, C, lt, fmtT, cap } = require('./util');
 const D = require('./data');
 
-const NEED = 80, VOTE_FOR = 86400;
+const NEED = 350, VOTE_FOR = 86400; // a brand-new volunteer, alone and without gloves, takes about 12 hours per block
 const M = () => require('./map'), W = () => require('./world'), H = () => require('./people');
 const roads = () => (G.world.roads = G.world.roads || {});
 // The first block of a street nobody has built yet: it needs a name.
