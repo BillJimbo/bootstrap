@@ -183,6 +183,7 @@ async function onMessage(conn, raw) {
   if (conn.bucket < 1) return; conn.bucket--;
   let m; try { m = JSON.parse(raw); } catch (e) { return; }
   if (!m || typeof m !== 'object' || m.t === 'ping') return;
+  if (m.t === 'cols') { const n = parseInt(m.v, 10); if (n >= 20 && n <= 400) conn.cols = n; return; } // how wide the player's screen is, in characters
   if (m.t === 'hello') {
     if (conn.stage) return;
     if (typeof m.tok === 'string' && m.tok) {

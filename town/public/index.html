@@ -69,7 +69,7 @@ function setMask(on){
 function send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));}
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
-  ws.onopen=()=>{retry=1000;if(dropped){line('<span class="G">Reconnected.</span>');dropped=false;}send({t:'hello',tok:getTok()});};
+  ws.onopen=()=>{retry=1000;if(dropped){line('<span class="G">Reconnected.</span>');dropped=false;}send({t:'hello',tok:getTok()});sendCols();};
   ws.onmessage=e=>{
     let m;try{m=JSON.parse(e.data);}catch(err){return;}
     switch(m.t){
@@ -89,6 +89,10 @@ function connect(){
   };
 }
 setInterval(()=>send({t:'ping'}),30000);
+// Tell the server how many characters fit on a line, so things like the map can fit the screen.
+function cols(){const m=document.createElement('span');m.textContent='MMMMMMMMMM';m.style.visibility='hidden';m.style.position='absolute';$out.appendChild(m);const w=m.getBoundingClientRect().width/10;m.remove();const st=getComputedStyle($out);return Math.max(20,Math.floor(($out.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight))/(w||8)));}
+let colTimer=null;const sendCols=()=>send({t:'cols',v:cols()});
+window.addEventListener('resize',()=>{clearTimeout(colTimer);colTimer=setTimeout(sendCols,300);});
 const hist=[];let hi=0;
 $cmd.addEventListener('keydown',e=>{
   if(e.key==='Enter'){

@@ -122,34 +122,41 @@ function cmdGoto(p, w) {
 }
 // The map: each street drawn as a line of blocks (═ for the highway and Main Street, ─ for the rest),
 // with intersections where streets cross. You're the *.
-function cmdMap(p) {
+function cmdMap(p, args) {
   const S = Object.fromEntries(M.openStreets().map(k => [k, M.STREETS[k]])), xs = Object.values(S).map(s => s.x), ys = Object.values(S).map(s => s.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), here = M.streetOf(p.st.room);
-  out(p, C('C', 'Bootstrap') + C('d', `  (${W.townLevel()}, population ${W.population()})   * = you`));
-  const CELL = 17, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
+  out(p, C('C', 'Bootstrap') + C('d', `  (${W.townLevel()}, population ${W.population()})`));
+  // Full layout needs about 17 characters per column; narrow screens (phones) get short labels like "Main2".
+  const want = String(args || '').trim().toLowerCase(), screen = (p.conn && p.conn.cols) || 120;
+  const small = want === 'small' || want === 'compact' || (want !== 'full' && screen < 2 + (maxX - minX + 1) * 17);
+  const code = k => `${S[k].ab.replace(/[^A-Za-z0-9]/g, '').slice(0, 4)}${S[k].no / 100}`;
+  const CELL = small ? 6 : 17, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
   const big = k => S[k].kind === 'highway' || S[k].kind === 'main';
   for (let y = minY; y <= maxY; y++) {
     let row = '', link = '';
     for (let x = minX; x <= maxX; x++) {
       const k = at(x, y);
       if (!k) { row += ' '.repeat(CELL); link += ' '.repeat(CELL); continue; }
-      const label = `${S[k].ab} ${S[k].no}${k === here ? '*' : ''}`.slice(0, CELL - 2), r = at(x + 1, y), d = at(x, y + 1); // long voted names are cut to fit
+      const label = (small ? code(k) : `${S[k].ab} ${S[k].no}${k === here ? '*' : ''}`).slice(0, CELL - 1), r = at(x + 1, y), d = at(x, y + 1); // long voted names are cut to fit
       const east = r && M.linked(k, r) ? (big(k) && big(r) ? '═' : '─') : ' ';
       row += C(k === here ? 'Y' : big(k) ? 'w' : 'c', esc(label)) + C('d', east.repeat(Math.max(1, CELL - label.length)));
-      link += (d && M.linked(k, d) ? (big(k) && big(d) ? '  ║' : '  │') : '   ').padEnd(CELL, ' ');
+      link += (d && M.linked(k, d) ? (big(k) && big(d) ? (small ? ' ║' : '  ║') : (small ? ' │' : '  │')) : '   ').padEnd(CELL, ' ');
     }
-    out(p, '  ' + row);
-    if (y < maxY) out(p, '  ' + C('d', link));
+    out(p, (small ? '' : '  ') + row.replace(/\s+$/, ''));
+    if (y < maxY) out(p, (small ? '' : '  ') + C('d', link.replace(/\s+$/, '')));
   }
+  out(p, small ? C('Y', `You: ${rn(here)}`) : C('d', '  * = you'));
   out(p, '');
   const byStreet = {};
   for (const k of Object.keys(S).sort((a, b) => S[a].no - S[b].no)) (byStreet[S[k].st] = byStreet[S[k].st] || []).push(k);
   for (const [st, ks] of Object.entries(byStreet)) {
     const places = ks.flatMap(k => M.placesOn(k).filter(id => M.PLACES[id] || (M.lot(id) && (M.lot(id).building || M.lot(id).site))).map(id => `${rn(id)} (${M.addrOf(id).split(' ')[0]})`));
     const free = ks.reduce((a, k) => a + M.placesOn(k).filter(id => M.lot(id) && !M.lot(id).owner).length, 0);
-    out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', S[ks[0]].n.padEnd(15))} ${C('d', `${ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`}`.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
+    const blocks = ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`;
+    if (small) { out(p, `${C(ks.includes(here) ? 'Y' : 'w', code(ks[0]).replace(/\d+$/, ''))} ${S[ks[0]].n} ${C('d', blocks)}${free ? C('G', ` ${free} for sale`) : ''}`); if (places.length) out(p, C('d', '  ' + places.join(', '))); }
+    else out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', S[ks[0]].n.padEnd(15))} ${C('d', blocks.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
   }
-  out(p, C('d', '  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block.'.replace('<place or address>', '&lt;place or address&gt;')));
+  out(p, C('d', (small ? 'goto <place or address> (goto 210 main). 10s a block. (map full for the big map)' : '  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block.').replace('<place or address>', '&lt;place or address&gt;')));
 }
 
 // ---------- work ----------
@@ -708,7 +715,7 @@ function run(p, line) {
   switch (verb) {
     case 'look': case 'l': case 'examine': case 'x': return args ? lookAt(p, args.replace(/^at\s+/i, '')) : look(p);
     case 'help': case '?': case 'commands': return cmdHelp(p, args);
-    case 'map': return cmdMap(p);
+    case 'map': return cmdMap(p, args);
     case 'goto': case 'go': case 'walk': case 'travel': case 'visit': return cmdGoto(p, args);
     case 'enter': case 'in': case 'inside': return cmdEnter(p, args);
     case 'out': case 'leave': case 'exit': case 'outside': return cmdOut(p);
