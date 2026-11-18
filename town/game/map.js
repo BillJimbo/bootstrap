@@ -15,6 +15,9 @@ const STREET_INFO = {
   mill:   { n: 'Mill Road', ab: 'Mill Rd', kind: 'industrial' },
   cannery:{ n: 'Cannery Row', ab: 'Cannery', kind: 'industrial' },
   ridge:  { n: 'Ridge Road', ab: 'Ridge Rd', kind: 'local' },
+  second: { n: 'Second Street', ab: '2nd St', kind: 'main' },
+  oak:    { n: 'Oak Street', ab: 'Oak St', kind: 'local' },
+  birch:  { n: 'Birch Lane', ab: 'Birch Ln', kind: 'local' },
 };
 const B = (st, no, x, y, d, lvl) => ({ st, no, x, y, lvl: lvl || 0, d, n: STREET_INFO[st].n, ab: STREET_INFO[st].ab, kind: STREET_INFO[st].kind });
 const STREETS = {
@@ -31,6 +34,20 @@ const STREETS = {
   millrd:   B('mill', 100, 1, 3, 'A wide gravel road running south from Main Street, zoned for industry. The old sawmill foundation is still here, waiting for someone with a plan.', 1),
   canrow:   B('cannery', 100, 2, 3, 'The burned-out shell of the Bootstrap Canning Co. looms over cracked loading docks. Zoned for industry, if anyone dares.', 2),
   ridge:    B('ridge', 100, 3, 1, 'A winding road up the ridge with the whole town spread out below. The lots up here cost a fortune.', 3),
+  // City: a second main street south of Main, a cross street, and the start of a neighborhood up north
+  second1:  B('second', 100, 1, 4, 'A broad new street parallel to Main, two blocks south. Wide enough for delivery trucks, with streetlights that actually work.', 3),
+  second2:  B('second', 200, 2, 4, 'Second Street\'s busy middle: storefronts going up behind the cannery, and a crosswalk somebody already painted.', 3),
+  oak1:     B('oak', 100, 3, 3, 'A short street of young oaks running south from Main Street to Second. Porches, picket fences, a basketball hoop.', 3),
+  birch1:   B('birch', 100, 3, 0, 'A quiet lane on the hill behind the ridge road, with birch trees and a view of the whole valley.', 3),
+  // Metropolis: everything stretches out
+  main5:    B('main', 500, 5, 2, 'Main Street\'s 500 block, newer than the rest. Brick facades made to look old, and a bank of parking meters.', 4),
+  main6:    B('main', 600, 6, 2, 'The east end of Main Street, where it meets the bypass. Car dealerships and a drive-through.', 4),
+  second3:  B('second', 300, 3, 4, 'Second Street east of Oak: offices, a dentist, a laundromat with a line on Saturdays.', 4),
+  second4:  B('second', 400, 4, 4, 'The end of Second Street, where the new subdivision begins. Every house the same, every lawn perfect.', 4),
+  birch2:   B('birch', 200, 4, 0, 'Birch Lane curves along the hilltop. Big houses, bigger windows.', 4),
+  ridge2:   B('ridge', 200, 4, 1, 'Ridge Road\'s 200 block winds back down toward Main Street. Switchbacks and a scenic overlook.', 4),
+  creekrd3: B('creek', 300, 1, -1, 'Creek Road ends at an old logging gate. Past it, nothing but national forest.', 4),
+  route9s2: B('route9', 300, 0, 4, 'Route 9 at the edge of town: a truck stop, a billboard for Bootstrap, and the long road to the interstate.', 4),
 };
 // Which blocks connect, and in which direction (the reverse is added automatically).
 const LINKS = [
@@ -40,6 +57,13 @@ const LINKS = [
   ['maine', 'n', 'pine'], ['pine', 'n', 'pine2'],
   ['mainw', 's', 'millrd'], ['millrd', 'e', 'canrow'], ['maine', 's', 'canrow'],
   ['elm', 'n', 'ridge'],
+  ['route9s', 'e', 'millrd'], ['route9s', 's', 'route9s2'], ['route9s2', 'e', 'second1'],
+  ['millrd', 's', 'second1'], ['canrow', 's', 'second2'], ['second1', 'e', 'second2'], ['second2', 'e', 'second3'], ['second3', 'e', 'second4'],
+  ['elm', 's', 'oak1'], ['oak1', 's', 'second3'],
+  ['main4', 'e', 'main5'], ['main5', 'e', 'main6'],
+  ['pine2', 'e', 'birch1'], ['ridge', 'n', 'birch1'], ['birch1', 'e', 'birch2'],
+  ['ridge', 'e', 'ridge2'], ['main4', 'n', 'ridge2'], ['ridge2', 'n', 'birch2'],
+  ['creekrd2', 'n', 'creekrd3'],
 ];
 
 
@@ -80,6 +104,18 @@ const LOTS = [
   { id: 'lot23', n: 23, street: 'creekrd2', addr: 220 }, { id: 'lot24', n: 24, street: 'creekrd2', addr: 260 },
   { id: 'lot25', n: 25, street: 'pine2', addr: 220 }, { id: 'lot26', n: 26, street: 'pine2', addr: 250 },
   { id: 'lot27', n: 27, street: 'main4', addr: 420 }, { id: 'lot28', n: 28, street: 'main4', addr: 460 },
+  { id: 'lot29', n: 29, street: 'second1', addr: 120 }, { id: 'lot30', n: 30, street: 'second1', addr: 160 },
+  { id: 'lot31', n: 31, street: 'second2', addr: 220 }, { id: 'lot32', n: 32, street: 'second2', addr: 260 },
+  { id: 'lot33', n: 33, street: 'oak1', addr: 110 }, { id: 'lot34', n: 34, street: 'oak1', addr: 140 },
+  { id: 'lot35', n: 35, street: 'birch1', addr: 110 }, { id: 'lot36', n: 36, street: 'birch1', addr: 150 },
+  { id: 'lot37', n: 37, street: 'main5', addr: 520 }, { id: 'lot38', n: 38, street: 'main5', addr: 560 },
+  { id: 'lot39', n: 39, street: 'main6', addr: 620 }, { id: 'lot40', n: 40, street: 'main6', addr: 660 },
+  { id: 'lot41', n: 41, street: 'second3', addr: 320 }, { id: 'lot42', n: 42, street: 'second3', addr: 360 },
+  { id: 'lot43', n: 43, street: 'second4', addr: 420 }, { id: 'lot44', n: 44, street: 'second4', addr: 460 },
+  { id: 'lot45', n: 45, street: 'birch2', addr: 220 }, { id: 'lot46', n: 46, street: 'birch2', addr: 260 },
+  { id: 'lot47', n: 47, street: 'ridge2', addr: 220 }, { id: 'lot48', n: 48, street: 'ridge2', addr: 260 },
+  { id: 'lot49', n: 49, street: 'creekrd3', addr: 320 },
+  { id: 'lot50', n: 50, street: 'route9s2', addr: 320 }, { id: 'lot51', n: 51, street: 'route9s2', addr: 360 },
 ];
 const LOT_ADDR = Object.fromEntries(LOTS.map(l => [l.id, l.addr]));
 

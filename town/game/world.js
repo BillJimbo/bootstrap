@@ -32,6 +32,7 @@ function loadWorld(json) {
     Object.assign(w, d);
     w.level = w.level || 0; w.roads = w.roads || {}; w.streetNames = w.streetNames || {};
     if ((d.v || 0) < 4) { for (const k of Object.keys(STREETS)) if (streetLvl(k) && streetLvl(k) <= w.level) w.roads[k] = { stage: 'done' }; w.v = 4; } // roads opened before players built roads stay open
+    for (const k of Object.keys(STREETS)) if (streetLvl(k) && streetLvl(k) <= w.level && !w.roads[k]) w.roads[k] = { stage: 'building', prog: 0, need: 350, since: w.t || 0, workers: {} }; // newly planned roads for levels already reached
     zoneLots(w);
     G.epoch = (w.realAt || Date.now()) - (w.t || 0) * 1000;
     require('./map').applyNames(w);
@@ -49,8 +50,8 @@ const levelName = i => TOWN_LEVELS[i][1];
 const LEVEL_LINES = [null,
   'Bootstrap is a VILLAGE now! Mayor Briggs has surveyed new roads north and south of Main Street. Volunteers needed to build them (roads). A sawmill and a market can be built.',
   'Bootstrap is a TOWN now! The mayor has surveyed Main Street east, and more roads besides. Volunteers needed (roads). Apartments, restaurants, a theater, and maybe even a new cannery.',
-  'Bootstrap is a CITY now! New roads are surveyed out to the ridge. Volunteers needed (roads).',
-  'Bootstrap is a METROPOLIS. Nobody saw this coming, least of all Old Pete.'];
+  'Bootstrap is a CITY now! The mayor has surveyed a second main street south of Main, and a new neighborhood up on the hill. Volunteers needed (roads).',
+  'Bootstrap is a METROPOLIS. Nobody saw this coming, least of all Old Pete. Main Street, Second Street, the hill and the highway are all surveyed to grow again (roads).'];
 function checkLevel() {
   const w = G.world, want = levelFor(population());
   if (want <= (w.level || 0)) return;
