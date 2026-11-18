@@ -1,0 +1,27 @@
+// Tourists: people driving Route 9 stop in Bootstrap and spend outside money. A baseline comes through every day;
+// every open bar, theater, restaurant, café or shop draws more. Weekends (town calendar) are busier. They spend on
+// fun, food and goods, shared out exactly like townsfolk spending (staff on duty, price, reputation, ads).
+// No bar open means tourists don't spend on fun at all.
+const { G } = require('./state');
+const D = require('./data');
+
+const BASE = 30, PER = { fun: 8, food: 5, goods: 3 }, SPEND = { fun: 30, food: 40, goods: 15 }, WEEKEND = 1.4;
+const H = () => require('./people');
+function weekend() { const d = require('./world').dayNum(); const dow = new Date(d * 86400000).getUTCDay(); return dow === 0 || dow === 6; }
+// Today's tourists: how many, and what they'd spend per day in each category.
+function today() {
+  let visitors = BASE;
+  const open = { fun: 0, food: 0, goods: 0 };
+  for (const l of H().allBuildings()) {
+    const bp = D.BLUEPRINTS[l.building.bp];
+    if (bp.kind !== 'business' || !PER[bp.cat] || H().sellWeight(l) <= 0) continue;
+    open[bp.cat]++; visitors += PER[bp.cat];
+  }
+  if (Object.values(G.world.lots).some(l => l.street === 'ridge')) visitors += 10; // the overlook on Ridge Road
+  const w = weekend(); if (w) visitors *= WEEKEND;
+  visitors = Math.round(visitors);
+  const spend = {}; for (const c of Object.keys(SPEND)) spend[c] = visitors * SPEND[c];
+  return { visitors, spend, weekend: w, open };
+}
+
+module.exports = { today, SPEND, BASE };

@@ -68,6 +68,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/favors.js` | gifts and favors for the NPCs |
 | `game/chat.js` | what NPCs say about business, the town and the economy; Pete's advice |
 | `game/supply.js` | business stockrooms, phone orders and producers |
+| `game/tourism.js` | tourists off Route 9 who spend at businesses |
 | `game/roads.js` | new roads: surveyed by level, built by volunteers, named by vote |
 | `game/trade.js` | giving items to players and safe trades (sell ... to ... for ..., accept) |
 | `game/bank.js` | Bootstrap Savings & Loan: savings, loans, mortgages, foreclosure |

@@ -271,9 +271,11 @@ function econStep(dt) {
     w.npcShare[s.room] = share; sellers[s.cat].push({ w: s.w * share });
   }
   void npcAt;
+  const tour = require('./tourism').today(); // tourists off Route 9 bring outside money
   for (const [cat, share] of Object.entries(D.SPEND)) {
     if (!sellers[cat].length) continue;
-    let pool = 0;
+    let pool = (tour.spend[cat] || 0) * days;
+    w.tourDay = w.tourDay || {}; w.tourDay[cat] = (w.tourDay[cat] || 0) + pool;
     for (const r of res) {
       const amt = Math.max(income(r), 15) * 24 * share * days * (.5 + r.happy / 100);
       if (r.cash > amt * 4) { r.cash -= amt; pool += amt; }
@@ -348,6 +350,7 @@ function arrivalStep() {
 }
 function dailyStep() {
   G.world.spendYday = G.world.spendDay || {}; G.world.spendDay = {};
+  G.world.tourYday = G.world.tourDay || {}; G.world.tourDay = {};
   for (const l of allBuildings()) {
     const b = bdata(l), d = b.day;
     b.yday = d; b.day = { rev: 0, cogs: 0, wages: 0, rent: 0 };

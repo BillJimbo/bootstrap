@@ -41,6 +41,8 @@ function business(p, id) {
   } else if (id === 'dale') {
     const motel = res().filter(r => !r.home).length + [...G.players.values()].filter(x => x.st.motel).length;
     lines.push(motel >= 4 ? `Full up! ${motel} people staying here because there aren't enough rooms in town. Somebody build some housing.` : motel ? `${motel} guest${motel > 1 ? 's' : ''} right now. Mostly folks looking for a room.` : 'Empty. Everybody found a place to live. Good for them, bad for me.');
+    const T = require('./tourism').today();
+    lines.push(`${T.weekend ? 'Weekend, so the tourists are out.' : 'A few tourists stop by.'} About ${T.visitors} a day come through on Route 9. They ask me where to eat${T.open.fun ? ' and where the bar is' : ''}.`);
     lines.push(`Rooms are still ${money(D.MOTEL_DAY)} a day. I don't believe in raising prices on people who are already down on their luck.`);
   }
   return lines;
@@ -63,6 +65,8 @@ function economy() {
   lines.push(r.length ? `${r.length} townsfolk: ${commuters} drive to jobs out of town, ${jobless ? `${jobless} need${jobless === 1 ? 's' : ''} work` : 'everyone else has a job'}${homeless ? `, and ${homeless} ${homeless === 1 ? 'is' : 'are'} still at the motel looking for a room` : ''}.` : 'No newcomers yet. List a room or post a job and they\'ll come.');
   const sp = w.spendYday || {};
   if (Object.keys(sp).length) lines.push(`Yesterday folks spent ${money(sp.food || 0)} on food, ${money(sp.goods || 0)} on goods and ${money(sp.fun || 0)} on fun.${!sp.fun ? ' Nobody in town sells fun yet. A bar would do well.' : ''}`);
+  const T = require('./tourism').today();
+  lines.push(`About ${T.visitors} tourists stop in off Route 9 every day${T.weekend ? ', more on weekends like this one' : ''}. ${T.open.fun ? 'They love a good bar.' : 'If somebody opened a bar, they\'d stay longer and spend more.'}`);
   const ind = buildings().filter(l => bp(l).cat === 'industry');
   lines.push(ind.length ? `${names(ind.map(l => l.building.name))} ${ind.length > 1 ? 'bring' : 'brings'} money in from out of state. That's what grows a town.` : 'We need industry: a sawmill or a cannery, something that sells outside Bootstrap and brings money back in.');
   lines.push(`The treasury has ${money(w.treasury || 0)} from lot sales and property tax.${(w.treasury || 0) > 1000 ? ' Town Hall pays better for repairs when it\'s flush.' : ''}`);
