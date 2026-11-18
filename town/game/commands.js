@@ -639,6 +639,7 @@ function cmdHelp(p, args) {
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
   head('Other players');
   L('who', 'everyone online'); L('say / emote', 'talk or act for the room'); L('tell <player> <msg>', 'a private message');
+  L('give <n> <item> to <player>', 'hand someone something (you both have to be here)'); L('sell <n> <item> to <player> for <$>', 'a safe trade: they accept or decline');
   L('shout <msg>', 'talk to the whole town'); L('sound on / off', 'a soft ping for tells and notices'); L('send <player> <amount>', 'hand cash to someone here'); L('top', 'the wealthiest people in town'); L('logout', 'log out on this device');
   out(p, C('d', '  Other topics: ') + Object.entries(HELP_TOPICS).filter(([k]) => k !== topic).map(([k]) => A('help ' + k, k)).join(C('d', ' · ')));
 }
@@ -708,8 +709,8 @@ function run(p, line) {
     case 'unlist': return X.cmdUnlist(p);
     case 'residents': case 'townsfolk': case 'people': return X.cmdResidents(p);
     case 'apps': case 'applications': return X.cmdApps(p);
-    case 'approve': case 'accept': case 'hire': return X.cmdApprove(p, args);
-    case 'reject': case 'deny': case 'decline': return X.cmdReject(p, args);
+    case 'approve': case 'accept': case 'hire': if (verb === 'accept' && !args.trim() && require('./trade').accept(p)) return; return X.cmdApprove(p, args); // a trade offer to you comes first
+    case 'reject': case 'deny': case 'decline': if (verb === 'decline' && !args.trim() && require('./trade').decline(p)) return; return X.cmdReject(p, args);
     case 'tenants': return X.cmdTenants(p);
     case 'evict': return X.cmdEvict(p, args);
     case 'post': return X.cmdPost(p, args);
@@ -726,7 +727,7 @@ function run(p, line) {
     case 'knock': return X.cmdKnock(p, args.replace(/^(on)\s+/i, ''));
     case 'work': return startJob(p, 'work');
     case 'buy': case 'purchase': return cmdBuy(p, args);
-    case 'sell': return cmdSell(p, args);
+    case 'sell': if (require('./trade').sell(p, args)) return; return cmdSell(p, args);
     case 'rent': return /lot|house|cabin/i.test(args) ? out(p, 'Renting player buildings comes soon. For now: rent room at the motel.') : cmdRentRoom(p);
     case 'checkout': case 'check': return cmdCheckout(p);
     case 'shower': case 'wash': case 'bathe': return cmdShower(p);
@@ -788,7 +789,7 @@ function run(p, line) {
       if (t === p) return out(p, 'You mutter to yourself.');
       out(p, `You tell ${C('G', esc(t.display))}, "${esc(msg)}"`); out(t, `${C('G', me)} tells you, "${esc(msg)}"`); return require('./state').alert(t);
     }
-    case 'give': case 'gift': case 'offer': if (F.cmdGive(p, args)) return; return verb === 'give' ? cmdSend(p, rest) : out(p, lt('Give what to whom? (give <item> to <name>)'));
+    case 'give': case 'gift': case 'offer': if (require('./trade').give(p, args)) return; if (F.cmdGive(p, args)) return; return verb === 'give' ? cmdSend(p, rest) : out(p, lt('Give what to whom? (give <item> to <name>)'));
     case 'send': case 'wire': return cmdSend(p, rest);
     case 'clear': case 'cls': return send(p, { t: 'clear' });
     case 'save': return out(p, C('g', 'Your progress saves on its own.'));
