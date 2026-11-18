@@ -128,7 +128,8 @@ function finishShift(p) {
     const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
     const tools = R.perk(st, 'sal', R.CLOSE) ? 1.1 : 1; // Sal's tools
     const units = (1 + .06 * (L - 1)) * gloves * tools, K = require('./contract');
-    const forClient = l.owner !== p.name; // building on someone else's site, for your yard
+    const helping = require('./contract').isHelper(p, l); // a friend the owner allowed: free work
+    const forClient = l.owner !== p.name && !helping; // building on someone else's site, for your yard
     if (forClient) { // staff (not the yard's owner) are paid their wage for the shift, like any job
       const y = K.yardOfPlayer(p), boss = y && G.players.get(y.building.owner);
       if (y && boss && boss !== p) {
@@ -141,7 +142,7 @@ function finishShift(p) {
     const pct = Math.floor(Math.min(1, (site.prog + units) / site.need) * 100);
     const res = K.addWork(l, units, forClient);
     if (res === 'unpaid') { stopAct(p, C('y', `${esc(require('./state').displayOf(l.owner))} can't pay for more work right now. You stop.`)); return; }
-    if (res !== 'done') out(p, `${msg} ${C('d', `(${B.n}${forClient ? ` for ${esc(require('./state').displayOf(l.owner))}` : ''}: ${pct}%)`)}`);
+    if (res !== 'done') out(p, `${msg} ${C('d', `(${B.n}${l.owner !== p.name ? ` for ${esc(require('./state').displayOf(l.owner))}` : ''}: ${pct}%)`)}`);
     return;
   }
   if (a === 'helpout') { require('./favors').finishHelp(p); return; }

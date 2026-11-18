@@ -23,7 +23,7 @@ function lotDesc(p, l) {
   const B = l.site ? D.BLUEPRINTS[l.site.bp] : l.building ? D.BLUEPRINTS[l.building.bp] : null;
   if (l.building && !l.building.owner) return `${B.d} ${C('y', `Foreclosed by the bank. For sale at Town Hall: ${money(l.foreclosed || 0)}, building included (buy lot ${l.n}).`)}`;
   if (l.building) return `${B.d} ${C('d', `Built by ${esc(displayOf(l.building.owner))}.`)}${p.st.home === l.id ? C('G', ' This is your home.') : ''}`;
-  if (l.site) { const K = require('./contract'), cl = K.siteLine(l); return `A construction site: a ${B.n.toLowerCase()} taking shape. ${C('w', Math.floor(l.site.prog / l.site.need * 100) + '% done.')}${K.canBuildOn(p, l) ? C('d', ' Type build to keep working.') : ''}${l.owner === p.name && !l.site.contract ? C('d', ' (contract <yard> hires a crew)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''}${cl ? ' ' + cl : ''}`; }
+  if (l.site) { const K = require('./contract'), cl = K.siteLine(l); return `A construction site: a ${B.n.toLowerCase()} taking shape. ${C('w', Math.floor(l.site.prog / l.site.need * 100) + '% done.')}${K.canBuildOn(p, l) ? C('d', ' Type build to keep working.') : ''}${l.owner === p.name && !l.site.contract ? C('d', ' (contract <yard> hires a crew; allow <player> lets a friend help)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''}${cl ? ' ' + cl : ''}`; }
   if (l.owner === p.name) return `An empty lot with fresh survey stakes. ${C('G', 'It\'s yours.')} ${C('d', 'blueprints shows what you can build; build <blueprint> starts it.'.replace('<blueprint>', '&lt;blueprint&gt;'))}`;
   if (l.owner) return `An empty lot with fresh survey stakes. A sign says PRIVATE PROPERTY: ${esc(displayOf(l.owner).toUpperCase())}.`;
   return `Weeds, a few wildflowers and a rusted FOR SALE sign. ${C('d', `Buy it at Town Hall for ${money(W.lotPrice())}.`)}`;
@@ -396,7 +396,7 @@ function cmdBlueprints(p) {
 function cmdBuild(p, args) {
   const st = p.st, l = M.lot(st.room), w = norm(args);
   if (!l) { const site = Object.values(G.world.lots).find(x => x.site && x.owner === p.name); out(p, site ? `Your construction site is at ${C('w', rn(site.id))} (goto lot ${site.n}).` : `You build on your own lot. Buy one at ${C('w', 'Town Hall')}.`); return; }
-  if (l.owner !== p.name) { if (l.site && require('./contract').canBuildOn(p, l)) return startJob(p, 'build'); out(p, 'This isn\'t your lot.' + (l.site ? ' (Its owner can hire your yard: contract <yard>.)'.replace(/</g, '&lt;').replace(/>/g, '&gt;') : '')); return; }
+  if (l.owner !== p.name) { if (l.site && require('./contract').canBuildOn(p, l)) return startJob(p, 'build'); out(p, 'This isn\'t your lot.' + (l.site ? ` (${esc(displayOf(l.owner))} can let you help: allow ${p.name}.)` : '')); return; }
   if (l.building) { out(p, `${rn(l.id)} is already built.`); return; }
   if (l.site) { if (w && D.BLUEPRINTS[w] && w !== l.site.bp) { out(p, `You're already building a ${D.BLUEPRINTS[l.site.bp].n.toLowerCase()} here.`); return; } return startJob(p, 'build'); }
   if (!w) return cmdBlueprints(p);
@@ -617,7 +617,7 @@ function cmdHelp(p, args) {
   L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
   head('Building');
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('buy lot <n> mortgage', '20% down, the bank lends the rest'); L('blueprints', 'what you can build and what it takes');
-  L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site');
+  L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site'); L('allow / unallow <player>', 'let a friend help build your site, for free');
   L('rate <$>', 'what your Contractor\'s Yard charges per unit of work'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');
   L('town', 'how Bootstrap is doing'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
   head('Landlords and owners');
@@ -646,7 +646,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
@@ -764,6 +764,8 @@ function run(p, line) {
     case 'restock': case 'unload': return require('./supply').cmdRestock(p);
     case 'rate': return require('./contract').cmdRate(p, args);
     case 'contract': return require('./contract').cmdContract(p, args);
+    case 'allow': return require('./contract').cmdAllow(p, args, true);
+    case 'unallow': case 'disallow': return require('./contract').cmdAllow(p, args, false);
     case 'contractors': case 'contractor': return require('./contract').cmdContractors(p);
     case 'price': case 'prices': return MG.cmdPrice(p, args);
     case 'advertise': case 'ad': case 'ads': return MG.cmdAdvertise(p);

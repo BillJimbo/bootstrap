@@ -20,15 +20,29 @@ function yardOfPlayer(p) {
   if (isYard(j)) return j;
   return yards().find(l => l.building.owner === p.name) || null;
 }
-// Can this player put work into this site? Their own, or one contracted to their yard.
+// A friend the site's owner has allowed to help build (allow <player>). Their work is free.
+const isHelper = (p, l) => !!(l && l.site && (l.site.helpers || []).includes(p.name));
+// Can this player put work into this site? Their own, one they've been allowed to help on, or one contracted to their yard.
 function canBuildOn(p, l) {
   if (!l || !l.site) return false;
-  if (l.owner === p.name) return true;
+  if (l.owner === p.name || isHelper(p, l)) return true;
   const c = l.site.contract, y = c && G.world.lots[c.yard];
   return !!(y && isYard(y) && (y.building.owner === p.name || (p.st.job && p.st.job.lot === y.id)));
 }
 // A contracted site this player could go work on (for "build" when you're not standing on one).
-const contractedSiteFor = p => { const y = yardOfPlayer(p); return y ? sitesFor(y.id).find(l => !l.site.contract.paused) || null : null; };
+const contractedSiteFor = p => { const y = yardOfPlayer(p); const job = y ? sitesFor(y.id).find(l => !l.site.contract.paused) : null; return job || Object.values(G.world.lots).find(l => isHelper(p, l)) || null; };
+// allow <player> / unallow <player>: let a friend help build the site you're standing on (or your only site).
+function cmdAllow(p, args, on) {
+  const here = M.lot(p.st.room), mine = Object.values(G.world.lots).filter(l => l.site && l.owner === p.name);
+  const l = here && here.site && here.owner === p.name ? here : mine.length === 1 ? mine[0] : null;
+  if (!l) { out(p, mine.length ? 'Stand on the construction site you mean.' : 'You don\'t have anything under construction.'); return; }
+  const t = require('./util').norm(args), x = [...G.players.values()].find(q => q !== p && (q.name === t || (t && q.name.startsWith(t))));
+  if (!x) { out(p, lt(`${on ? 'Allow' : 'Stop'} who? (${on ? 'allow' : 'unallow'} <player>)${(l.site.helpers || []).length ? ` Helping now: ${l.site.helpers.map(displayOf).join(', ')}.` : ''}`)); return; }
+  l.site.helpers = (l.site.helpers || []).filter(n => n !== x.name); if (on) l.site.helpers.push(x.name); p.dirty = true;
+  const what = `your ${D.BLUEPRINTS[l.site.bp].n.toLowerCase()} on lot ${l.n}`;
+  if (on) { out(p, `${C('G', esc(x.display))} can help build ${what} now. Their work is free; the building stays yours.`); H().notice(x.name, `${esc(p.display)} asked you to help build their ${D.BLUEPRINTS[l.site.bp].n.toLowerCase()} on lot ${l.n}. Go there and type ${C('w', 'build')}.`); }
+  else { out(p, `${esc(x.display)} can't work on ${what} anymore.`); if (x.st.act === 'build' && x.st.room === l.id) P().stopAct(x, C('d', `${esc(p.display)} doesn't need your help on lot ${l.n} anymore.`)); H().notice(x.name, `${esc(p.display)} doesn't need your help on lot ${l.n} anymore.`); }
+}
 
 // Bill the site owner for work done by the yard. Returns false if they can't pay (the contract pauses).
 function bill(l, units) {
@@ -123,12 +137,15 @@ function cmdContractors(p) {
 }
 // Lines for looking at a site or a yard.
 function siteLine(l) {
-  const c = l.site && l.site.contract, y = c && G.world.lots[c.yard];
-  return c && y && y.building ? C('d', `Contractor: ${esc(y.building.name)} at ${money(c.rate)}/unit${c.paused ? ' (stopped: unpaid)' : ''}.`) : null;
+  const c = l.site && l.site.contract, y = c && G.world.lots[c.yard], hp = (l.site && l.site.helpers || []).map(displayOf);
+  const parts = [];
+  if (c && y && y.building) parts.push(C('d', `Contractor: ${esc(y.building.name)} at ${money(c.rate)}/unit${c.paused ? ' (stopped: unpaid)' : ''}.`));
+  if (hp.length) parts.push(C('d', `Helping: ${esc(hp.join(', '))}.`));
+  return parts.length ? parts.join(' ') : null;
 }
 function yardLines(l) {
   const jobs = sitesFor(l.id);
   return [C('d', `Rate: ${money(rateOf(l))} per unit of work. `) + (jobs.length ? C('G', `Jobs: ${jobs.map(x => `lot ${x.n} (${Math.floor(x.site.prog / x.site.need * 100)}%)`).join(', ')}`) : C('d', 'No jobs right now.')) + C('d', ' Your crew works contracted sites on its own; players on staff can go build there.')];
 }
 
-module.exports = { isYard, yardOfPlayer, canBuildOn, contractedSiteFor, addWork, crewStep, cmdRate, cmdContract, cmdContractors, siteLine, yardLines, DEFAULT_RATE };
+module.exports = { isHelper, cmdAllow, isYard, yardOfPlayer, canBuildOn, contractedSiteFor, addWork, crewStep, cmdRate, cmdContract, cmdContractors, siteLine, yardLines, DEFAULT_RATE };
