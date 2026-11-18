@@ -126,16 +126,16 @@ function cmdMap(p) {
   const S = Object.fromEntries(M.openStreets().map(k => [k, M.STREETS[k]])), xs = Object.values(S).map(s => s.x), ys = Object.values(S).map(s => s.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), here = M.streetOf(p.st.room);
   out(p, C('C', 'Bootstrap') + C('d', `  (${W.townLevel()}, population ${W.population()})   * = you`));
-  const CELL = 14, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
+  const CELL = 17, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
   const big = k => S[k].kind === 'highway' || S[k].kind === 'main';
   for (let y = minY; y <= maxY; y++) {
     let row = '', link = '';
     for (let x = minX; x <= maxX; x++) {
       const k = at(x, y);
       if (!k) { row += ' '.repeat(CELL); link += ' '.repeat(CELL); continue; }
-      const label = `${S[k].ab} ${S[k].no}${k === here ? '*' : ''}`, r = at(x + 1, y), d = at(x, y + 1);
+      const label = `${S[k].ab} ${S[k].no}${k === here ? '*' : ''}`.slice(0, CELL - 2), r = at(x + 1, y), d = at(x, y + 1); // long voted names are cut to fit
       const east = r && M.linked(k, r) ? (big(k) && big(r) ? '═' : '─') : ' ';
-      row += C(k === here ? 'Y' : big(k) ? 'w' : 'c', esc(label)) + C('d', east.repeat(CELL - label.length));
+      row += C(k === here ? 'Y' : big(k) ? 'w' : 'c', esc(label)) + C('d', east.repeat(Math.max(1, CELL - label.length)));
       link += (d && M.linked(k, d) ? (big(k) && big(d) ? '  ║' : '  │') : '   ').padEnd(CELL, ' ');
     }
     out(p, '  ' + row);
@@ -147,7 +147,7 @@ function cmdMap(p) {
   for (const [st, ks] of Object.entries(byStreet)) {
     const places = ks.flatMap(k => M.placesOn(k).filter(id => M.PLACES[id] || (M.lot(id) && (M.lot(id).building || M.lot(id).site))).map(id => `${rn(id)} (${M.addrOf(id).split(' ')[0]})`));
     const free = ks.reduce((a, k) => a + M.placesOn(k).filter(id => M.lot(id) && !M.lot(id).owner).length, 0);
-    out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', S[ks[0]].n.padEnd(13))} ${C('d', `${ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`}`.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
+    out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', S[ks[0]].n.padEnd(15))} ${C('d', `${ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`}`.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
   }
   out(p, C('d', '  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block.'.replace('<place or address>', '&lt;place or address&gt;')));
 }
