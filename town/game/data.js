@@ -161,7 +161,7 @@ const APP_EXPIRE = 24 * 3600, HOMELESS_LEAVE = 2 * 86400;
 
 // Phase 1 economy
 // Land is cheap on purpose while the town is young (the mayor wants growth). Once there's a bank, prices go up and mortgages come in.
-const LOTS_PER_DAY = 1; // temporary: one lot per player per day, while the town is getting started
+const LOTS_PER_DAY = 2; // temporary: two lots per player per day, while the town is getting started
 const LOT_BASE = 300, LOT_GROWTH = 1.15, LOT_TAX_DAY = .005;
 const MOTEL_DAY = 10, SHOWER = 3, CLEAN_FOR = 12 * 3600, WALK = 10, OFFLINE_CAP = 36 * 3600, TALK_COOLDOWN = 8 * 3600;
 const START_CASH = 20;

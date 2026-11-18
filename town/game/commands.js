@@ -364,7 +364,7 @@ function cmdBuyLot(p, w) {
   if (l.owner) { out(p, l.owner === p.name ? 'You already own that lot.' : `Lot ${l.n} belongs to ${esc(displayOf(l.owner))}.`); return; }
   const mine = Object.values(G.world.lots).filter(x => x.owner === p.name).length, useLoan = /\bmortgage\b/i.test(String(w)), fore = l.foreclosed;
   const cap = R.maxLots(st), today = W.dayNum();
-  if (D.LOTS_PER_DAY && (st.lotDay || {}).day === today && st.lotDay.n >= D.LOTS_PER_DAY) { out(p, `Mayor Briggs shakes her head. "One lot per person per day while we get the town going. Come back tomorrow!" ${C('d', `(resets at midnight, in ${fmtT(W.secsToMidnight())})`)}`); return; }
+  if (D.LOTS_PER_DAY && (st.lotDay || {}).day === today && st.lotDay.n >= D.LOTS_PER_DAY) { out(p, `Mayor Briggs shakes her head. "${D.LOTS_PER_DAY === 1 ? 'One lot' : D.LOTS_PER_DAY + ' lots'} per person per day while we get the town going. Come back tomorrow!" ${C('d', `(resets at midnight, in ${fmtT(W.secsToMidnight())})`)}`); return; }
   if (mine >= cap) { out(p, `Mayor Briggs shakes her head. "${cap} lots per person while the town is this small. Leave some for the next folks off the highway."`); return; }
   const price = fore ? fore : Math.round(W.lotPrice() * R.lotMult(st));
   if (useLoan) { if (!require('./bank').mortgage(p, price)) return; st.cash += price; } // the bank pays; mortgage() took the down payment
