@@ -68,7 +68,54 @@ const HELP = [
   ['admin backup / backups', 'snapshot the whole town, or list snapshots'],
   ['admin restore <n> confirm', 'roll the whole town back to a snapshot'],
   ['admin wipe confirm', 'brand-new town for everyone (accounts stay)'],
+  ['admin suggestions [cat] [all]', 'players\' ideas, newest first (all: include handled ones)'],
+  ['admin suggestions done <n>', 'mark one handled (or undo <n>, delete <n>)'],
 ];
+
+// ---------- suggestions: players' ideas, kept in the meta table like bans, so a town wipe keeps them ----------
+const CATS = { blueprints: 'new buildings', features: 'new things to do', jobs: 'jobs and careers', balance: 'prices, pay and pacing', bugs: 'something broken or confusing', story: 'townsfolk, writing and places', other: 'anything else' };
+const MAX_SUGG = 500, SUGG_PER_DAY = 10, SUGG_LEN = 500;
+const catOf = w => { w = String(w || '').toLowerCase().replace(/[:,.]$/, ''); return w && Object.keys(CATS).find(c => c === w || c === w + 's' || (w.length >= 3 && c.startsWith(w))); };
+async function loadSugg() { try { return JSON.parse(await ctx.store.getMeta('suggestions') || '[]'); } catch (e) { return []; } }
+const saveSugg = list => ctx.store.putMeta('suggestions', JSON.stringify(list));
+function suggestUsage(p) {
+  out(p, `Got an idea for Bootstrap? ${C('w', 'suggest &lt;category&gt; &lt;your idea&gt;')}   ${C('d', 'e.g. suggest blueprints a bakery on Main Street')}`);
+  out(p, C('d', '  Categories: ') + Object.entries(CATS).map(([k, v]) => `${C('w', k)} ${C('d', '(' + v + ')')}`).join(', '));
+}
+async function suggest(p, args) {
+  const words = String(args || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return suggestUsage(p);
+  const cat = catOf(words[0]); if (cat) words.shift();
+  const text = words.join(' ').slice(0, SUGG_LEN);
+  if (text.length < 3) { out(p, `What's the idea? ${C('d', `(suggest ${cat || 'features'} &lt;your idea&gt;)`)}`); return; }
+  const list = await loadSugg(), today = W.dayNum();
+  if (list.filter(s => s.by === p.name && s.day === today).length >= SUGG_PER_DAY) { out(p, C('y', `That's ${SUGG_PER_DAY} suggestions today. Thank you! Save the rest for tomorrow.`)); return; }
+  const id = list.reduce((a, s) => Math.max(a, s.id), 0) + 1;
+  list.push({ id, by: p.name, cat: cat || 'other', text, at: new Date().toISOString(), day: today, done: false });
+  while (list.length > MAX_SUGG) { const i = list.findIndex(s => s.done); list.splice(i >= 0 ? i : 0, 1); } // drop the oldest handled ones first
+  await saveSugg(list);
+  out(p, `You drop a note in the suggestion box at Town Hall. ${C('G', 'Thanks!')} ${C('d', `(#${id}, ${cat || 'other'}${cat ? '' : '; start with a category next time: suggest blueprints ...'})`)}`);
+  for (const a of online()) if (a !== p && isAdmin(a)) out(a, C('M', '[SUGGESTION] ') + `${esc(p.display)} (${cat || 'other'}): ${esc(text)}`);
+}
+async function cmdSuggestions(p, rest) {
+  const list = await loadSugg(), a1 = (rest[0] || '').toLowerCase();
+  if (['done', 'undo', 'delete', 'del', 'remove'].includes(a1)) {
+    const n = parseInt(String(rest[1] || '').replace('#', ''), 10), s = list.find(x => x.id === n);
+    if (!s) { out(p, C('y', `No suggestion #${esc(rest[1] || '?')}.`)); return; }
+    if (a1 === 'done') s.done = true; else if (a1 === 'undo') s.done = false; else list.splice(list.indexOf(s), 1);
+    await saveSugg(list);
+    out(p, `Suggestion #${n} ${a1 === 'done' ? 'marked done' : a1 === 'undo' ? 'is open again' : 'deleted'}.`); return;
+  }
+  const all = rest.some(w => w.toLowerCase() === 'all'), cat = rest.map(catOf).find(Boolean);
+  const open = list.filter(s => !s.done), counts = Object.keys(CATS).map(c => [c, open.filter(s => s.cat === c).length]).filter(([, n]) => n);
+  out(p, C('C', 'Suggestions') + C('d', `   ${open.length} open, ${list.length - open.length} done${counts.length ? '; ' + counts.map(([c, n]) => `${c} ${n}`).join(', ') : ''}`));
+  const show = list.filter(s => (all || !s.done) && (!cat || s.cat === cat));
+  if (!show.length) { out(p, C('d', `  Nothing ${all ? '' : 'open '}${cat ? 'in ' + cat + ' ' : ''}yet.`)); return; }
+  for (const s of show.slice(-40).reverse()) out(p, `  ${C(s.done ? 'd' : 'Y', '#' + s.id)} ${C('d', s.at.slice(0, 10))} ${C('w', esc(displayName(s.by)))} ${C('y', '[' + s.cat + ']')} ${s.done ? C('d', esc(s.text) + ' (done)') : esc(s.text)}`);
+  if (show.length > 40) out(p, C('d', `  ...and ${show.length - 40} older. (admin suggestions <category> narrows it down)`.replace('<', '&lt;').replace('>', '&gt;')));
+  out(p, C('d', '  (admin suggestions done &lt;n&gt; when you\'ve handled one; admin suggestions all shows those too)'));
+}
+const displayName = n => { const x = G.players.get(n); return x ? x.display : n; };
 
 async function run(p, args) {
   if (!isAdmin(p)) { out(p, 'Old Pete would have an opinion about "admin". (help)'); return; }
@@ -138,6 +185,7 @@ async function run(p, args) {
       return;
     }
     case 'unpin': return require('./game/bulletin').cmdUnpin(p, rest[0] || '?');
+    case 'suggestions': case 'suggestion': case 'suggest': case 'ideas': return cmdSuggestions(p, rest);
     case 'save':
       await ctx.flush(true); out(p, 'Everything is saved.'); return;
     case 'backup': {
@@ -177,4 +225,4 @@ async function run(p, args) {
   out(p, C('y', `Unknown admin command "${esc(sub)}". (admin help)`));
 }
 
-module.exports = { init, run, isAdmin, isBanned, ADMINS };
+module.exports = { init, run, isAdmin, isBanned, ADMINS, suggest };

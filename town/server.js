@@ -203,6 +203,11 @@ async function onMessage(conn, raw) {
       try { await ADMIN.run(p, m.v.trim().replace(/^admin\s*/i, '')); } catch (e) { console.error(`[${p.name}] admin error:`, e); out(p, C('R', 'That admin command failed: ' + esc(e.message))); }
       return pushUI(p);
     }
+    if (/^\s*(sugg\w*|ideas?|feedback)\b/i.test(m.v)) { // ideas go in the suggestion box (admin suggestions reads them)
+      out(p, C('echo', '> ' + esc(m.v.trim())));
+      try { await ADMIN.suggest(p, m.v.trim().replace(/^\S+\s*/, '')); } catch (e) { console.error(`[${p.name}] suggest error:`, e); out(p, C('R', 'The suggestion box is jammed. Try again in a minute.')); }
+      return pushUI(p);
+    }
     if (/^\s*(password|passwd|changepassword)\s*$/i.test(m.v)) {
       out(p, C('echo', '> password'));
       out(p, 'Changing your password. Type your current password (or anything else wrong to cancel).');
