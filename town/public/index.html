@@ -25,12 +25,12 @@ body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-
 <body>
 <div id="status"> BOOTSTRAP</div>
 <div id="out"></div>
-<div id="line"><span id="prompt"></span><input id="cmd" type="text" name="command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Command" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" autofocus><input id="pw" type="password" name="password" autocomplete="current-password" aria-label="Password"></div>
+<div id="line"><span id="prompt"></span><input id="cmd" type="text" name="game-command" autocomplete="off" aria-autocomplete="none" role="textbox" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Command" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" autofocus></div>
 <script>
 "use strict";
 // The command line is never a password field (password managers would latch onto it). A separate box
 // appears only while the server is asking for a password.
-const $out=document.getElementById('out'),$cmd=document.getElementById('cmd'),$pw=document.getElementById('pw'),$prompt=document.getElementById('prompt'),$status=document.getElementById('status');
+const $out=document.getElementById('out'),$cmd=document.getElementById('cmd'),$prompt=document.getElementById('prompt'),$status=document.getElementById('status');
 const TOK='bootstrap-town-token',SND='bootstrap-town-sound';
 // Alerts: tells, notices and promotions bump a count in the tab title while you're on another tab,
 // and (if you typed "sound on") play a soft two-note ping.
@@ -59,11 +59,20 @@ function line(html,cls){
   if(near)$out.scrollTop=$out.scrollHeight;
 }
 let ws=null,dropped=false,retry=1000,masked=false;
-const box=()=>masked?$pw:$cmd;
+// The password box is created only while the game asks for a password, then removed, so password managers
+// never see a password field next to the command line (and never mistake the command line for a username box).
+let $pw=null;
+function makePw(){
+  const i=document.createElement('input');i.id='pw';i.type='password';i.name='password';i.autocomplete='current-password';i.setAttribute('aria-label','Password');
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=i.value;i.value='';send({t:'cmd',v});}else if(e.key==='Tab')e.preventDefault();});
+  return i;
+}
+const box=()=>masked&&$pw?$pw:$cmd;
 function setMask(on){
   if(on===masked)return;masked=on;
-  $cmd.value='';$pw.value='';
-  $cmd.style.display=on?'none':'';$pw.style.display=on?'block':'none';
+  $cmd.value='';
+  if(on){$pw=makePw();$cmd.after($pw);$pw.style.display='block';}else if($pw){$pw.remove();$pw=null;}
+  $cmd.style.display=on?'none':'';
   box().focus();
 }
 function send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));}
@@ -113,10 +122,6 @@ $cmd.addEventListener('keydown',e=>{
   else if(e.key==='ArrowUp'){if(hi>0){hi--;$cmd.value=hist[hi];}e.preventDefault();}
   else if(e.key==='ArrowDown'){if(hi<hist.length){hi++;$cmd.value=hist[hi]||'';}e.preventDefault();}
   else if(e.key==='Tab'){e.preventDefault();if($cmd.value)send({t:'tab',v:$cmd.value});}
-});
-$pw.addEventListener('keydown',e=>{
-  if(e.key==='Enter'){const v=$pw.value;$pw.value='';send({t:'cmd',v});}
-  else if(e.key==='Tab')e.preventDefault();
 });
 document.addEventListener('click',()=>{if(!getSelection().toString())box().focus();});
 connect();
