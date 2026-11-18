@@ -383,4 +383,4 @@ function tickPeople(dt) {
 }
 
 module.exports = { TITLES, PRICE, slots, sellWeight, leaveJob, failsRules, notice, bpOf, bdata, allBuildings, ownerOf, ownerLives, roomsFree, playerStaff, openSlots, onDuty, canEnter,
-  fullName, income, rentMax, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave, arrive };
+  fullName, income, rentMax, suits, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave, arrive };

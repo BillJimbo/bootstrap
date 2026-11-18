@@ -65,6 +65,27 @@ function talkResident(p, r) {
   out(p, `${C('w', resName(r))} says, "${esc(residentLine(p, r))}"`);
   const rel = r.rel[p.name] || (r.rel[p.name] = { f: 0, last: -1e12 });
   if (now() - rel.last >= D.TALK_COOLDOWN) { rel.last = now(); rel.f = Math.min(100, rel.f + (H.has(r, 'friendly') ? 8 : H.has(r, 'grumpy') ? 3 : 5)); }
+  // A homeless townsperson asked for a place: let the player offer a room they have listed.
+  if (r.home) return;
+  const offers = mine(p).filter(l => H.bpOf(l).kind === 'home' && l.building.listing && H.roomsFree(l) > 0);
+  if (!offers.length) {
+    if (mine(p).some(l => H.bpOf(l).kind === 'home')) out(p, C('d', '  (You have a home but no room listed. Stand inside it and type list room <rent> to offer one.)'.replace('<rent>', '&lt;rent&gt;')));
+    return;
+  }
+  require('./careers').menu(p, [...offers.map(l => [`I'm renting a room at ${M.roomName(l.id)}, ${money(l.building.listing.rent)}/day.`, () => offerRoom(p, r, l)]), ['Never mind.', () => out(p, `You say goodbye to ${esc(H.fullName(r))}.`)]]);
+}
+function offerRoom(p, r, l) {
+  const b = l.building, say = t => out(p, `${C('w', resName(r))} says, "${esc(t)}"`);
+  if (!l.building || b.owner !== p.name || !b.listing || H.roomsFree(l) < 1) { out(p, 'That room isn\'t available anymore.'); return; }
+  if (r.home) { say('Actually, I just found a place.'); return; }
+  if (!H.suits(r, l)) { say('There are three of us. We need a whole house, not a room.'); return; }
+  const max = H.rentMax(r, l);
+  if (b.listing.rent > max) { say(`${money(b.listing.rent)} a day? That's more than I can afford. I could do ${money(max)}.`); return; }
+  const a = { kind: 'room', res: r.id, lot: l.id };
+  G.world.apps = G.world.apps.filter(x => !(x.res === r.id && x.kind === 'room'));
+  const msg = H.approve(a); p.dirty = true;
+  if (r.home === l.id) say('Deal. I\'ll grab my bag.');
+  out(p, msg);
 }
 
 // ---------- renting rooms ----------
