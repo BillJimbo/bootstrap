@@ -56,14 +56,17 @@ function buildBriefing() {
   add('The people who run things (they give gifts, favors, promotions and perks)', ppl.join('\n'));
   // goods
   add('Goods', Object.entries(D.GOODS).map(([k, g]) => `${k}: ${g.p ? money(g.p) + ' per ' + g.unit : 'not sold'}${g.at ? ` (at ${g.at === 'diner' ? "Rosie's" : g.at === 'sals' ? "Sal's" : g.at})` : g.p ? " (Finch's)" : ''}${g.gift ? ', gift' : ''}${g.sup ? ', business supply' : ''}${g.task ? ', delivery item' : ''}. ${g.d}`).join('\n'));
-  add('Business supplies', Object.entries(S.SUPPLY).map(([k, s]) => `${k}: one ${s.unit} covers about ${money(s.value)} of sales; ${s.local ? `${money(s.local)} at Finch's, ` : ''}${money(s.phone)} by phone (order <n> inside the business, arrives in about 2 hours).`).join('\n'));
+  add('Business supplies', [
+    ...Object.entries(S.SUPPLY).map(([k, s]) => `${k}: one ${s.unit} covers about ${money(s.value)} of sales; ${s.local ? `${money(s.local)} at Finch's, ` : ''}${money(s.phone)} by phone.`),
+    'How restocking works: inside your business, `order <n>` buys from the cheapest producer in town or by phone. Orders are delivered straight into the stockroom by truck (about 2 hours by phone), and the owner gets a notice; there is nothing to unload. `stock` shows the stockroom, and when you are carrying supplies (bought at Finch\'s and carried over), it unloads them into the stockroom. A business with no supplies is closed, and its hired staff are sent home unpaid until it is restocked. A busy bar or food business can go through 30 to 40 units a day, so order a day or more at a time.',
+  ].join('\n'));
   // numbers
   add('Numbers', [
     `Players arrive with ${money(D.START_CASH)}. Motel ${money(D.MOTEL_DAY)} a day; shower ${money(D.SHOWER)} (clean for ${fmtT(D.CLEAN_FOR)}).`,
     `NPC jobs: up to ${D.NPC_HOURS / 3600} hours a day at each place and ${D.NPC_HOURS_TOTAL / 3600} hours in all; resets at midnight town time, and a job that ran out of hours restarts on its own after midnight if the player stays put. Jobs keep running while offline for up to ${D.OFFLINE_CAP / 3600} hours.`,
     `Lots start around ${money(D.LOT_BASE)}; every lot sold raises all lot prices ${Math.round((D.LOT_GROWTH - 1) * 100)}%. Main Street costs more, quiet and industrial roads less. Property tax about ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of property value a day.`,
     `Town sizes: ${D.TOWN_LEVELS.map(l => `${l[1]} at ${l[0]} people`).join(', ')}.`,
-    `Hired townsfolk minimum wage ${money(D.MIN_WAGE)}/hr; they're paid every hour, around the clock. Price levels: low (more customers, 80% per sale), normal, high (fewer customers, 130% per sale).`,
+    `Hired townsfolk minimum wage ${money(D.MIN_WAGE)}/hr; they're paid every hour, around the clock, except while the business is closed for lack of supplies. Price levels: low (more customers, 80% per sale), normal, high (fewer customers, 130% per sale).`,
     `Tourists: about ${T.BASE} a day, more for each open bar, restaurant/cafe and shop; 40% more on weekends. Each spends about $30 on fun, $40 on food and $15 on goods a day.`,
   ].join('\n'));
   // design notes (player-facing sections)
@@ -105,7 +108,9 @@ function situation(p) {
     const B = D.BLUEPRINTS[l.building.bp], b = H.bdata(l);
     if (B.kind !== 'business') return `${l.building.name} (${B.n}${b.tenants && b.tenants.length ? `, ${b.tenants.length} tenants` : ''})`;
     const y = b.yday || {};
-    return `${l.building.name} (${B.n}: ${H.sellWeight(l) > 0 ? 'open' : B.supply && b.stock <= 0 ? 'closed, out of ' + B.supply : 'closed, nobody working'}, staff ${b.staff.length}/${H.slots(l)}, price ${b.price}${B.supply ? `, ${Math.floor(b.stock)} ${B.supply} left` : ''}; yesterday sales ${money(y.rev || 0)}, wages ${money(y.wages || 0)})`;
+    const coming = (b.orders || []).map(o => `${o.n} arriving in ${fmtT(Math.max(0, o.at - now()))}`).join(', ');
+    const perDay = b.pace > 0 ? Math.round(b.pace * 24) : 0;
+    return `${l.building.name} (${B.n}: ${H.sellWeight(l) > 0 ? 'open' : B.supply && b.stock <= 0 ? 'closed, out of ' + B.supply : 'closed, nobody working'}, staff ${b.staff.length}/${H.slots(l)}, price ${b.price}${B.supply ? `, ${Math.floor(b.stock)} ${B.supply} in the stockroom${coming ? ` (on the way: ${coming})` : ''}${perDay ? `, uses about ${perDay} a day when open` : ''}` : ''}; yesterday sales ${money(y.rev || 0)}, wages ${money(y.wages || 0)})`;
   });
   if (mine.length) L.push(`Owns: ${mine.join('; ')}.`);
   if (st.job && w.lots[st.job.lot] && w.lots[st.job.lot].building) L.push(`Employed at ${w.lots[st.job.lot].building.name} for ${money(st.job.wage)}/hr.`);
