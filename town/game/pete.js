@@ -105,7 +105,10 @@ Q: are you an AI?
 A: A what? I'm an old man on a bench, kid. Sit down or move along.`;
 
 // What's going on in town, and with this player, right now. Sent after the cached briefing.
-function situation(p) {
+// q: the question. Business details (stock, sales, staff) only go along when the question is about business,
+// so Pete doesn't keep bringing them up when you ask him something else.
+const BIZ_Q = /\b(bar|cafe|caf|shop|store|cart|business|biz|stock|beer|keg|grocer|suppl|sales|sell|money|profit|los[et]|losing|staff|hire|hiring|worker|wage|order|rent|tenant|customer|price|next|should i|what do i do|advice|help me)/i;
+function situation(p, q = '') {
   const W = require('./world'), P = require('./player'), H = require('./people'), M = require('./map'), K = require('./careers'), R = require('./rel'), st = p.st, w = G.world;
   const L = [], nx = W.nextLevel();
   L.push(`Town: ${W.townLevel()}, population ${W.population()}${nx ? ` (${nx[1]} at ${nx[0]})` : ''}. Time ${W.clock()}, midnight in ${fmtT(W.secsToMidnight())}. Cheapest lot for sale: ${money(W.cheapestLot())}. Treasury ${money(w.treasury)}.`);
@@ -121,7 +124,10 @@ function situation(p) {
   if (car.length) L.push(`Jobs held: ${car.join('; ')}.`);
   const fr = Object.entries(st.rel || {}).filter(([id]) => D.NPCS[id]).map(([id, r]) => { const t = R.relTier(st, id); return `${D.NPCS[id].n} ${Math.round(r.f)}${t ? ` (${D.REL_LABEL[t]})` : ''}`; });
   if (fr.length) L.push(`Friendship (out of 100): ${fr.join(', ')}.`);
-  const mine = Object.values(w.lots).filter(l => l.owner === p.name).map(l => {
+  const owned = Object.values(w.lots).filter(l => l.owner === p.name);
+  const bizQ = BIZ_Q.test(q) || owned.some(l => l.building && q.toLowerCase().includes(l.building.name.toLowerCase()));
+  const mine = owned.map(l => {
+    if (!bizQ) return l.building ? `${l.building.name} (${D.BLUEPRINTS[l.building.bp].n})` : M.lotName(l);
     if (!l.building) return `${M.lotName(l)} (${l.site ? `${D.BLUEPRINTS[l.site.bp].n} under construction ${Math.floor(l.site.prog / l.site.need * 100)}%` : 'empty lot'})`;
     const B = D.BLUEPRINTS[l.building.bp], b = H.bdata(l);
     if (B.kind !== 'business') return `${l.building.name} (${B.n}${b.tenants && b.tenants.length ? `, ${b.tenants.length} tenants` : ''})`;
@@ -184,7 +190,7 @@ async function ask(p, q) {
   const hist = (st.peteLog || []).slice(-HISTORY); // the last few questions, kept in the save so a restart doesn't wipe them
   const messages = [];
   for (const h of hist) { messages.push({ role: 'user', content: h.q }); messages.push({ role: 'assistant', content: h.a }); }
-  messages.push({ role: 'user', content: `Background on the player and the town, for context only (don't bring any of it up unless it matters to what they asked):\n${situation(p)}\n\n${p.display} says: ${q}` });
+  messages.push({ role: 'user', content: `Background on the player and the town, for context only (don't bring any of it up unless it matters to what they asked):\n${situation(p, q)}\n\n${p.display} says: ${q}` });
   try {
     const res = await c.messages.create({
       model: MODEL,
