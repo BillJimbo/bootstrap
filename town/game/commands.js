@@ -567,7 +567,7 @@ function cmdTalk(p, w) {
     if (id === 'pete' && R.perk(p.st, 'pete', R.CLOSE)) { out(p, C('d', 'Pete shows you how to cut a clean mortise joint with a pocketknife.')); P.gainXp(p, 'construction', 30); }
   }
   if (K.bossRoom(id) === p.st.room) K.bossMenu(p, id);
-  else K.menu(p, [...F.options(p, id), ['Goodbye.', () => out(p, `You say goodbye to ${n.n}.`)]]);
+  else { K.menu(p, [...F.options(p, id), ['Goodbye.', () => out(p, `You say goodbye to ${n.n}.`)]], true); if (id === 'pete') out(p, C('d', '  (Or ask him anything about Bootstrap: ask <question>)'.replace('<', '&lt;').replace('>', '&gt;'))); }
 }
 function cmdPerks(p) {
   out(p, C('C', 'Friendship perks') + C('d', `   (friend at ${D.REL_AT[1]}, close friend at ${D.REL_AT[2]}; friends shows how close you are)`));
@@ -645,7 +645,7 @@ function cmdHelp(p, args) {
     out(p, C('Y', '=== Bootstrap ===') + C('d', '   the essentials'));
     E('look', 'where you are, who\'s here, what you could do'); E('map', 'the whole town'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
     E('jobs', 'every job and what it pays'); E('stop', 'stop working or walking'); E('talk <name>', 'chat with people; get to know them');
-    E('inventory', 'your backpack'); E('stats', 'your money and progress'); E('goals', 'ideas for what to do, with small rewards'); E('shop', 'what\'s for sale where you are');
+    E('inventory', 'your backpack'); E('stats', 'your money and progress'); E('goals', 'ideas for what to do, with small rewards'); E('shop', 'what\'s for sale where you are'); E('ask <question>', 'Old Pete answers questions about the game');
     out(p, C('d', '  More: ') + Object.entries(HELP_TOPICS).map(([k, t]) => A('help ' + k, 'help ' + k)).join(C('d', ' · ')));
     out(p, C('d', '  Shortcuts: most commands work from their first few letters (blue, inv, fri). The town keeps running while you\'re away; jobs keep going for up to 36 hours.'));
     return;
@@ -680,7 +680,7 @@ function cmdHelp(p, args) {
   L('residents', 'everyone who has moved to town'); L('board', 'player businesses that are hiring'); L('apply <business>', 'apply for a job there');
   L('resign', 'quit your job at a player business'); L('notices', 'what happened while you were away'); L('knock <place>', 'knock on a private home');
   head('You');
-  L('stats (sc)', 'your money, home and progress'); L('suggest <category> <idea>', 'send an idea to whoever runs the town'); L('time', 'the time in town, and when things reset'); L('bank / deposit / withdraw', 'your savings at Bootstrap Savings & Loan'); L('borrow / repay', 'loans against your property (paid back daily)'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
+  L('stats (sc)', 'your money, home and progress'); L('ask <question>', 'ask Old Pete anything about how Bootstrap works'); L('suggest <category> <idea>', 'send an idea to whoever runs the town'); L('time', 'the time in town, and when things reset'); L('bank / deposit / withdraw', 'your savings at Bootstrap Savings & Loan'); L('borrow / repay', 'loans against your property (paid back daily)'); L('goals', 'ideas for what to do next, with small rewards'); L('skills', 'what you\'re good at'); L('i / inventory', 'what\'s in your backpack');
   L('wardrobe / wear / remove', 'your clothes'); L('talk <name> / friends', 'the people of Bootstrap');
   L('give <item> to <name>', 'a gift (one a day each), or a favor they asked for'); L('perks', 'what friendship with each person gets you');
   L('career / promotion', 'your job titles, and asking your boss to move up'); L('password', 'change your password');
@@ -694,7 +694,7 @@ function cmdHelp(p, args) {
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
-  'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
+  'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
 // Words the game already understands (every case label below) are never rewritten.

@@ -14,6 +14,7 @@ const P = require('./game/player');
 const CMD = require('./game/commands');
 const D = require('./game/data');
 const ADMIN = require('./admin');
+const PETE = require('./game/pete');
 const GOALS = require('./game/goals');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -201,6 +202,12 @@ async function onMessage(conn, raw) {
     if (/^\s*admin\b/i.test(m.v)) {
       out(p, C('echo', '> ' + esc(m.v.trim().replace(/^(admin\s+pass(word)?\s+\S+).*/i, '$1'))));
       try { await ADMIN.run(p, m.v.trim().replace(/^admin\s*/i, '')); } catch (e) { console.error(`[${p.name}] admin error:`, e); out(p, C('R', 'That admin command failed: ' + esc(e.message))); }
+      return pushUI(p);
+    }
+    const peteQ = PETE.match(p, m.v);
+    if (peteQ !== null) { // a question for Old Pete (Claude Haiku); runs in the background so the game keeps going
+      out(p, C('echo', '> ' + esc(m.v.trim())));
+      PETE.ask(p, peteQ).catch(e => console.error('[pete]', e)).finally(() => pushUI(p));
       return pushUI(p);
     }
     if (/^\s*(sugg\w*|ideas?|feedback)\b/i.test(m.v)) { // ideas go in the suggestion box (admin suggestions reads them)

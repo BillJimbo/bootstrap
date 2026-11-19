@@ -68,6 +68,7 @@ const HELP = [
   ['admin backup / backups', 'snapshot the whole town, or list snapshots'],
   ['admin restore <n> confirm', 'roll the whole town back to a snapshot'],
   ['admin wipe confirm', 'brand-new town for everyone (accounts stay)'],
+  ['admin pete [briefing]', 'Old Pete\'s answers: on or off, today\'s use, what he knows'],
   ['admin suggestions [cat] [all]', 'players\' ideas, newest first (all: include handled ones)'],
   ['admin suggestions done <n>', 'mark one handled (or undo <n>, delete <n>)'],
 ];
@@ -185,6 +186,7 @@ async function run(p, args) {
       return;
     }
     case 'unpin': return require('./game/bulletin').cmdUnpin(p, rest[0] || '?');
+    case 'pete': return require('./game/pete').cmdAdmin(p, rest);
     case 'suggestions': case 'suggestion': case 'suggest': case 'ideas': return cmdSuggestions(p, rest);
     case 'save':
       await ctx.flush(true); out(p, 'Everything is saved.'); return;

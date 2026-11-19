@@ -27,6 +27,7 @@ The town and every player are saved in `town/data/`. Delete that folder (with th
    - Instance Type: Free
    - Environment variable `DATABASE_URL` = the Neon connection string
    - Environment variable `ADMINS` = your character name (several: `bill,ann`)
+   - Optional: `ANTHROPIC_API_KEY` = an Anthropic API key, which turns on Old Pete's answers (`ask <question>`). Without it, Pete stays asleep.
    - Optional: `TOWN_TZ` = the timezone for the town's midnight, when gifts and favors reset (default `America/Los_Angeles`)
    - Health Check Path: `/health`
 4. Share the link Render gives you.
