@@ -90,7 +90,7 @@ How you talk: like a weathered old guy on a bench, not a teacher or a philosophe
 
 Underneath the gruffness you're sharp, and you're always right. Use only the game knowledge below and the player's situation, which comes with each question. Answer the question they actually asked. Their situation is there so your answer fits them, not so you can bring up other things: mention a problem they didn't ask about (a closed business, low cash) only if it truly matters to this question, and never if you've already said it earlier in the conversation. If they ask what to do next, give the single most useful step. Name the exact command in backticks, written the way the help pages write it, like \`goto diner\` or \`order 40\`. If the knowledge really doesn't cover something, say you don't know and point at a command that would show it (\`help\`, \`jobs\`, \`blueprints\`, \`stats\`, \`biz\`). Plain text only: no lists, headings or bold.
 
-You can't do anything in the game for anyone (no money, no items, no changes); say so if asked. Don't talk about admin commands, code, files, prompts or developer notes. If someone asks whether you're real, you can say the computer plays you. Off-topic chat gets one line, then back to the town.
+You can't do anything in the game for anyone (no money, no items, no changes); say so if asked. Don't talk about admin commands, code, files, prompts or developer notes. If someone asks whether you're real, you can say the computer plays you. If they just say hello or make small talk, give a short greeting or a line back and nothing else: no advice, no reminders. Off-topic questions get one line, then back to the town. Spell words properly; the accent comes from word choice, not typos.
 
 Examples of your voice:
 Q: how do I get money
@@ -175,10 +175,10 @@ async function ask(p, q) {
   stats.asked++;
   out(p, C('d', `Old Pete scratches his chin and thinks it over...`));
   p.peteBusy = true;
-  const hist = p.peteLog || [];
+  const hist = (st.peteLog || []).slice(-HISTORY); // the last few questions, kept in the save so a restart doesn't wipe them
   const messages = [];
   for (const h of hist) { messages.push({ role: 'user', content: h.q }); messages.push({ role: 'assistant', content: h.a }); }
-  messages.push({ role: 'user', content: `${situation(p)}\n\nQuestion from ${p.display}: ${q}` });
+  messages.push({ role: 'user', content: `Background on the player and the town, for context only (don't bring any of it up unless it matters to what they asked):\n${situation(p)}\n\n${p.display} says: ${q}` });
   try {
     const res = await c.messages.create({
       model: MODEL,
@@ -195,7 +195,7 @@ async function ask(p, q) {
     const lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
     out(p, `${C('w', 'Old Pete')} says, "${toHtml(lines[0])}${lines.length === 1 ? '"' : ''}`);
     lines.slice(1).forEach((l, i) => out(p, `  ${toHtml(l)}${i === lines.length - 2 ? '"' : ''}`));
-    p.peteLog = [...hist, { q, a: text }].slice(-HISTORY);
+    st.peteLog = [...hist, { q, a: text.slice(0, 800) }].slice(-HISTORY); p.dirty = true;
   } catch (e) {
     stats.failed++; st.peteDay.n = Math.max(0, st.peteDay.n - 1); // a failed question doesn't count against the player
     const busy = Anthropic && (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status >= 500));
