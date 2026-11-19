@@ -161,12 +161,13 @@ async function ask(p, q) {
   if (p.peteBusy) { out(p, C('d', 'Pete\'s still chewing on your last question.')); return; }
   const day = require('./world').dayNum(), st = p.st;
   if (!st.peteDay || st.peteDay.day !== day) st.peteDay = { day, n: 0, paid: 0 };
+  const admin = require('../admin').isAdmin(p); // admins have no limits
   const friend = require('./rel').relTier(st, 'pete') >= 2;
-  if (!friend && st.peteDay.n < PER_DAY && st.peteDay.n >= FREE + (st.peteDay.paid || 0)) {
+  if (!admin && !friend && st.peteDay.n < PER_DAY && st.peteDay.n >= FREE + (st.peteDay.paid || 0)) {
     out(p, `${C('w', 'Old Pete')} folds his arms. "${require('./util').pick(['Throat\'s gettin\' dry, kid. Advice ain\'t free all day.', 'I\'ve told you plenty for nothin\'. A man\'s gotta eat. Or smoke.', 'Nope. Bring me somethin\' first. Coffee, a cold six-pack, tobacco if you\'re feelin\' generous.', 'Wisdom costs, kid. Cherry pipe tobacco, mostly.'])}" ${C('d', `(Pete answers ${FREE} questions a day for free. Bring him a gift on his bench on Main Street, like give coffee to pete, for more. Friends of Pete ask for free.)`)}`);
     return;
   }
-  if (st.peteDay.n >= PER_DAY) { out(p, `${C('w', 'Old Pete')} waves you off. "That's enough questions for one day. Go do something with all that advice." ${C('d', `(${PER_DAY} a day; resets at midnight)`)}`); return; }
+  if (!admin && st.peteDay.n >= PER_DAY) { out(p, `${C('w', 'Old Pete')} waves you off. "That's enough questions for one day. Go do something with all that advice." ${C('d', `(${PER_DAY} a day; resets at midnight)`)}`); return; }
   st.peteDay.n++; p.dirty = true;
   if (stats.day !== day) Object.assign(stats, { day, asked: 0, input: 0, cached: 0, output: 0, failed: 0 });
   stats.asked++;
@@ -214,7 +215,7 @@ function tipped(p, kind, extra) {
 function cmdAdmin(p, rest) {
   const on = !!process.env.ANTHROPIC_API_KEY, b = briefing();
   if ((rest[0] || '').toLowerCase() === 'briefing') { out(p, C('C', 'Old Pete\'s briefing') + C('d', ` (${b.length.toLocaleString()} characters, built from the game at startup)`)); for (const l of b.split('\n').slice(0, 400)) out(p, '  ' + esc(l)); return; }
-  out(p, `${C('C', 'Old Pete')}  ${on ? C('G', 'on') : C('y', 'off (set ANTHROPIC_API_KEY on the server)')}, model ${MODEL} at low effort. ${FREE} free questions a day, more for gifts, free for his friends, never more than ${PER_DAY}.`);
+  out(p, `${C('C', 'Old Pete')}  ${on ? C('G', 'on') : C('y', 'off (set ANTHROPIC_API_KEY on the server)')}, model ${MODEL} at low effort. ${FREE} free questions a day, more for gifts, free for his friends, never more than ${PER_DAY} (admins: no limit).`);
   out(p, `  Briefing: about ${Math.round(b.length / 4).toLocaleString()} tokens, rebuilt from the game every time the server starts. ${C('d', '(admin pete briefing shows it)')}`);
   const cost = stats.input / 1e6 * .10 + stats.cached / 1e6 * .01 + stats.output / 1e6 * .50;
   out(p, `  Today: ${stats.asked} questions${stats.failed ? `, ${stats.failed} failed` : ''}; ${stats.input.toLocaleString()} input, ${stats.cached.toLocaleString()} cached, ${stats.output.toLocaleString()} output tokens (roughly ${money(cost)}). ${C('d', '(since the last restart)')}`);
