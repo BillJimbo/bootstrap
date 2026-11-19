@@ -70,7 +70,7 @@ function buildBriefing() {
     `Lots start around ${money(D.LOT_BASE)}; every lot sold raises all lot prices ${Math.round((D.LOT_GROWTH - 1) * 100)}%. Main Street costs more, quiet and industrial roads less. Property tax about ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of property value a day.`,
     `Town sizes: ${D.TOWN_LEVELS.map(l => `${l[1]} at ${l[0]} people`).join(', ')}.`,
     `Hired townsfolk minimum wage ${money(D.MIN_WAGE)}/hr; they're paid every hour, around the clock, except while the business is closed for lack of supplies. Price levels: low (more customers, 80% per sale), normal, high (fewer customers, 130% per sale).`,
-    `Old Pete (you) answers ${FREE} questions a day for free. After that he wants a gift first: coffee, a six-pack, tobacco or anything he likes buys more questions (something he loves buys the most), and he takes as many gifts a day as you bring, though only the first one each day counts toward friendship. Once a player is Pete's friend (45 friendship), he answers without gifts, up to ${PER_DAY} a day.`,
+    `Players ask Old Pete (you) questions with the ask command, standing anywhere on Main Street. He answers ${FREE} questions a day for free. After that he wants a gift first: coffee, a six-pack, tobacco or anything he likes buys more questions (something he loves buys the most), and he takes as many gifts a day as you bring, though only the first one each day counts toward friendship. Once a player is Pete's friend (45 friendship), he answers without gifts, up to ${PER_DAY} a day.`,
     `Tourists: about ${T.BASE} a day, more for each open bar, restaurant/cafe and shop; 40% more on weekends. Each spends about $30 on fun, $40 on food and $15 on goods a day.`,
   ].join('\n'));
   // design notes (player-facing sections)
@@ -158,6 +158,8 @@ async function ask(p, q) {
   if (!q) { out(p, `Ask Old Pete anything about Bootstrap: ${C('w', 'ask &lt;question&gt;')} ${C('d', '(ask how do I get promoted at Sal\'s?)')}`); return; }
   const c = getClient();
   if (!c) { out(p, `${C('w', 'Old Pete')} is asleep on his bench, hat over his eyes. ${C('d', '(Pete\'s answers aren\'t switched on on this server.)')}`); return; }
+  const M = require('./map'), here = M.STREETS[p.st.room];
+  if (!here || here.st !== 'main') { out(p, `${C('w', 'Old Pete')} can't hear you from here. His bench is on Main Street. ${C('d', '(ask works anywhere on Main Street; goto pete)')}`); return; }
   if (p.peteBusy) { out(p, C('d', 'Pete\'s still chewing on your last question.')); return; }
   const day = require('./world').dayNum(), st = p.st;
   if (!st.peteDay || st.peteDay.day !== day) st.peteDay = { day, n: 0, paid: 0 };
