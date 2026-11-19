@@ -205,6 +205,13 @@ function cmdGive(p, args) {
     out(p, `${n.n} looks at the ${item}, then at you. "What am I supposed to do with that?" ${C('d', '(try something they\'d like: ask "What do you like?")')}`);
     return true;
   }
+  if (r.g === day() && id === 'pete') { // Pete takes as many gifts as you bring; only the first each day counts toward friendship
+    const T = TASTES.pete, kind = T.love.includes(item) ? 'love' : T.like.includes(item) ? 'like' : T.hate.includes(item) ? 'hate' : 'meh';
+    st.inv[item]--; if (!st.inv[item]) delete st.inv[item]; p.dirty = true;
+    out(p, `You give ${n.n} ${D.GOODS[item].unit === 'pie' ? `a ${item}` : `the ${item}`}.`);
+    require('./pete').tipped(p, kind, true);
+    return true;
+  }
   if (r.g === day()) { say(p, id, 'You already brought me something today. Save it for tomorrow.'); return true; }
   st.inv[item]--; if (!st.inv[item]) delete st.inv[item];
   const T = TASTES[id], kind = T.love.includes(item) ? 'love' : T.like.includes(item) ? 'like' : T.hate.includes(item) ? 'hate' : 'meh';
@@ -213,6 +220,7 @@ function cmdGive(p, args) {
   say(p, id, T.say[kind]);
   addF(p, id, GIFT[kind]);
   if (kind === 'love') { out(p, C('G', `${n.n} loves it.`)); require('./goals').flag(p, 'loved'); } else if (kind === 'hate') out(p, C('R', `${n.n} did not want that.`));
+  if (id === 'pete') require('./pete').tipped(p, kind, false);
   return true;
 }
 

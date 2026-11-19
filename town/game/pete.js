@@ -13,6 +13,9 @@ const D = require('./data');
 
 const MODEL = 'claude-haiku-5-5';
 const PER_DAY = 25, MAX_Q = 300, HISTORY = 3;
+// Pete answers 5 questions a day for free. After that he wants a gift; each one buys more questions
+// (more for things he loves). Once you're his friend, he talks for free. PER_DAY caps everyone, to bound the cost.
+const FREE = 5, TIP = { love: 10, like: 5, meh: 2, hate: 0 };
 const DESIGN_SKIP = /^(Architecture|Phases|What carries over|Notes from phase|Streets as blocks)/i; // developer notes, not rules
 
 let Anthropic = null, client = null, briefingText = null;
@@ -67,6 +70,7 @@ function buildBriefing() {
     `Lots start around ${money(D.LOT_BASE)}; every lot sold raises all lot prices ${Math.round((D.LOT_GROWTH - 1) * 100)}%. Main Street costs more, quiet and industrial roads less. Property tax about ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of property value a day.`,
     `Town sizes: ${D.TOWN_LEVELS.map(l => `${l[1]} at ${l[0]} people`).join(', ')}.`,
     `Hired townsfolk minimum wage ${money(D.MIN_WAGE)}/hr; they're paid every hour, around the clock, except while the business is closed for lack of supplies. Price levels: low (more customers, 80% per sale), normal, high (fewer customers, 130% per sale).`,
+    `Old Pete (you) answers ${FREE} questions a day for free. After that he wants a gift first: coffee, a six-pack, tobacco or anything he likes buys more questions (something he loves buys the most), and he takes as many gifts a day as you bring, though only the first one each day counts toward friendship. Once a player is Pete's friend (45 friendship), he answers without gifts, up to ${PER_DAY} a day.`,
     `Tourists: about ${T.BASE} a day, more for each open bar, restaurant/cafe and shop; 40% more on weekends. Each spends about $30 on fun, $40 on food and $15 on goods a day.`,
   ].join('\n'));
   // design notes (player-facing sections)
@@ -156,7 +160,12 @@ async function ask(p, q) {
   if (!c) { out(p, `${C('w', 'Old Pete')} is asleep on his bench, hat over his eyes. ${C('d', '(Pete\'s answers aren\'t switched on on this server.)')}`); return; }
   if (p.peteBusy) { out(p, C('d', 'Pete\'s still chewing on your last question.')); return; }
   const day = require('./world').dayNum(), st = p.st;
-  if (!st.peteDay || st.peteDay.day !== day) st.peteDay = { day, n: 0 };
+  if (!st.peteDay || st.peteDay.day !== day) st.peteDay = { day, n: 0, paid: 0 };
+  const friend = require('./rel').relTier(st, 'pete') >= 2;
+  if (!friend && st.peteDay.n < PER_DAY && st.peteDay.n >= FREE + (st.peteDay.paid || 0)) {
+    out(p, `${C('w', 'Old Pete')} folds his arms. "${require('./util').pick(['Throat\'s gettin\' dry, kid. Advice ain\'t free all day.', 'I\'ve told you plenty for nothin\'. A man\'s gotta eat. Or smoke.', 'Nope. Bring me somethin\' first. Coffee, a cold six-pack, tobacco if you\'re feelin\' generous.', 'Wisdom costs, kid. Cherry pipe tobacco, mostly.'])}" ${C('d', `(Pete answers ${FREE} questions a day for free. Bring him a gift on his bench on Main Street, like give coffee to pete, for more. Friends of Pete ask for free.)`)}`);
+    return;
+  }
   if (st.peteDay.n >= PER_DAY) { out(p, `${C('w', 'Old Pete')} waves you off. "That's enough questions for one day. Go do something with all that advice." ${C('d', `(${PER_DAY} a day; resets at midnight)`)}`); return; }
   st.peteDay.n++; p.dirty = true;
   if (stats.day !== day) Object.assign(stats, { day, asked: 0, input: 0, cached: 0, output: 0, failed: 0 });
@@ -192,15 +201,24 @@ async function ask(p, q) {
   } finally { p.peteBusy = false; }
 }
 
+// A gift to Pete buys more questions today. extra: not the first gift today (he takes it, but it isn't worth friendship).
+function tipped(p, kind, extra) {
+  const st = p.st, day = require('./world').dayNum();
+  if (!st.peteDay || st.peteDay.day !== day) st.peteDay = { day, n: 0, paid: 0 };
+  const n = TIP[kind] || 0; st.peteDay.paid = (st.peteDay.paid || 0) + n; p.dirty = true;
+  const say = t => out(p, `${C('w', 'Old Pete')} says, "${t}"`);
+  if (extra) say(kind === 'hate' ? 'Motor oil? I ain\'t a pickup truck, kid.' : kind === 'love' ? 'Now you\'re talkin\'. Sit down.' : require('./util').pick(['Heh. Keep \'em comin\'.', 'Much obliged.', 'That\'ll loosen the tongue.']));
+  if (n && require('./rel').relTier(st, 'pete') < 2) out(p, C('d', `  (That buys ${n} more question${n > 1 ? 's' : ''} from Pete today: ask <question>)`.replace('<', '&lt;').replace('>', '&gt;')));
+}
 // For admins: is Pete on, how big is his briefing, and what has today cost in tokens.
 function cmdAdmin(p, rest) {
   const on = !!process.env.ANTHROPIC_API_KEY, b = briefing();
   if ((rest[0] || '').toLowerCase() === 'briefing') { out(p, C('C', 'Old Pete\'s briefing') + C('d', ` (${b.length.toLocaleString()} characters, built from the game at startup)`)); for (const l of b.split('\n').slice(0, 400)) out(p, '  ' + esc(l)); return; }
-  out(p, `${C('C', 'Old Pete')}  ${on ? C('G', 'on') : C('y', 'off (set ANTHROPIC_API_KEY on the server)')}, model ${MODEL} at low effort, ${PER_DAY} questions per player a day.`);
+  out(p, `${C('C', 'Old Pete')}  ${on ? C('G', 'on') : C('y', 'off (set ANTHROPIC_API_KEY on the server)')}, model ${MODEL} at low effort. ${FREE} free questions a day, more for gifts, free for his friends, never more than ${PER_DAY}.`);
   out(p, `  Briefing: about ${Math.round(b.length / 4).toLocaleString()} tokens, rebuilt from the game every time the server starts. ${C('d', '(admin pete briefing shows it)')}`);
   const cost = stats.input / 1e6 * .10 + stats.cached / 1e6 * .01 + stats.output / 1e6 * .50;
   out(p, `  Today: ${stats.asked} questions${stats.failed ? `, ${stats.failed} failed` : ''}; ${stats.input.toLocaleString()} input, ${stats.cached.toLocaleString()} cached, ${stats.output.toLocaleString()} output tokens (roughly ${money(cost)}). ${C('d', '(since the last restart)')}`);
 }
 
-module.exports = { ask, match, briefing, situation, cmdAdmin, PER_DAY };
+module.exports = { ask, match, briefing, situation, cmdAdmin, tipped, PER_DAY, FREE };
 void now;
