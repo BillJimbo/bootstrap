@@ -86,6 +86,9 @@ function standHint() {
   }
   return null;
 }
+// Who has worked a block, plus anyone working it right now (credit only lands at the end of each shift).
+const onIt = (name, k) => { const x = G.players.get(name); return !!(x && x.st.act === 'roadwork' && (projectFrom(x.st.room) || {}).k === k); };
+const crewOf = k => { const names = Object.keys(roads()[k].workers); for (const x of G.players.values()) if (!names.includes(x.name) && onIt(x.name, k)) names.push(x.name); return names; };
 function cmdRoads(p) {
   const list = Object.entries(roads()).filter(([, r]) => r.stage !== 'done');
   out(p, C('C', 'New roads') + C('d', '   (built by volunteers: stand next to the survey stakes and type roadwork)'));
@@ -93,7 +96,7 @@ function cmdRoads(p) {
   for (const [k, r] of list) {
     const from = Object.entries(M().graphOf(k)).find(([, a]) => open(a)), opp = { n: 'north', s: 'south', e: 'east', w: 'west' }, back = { n: 's', s: 'n', e: 'w', w: 'e' };
     const where = from ? `${opp[back[from[0]]]} of ${M().blockName(from[1])} (goto ${M().STREETS[from[1]].n.toLowerCase()} ${M().STREETS[from[1]].no})` : 'out past the edge of town';
-    if (r.stage === 'building') out(p, `  ${C('w', blockLabel(k))}, ${where}: ${C('y', Math.floor(r.prog / r.need * 100) + '% built')}${Object.keys(r.workers).length ? C('d', ` (volunteers: ${Object.keys(r.workers).map(displayOf).join(', ')})`) : ''}`);
+    if (r.stage === 'building') out(p, `  ${C('w', blockLabel(k))}, ${where}: ${C('y', Math.floor(r.prog / r.need * 100) + '% built')}${crewOf(k).length ? C('d', ` (volunteers: ${crewOf(k).map(n => displayOf(n) + (onIt(n, k) ? ' (working now)' : '')).join(', ')})`) : ''}`);
     else {
       const tally = {}; for (const n of Object.values(r.votes)) tally[n] = (tally[n] || 0) + 1;
       out(p, `  ${C('w', 'A new road')} ${where}: ${C('Y', 'needs a name')} ${C('d', `(voting ends in ${fmtT(r.voteEnds - now())}; propose <name>, vote <name>)`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`);
