@@ -71,6 +71,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/supply.js` | business stockrooms, phone orders and producers |
 | `game/tourism.js` | tourists off Route 9 who spend at businesses |
 | `game/roads.js` | new roads: surveyed by level, built by volunteers, named by vote |
+| `game/patrons.js` | players as customers at player businesses: menus, eat/drink perks, rounds, tips |
 | `game/trade.js` | giving items to players and safe trades (sell ... to ... for ..., accept) |
 | `game/bank.js` | Bootstrap Savings & Loan: savings, loans, mortgages, foreclosure |
 | `game/finch.js` | Finch's daily stock and prices |

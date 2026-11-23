@@ -32,6 +32,7 @@ const lvl = (st, sk) => (st.skills[sk] && st.skills[sk].l) || 1;
 function gainXp(p, sk, n) {
   const st = p.st, s = st.skills[sk] || (st.skills[sk] = { l: 1, x: 0 });
   if (sk === 'mechanics' && R.perk(st, 'sal', R.FRIEND)) n *= 1.25; // Sal's tricks
+  n *= require('./patrons').xpMult(st); // relaxed: a drink or a show at a player business
   s.x += n;
   while (s.x >= D.xpNeed(s.l)) { s.x -= D.xpNeed(s.l); s.l++; out(p, C('Y', `*** Your ${sk} skill is now level ${s.l}! ***`)); }
 }
@@ -191,7 +192,7 @@ function finishShift(p) {
     gainXp(p, J.skill, 9 + L);
     out(p, `${msg} ${C('d', `(${st.inv[J.item]} ${J.item})`)}`);
   } else {
-    const pay = payFor(st, a);
+    const pay = payFor(st, a) * require('./patrons').payMult(st); // well fed: a meal at a player business
     { const h = hoursToday(st), t = shiftTime(st, a); h.by[J.room] = (h.by[J.room] || 0) + t; h.all += t; }
     if (D.CAREER_ROOMS.includes(J.room)) { const c = st.careers[J.room] || (st.careers[J.room] = { sh: 0, r: 0, ask: 0 }); c.sh++; require('./favors').workBonus(p, D.CAREER_BOSS[J.room]); }
     if (a === 'fish' && Math.random() < .15) { st.inv.trout = (st.inv.trout || 0) + 1; msg += C('d', ' You keep one trout for yourself.'); }

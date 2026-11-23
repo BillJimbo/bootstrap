@@ -238,19 +238,10 @@ const findCloth = w => { w = norm(w); return Object.keys(D.CLOTHES).find(k => k 
 const SHOPS = { diner: 'Rosie\'s counter', sals: 'Sal\'s shelf' };
 const soldAt = g => D.GOODS[g].at || 'store';
 // Player bars sell six-packs to players, from the bar's beer stock. The bar's price setting sets the price.
-const SIXPACK = { low: 8, normal: 10, high: 13 }, SIX_KEG = .2; // a six-pack uses a fifth of a keg
-const barHere = p => { const l = M.lot(p.st.room); return l && l.building && l.building.bp === 'bar' && l.building.owner ? (H.bdata(l), l) : null; };
-function buySixpack(p, q) {
-  const l = barHere(p), b = l.building, each = SIXPACK[b.price] || 10, n = Math.max(1, Math.min(20, q === Infinity ? Math.floor(p.st.cash / each) : q));
-  if (b.stock < SIX_KEG * n) { out(p, C('y', `${esc(b.name)} ${b.stock < SIX_KEG ? 'is out of beer' : `only has enough beer for ${Math.floor(b.stock / SIX_KEG)}`}.`)); return; }
-  if (p.st.cash < each * n) { out(p, C('y', `${n > 1 ? n + ' six-packs cost' : 'A six-pack costs'} ${money(each * n)}. You have ${money(p.st.cash)}.`)); return; }
-  p.st.cash -= each * n; b.stock -= SIX_KEG * n; b.day.rev += each * n; p.st.inv['six-pack'] = (p.st.inv['six-pack'] || 0) + n; p.dirty = true;
-  const owner = G.players.get(b.owner); if (owner && owner !== p) { owner.st.cash += each * n; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + each * n; }
-  out(p, `The bartender slides ${n > 1 ? n + ' six-packs' : 'a six-pack'} across the bar. ${$$(each * n)} ${C('d', `(${p.st.inv['six-pack']} total; a good gift for some folks)`)}`);
-}
+const PT = require('./patrons'); // buying from player businesses: menus, eat/drink, rounds, tips
 function cmdShop(p) {
   const r = p.st.room;
-  if (barHere(p)) { const b = barHere(p).building; out(p, C('Y', esc(b.name))); out(p, `    ${'six-pack'.padEnd(14)} ${C(b.stock >= SIX_KEG ? 'Y' : 'R', (b.stock >= SIX_KEG ? money(SIXPACK[b.price] || 10) : 'out of beer').padEnd(9))}${C('d', ' (buy beer)')}`); return; }
+  if (PT.here(p)) return PT.cmdMenu(p);
   if (SHOPS[r]) {
     out(p, C('Y', SHOPS[r]) + C('d', '   (buy <n> <item>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
     for (const [k, g] of Object.entries(D.GOODS)) if (g.p && soldAt(k) === r) out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p).padEnd(8))} per ${g.unit}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
@@ -275,7 +266,7 @@ function cmdShop(p) {
 function cmdBuy(p, args) {
   if (/^lot\b/i.test(args.trim())) return cmdBuyLot(p, args.trim().replace(/^lot\s*/i, ''));
   if (/^(the )?bank$/i.test(args.trim())) return require('./bank').cmdBuyBank(p);
-  if (barHere(p) && /^(\d+\s+)?(beers?|six-?packs?|drinks?)$/i.test(args.trim())) return buySixpack(p, parseQty(args).q);
+  if (PT.cmdBuy(p, args)) return;
   const st = p.st;
   if (st.room !== 'store' && !SHOPS[st.room]) { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}, Rosie's Diner or Sal's${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
@@ -640,6 +631,7 @@ function cmdStats(p) {
   out(p, `  Home        ${home ? C('w', rn(home.id)) : st.motel ? 'Route 9 Motel, room 4 ' + C('R', `($${R.motelRate(st)}/day)`) : C('d', 'nowhere (Willow Creek is free)')}`);
   out(p, `  Location    ${C('w', rn(st.room))}     Doing: ${C('w', st.travel ? 'walking' : st.act ? D.JOBS[st.act].ing : 'nothing')}`);
   out(p, `  Clean       ${P.isClean(st) ? C('G', `yes, for ${fmtT(st.clean - now())}`) : C('d', 'no')}`);
+  { const pk = PT.perkLines(st); if (pk.length) out(p, `  Feeling     ${pk.join('; ')}`); }
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
   if (lots.length) { out(p, `  Property    ${lots.map(l => C('w', rn(l.id))).join(', ')}`); out(p, `              ${C('d', `worth ${money(lots.reduce((a, l) => a + P.propertyValue(l), 0))}; tax ${money(lots.reduce((a, l) => a + P.taxPerDay(l), 0))} a day (0.5% of value)`)}`); }
   const tt = K.titles(st); if (tt.length) out(p, `  Titles      ${tt.map(t => C('Y', t)).join(', ')}`);
@@ -705,7 +697,7 @@ function cmdHelp(p, args) {
   L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the whole town');
   head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
-  L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('forage', 'look for wildflowers, berries and old finds at the creek');
+  L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('menu / buy <item>', 'what a player\'s café, bar, shop or theater sells'); L('eat / drink', 'a meal (well fed: +10% pay for 4h) or a drink or show (relaxed: +10% XP)'); L('buy a round', 'drinks for everyone in the room, the staff and the regulars'); L('tip <name> <$>', 'tip whoever\'s working'); L('forage', 'look for wildflowers, berries and old finds at the creek');
   L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
   head('Building');
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('buy lot <n> mortgage', '20% down, the bank lends the rest'); L('blueprints', 'what you can build and what it takes');
@@ -719,7 +711,7 @@ function cmdHelp(p, args) {
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
   L('stock / order <n>', 'your stockroom (unloads supplies you carry in), or order more'); L('suppliers', 'who in town makes supplies, and their prices');
-  L('wholesale <$> / take <n>', 'your farm, workshop or brewery: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('wholesale <$> / take <n>', 'your farm, workshop or brewery: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else'); L('match <name>', 'take their counteroffer');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');
@@ -738,7 +730,7 @@ function cmdHelp(p, args) {
 }
 
 // ---------- the command line ----------
-const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'home', 'movein', 'town',
+const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
@@ -798,6 +790,11 @@ function run(p, line) {
     case 'jobs': case 'acts': return cmdJobs(p);
     case 'stop': case 'quit': return cmdStop(p);
     case 'shop': case 'store': return cmdShop(p);
+    case 'menu': return PT.cmdMenu(p, args);
+    case 'eat': return PT.cmdEat(p, args, false);
+    case 'drink': return PT.cmdEat(p, args, true);
+    case 'tip': return PT.cmdTip(p, args);
+    case 'round': return PT.cmdRound(p);
     case 'list': return /^room/i.test(args) || /^\$?\d/.test(args) ? X.cmdListRoom(p, args) : M.lot(p.st.room) ? X.cmdListRoom(p, args) : cmdShop(p);
     case 'unlist': return X.cmdUnlist(p);
     case 'residents': case 'townsfolk': case 'people': return X.cmdResidents(p);
