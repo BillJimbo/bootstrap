@@ -71,7 +71,7 @@ function buildBriefing() {
     `Town sizes: ${D.TOWN_LEVELS.map(l => `${l[1]} at ${l[0]} people`).join(', ')}.`,
     `Hired townsfolk minimum wage ${money(D.MIN_WAGE)}/hr; they're paid every hour, around the clock, except while the business is closed for lack of supplies. Price levels: low (more customers, 80% per sale), normal, high (fewer customers, 130% per sale).`,
     `Players ask Old Pete (you) questions with the ask command, standing anywhere on Main Street. He answers ${FREE} questions a day for free. After that he wants a gift first: coffee, a six-pack, tobacco or anything he likes buys more questions (something he loves buys the most), and he takes as many gifts a day as you bring, though only the first one each day counts toward friendship. Once a player is Pete's friend (45 friendship), he answers without gifts, up to ${PER_DAY} a day.`,
-    `Tourists: about ${T.BASE} a day, more for each open bar, restaurant/cafe and shop; 40% more on weekends. Each spends about $30 on fun, $40 on food and $15 on goods a day.`,
+    `Tourists: about ${T.BASE} a day, ${T.LEVEL} more for each town level (Village, Town, City), ${T.PER.fun} more for each open bar or theater, ${T.PER.food} for each open restaurant, cafe or food cart and ${T.PER.goods} for each open shop or market; 40% more on weekends. Each spends about $30 on fun, $40 on food and $15 on goods a day.`,
   ].join('\n'));
   // design notes (player-facing sections)
   try {

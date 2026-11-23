@@ -209,7 +209,7 @@ Streets are lines of blocks instead of grid squares (`game/map.js`). Each block 
 
 ## Tourism
 
-Tourists come in on Route 9 every day (`game/tourism.js`): 30 by default, plus 8 for each open bar or theater, 5 for each open restaurant, café or food cart, 3 for each open shop or market, 10 more once Ridge Road (the overlook) is open, and 40% more on weekends (town calendar). Each spends about $30 on fun, $40 on food and $15 on goods, added to townsfolk spending and shared the same way. With no bar open, they don't spend on fun. In a Hamlet with a bar, café and food cart (one hired worker each), the bar makes about $1,250 a day, the café $700 and the cart $560. `town` and `biz` show tourist numbers; the mayor and Dale talk about them.
+Tourists come in on Route 9 every day (`game/tourism.js`): 45 by default, 15 more for each town level (Village 60, Town 75, City 90), plus 10 for each open bar or theater, 6 for each open restaurant, café or food cart, 4 for each open shop or market, 10 more once Ridge Road (the overlook) is open, and 40% more on weekends (town calendar). (Raised from 30 base and 8/5/3 per business, with no level bonus, so a staffed bar can carry a worker paid around the clock: on the live Village, a stocked Creek Breaker with one $41/hr worker went from about $720 a day to about $1,400.) Each spends about $30 on fun, $40 on food and $15 on goods, added to townsfolk spending and shared the same way. With no bar open, they don't spend on fun. In a Hamlet with a bar, café and food cart (one hired worker each), the bar makes about $1,250 a day, the café $700 and the cart $560. `town` and `biz` show tourist numbers; the mayor and Dale talk about them.
 
 ## Home types
 

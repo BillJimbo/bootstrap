@@ -5,12 +5,13 @@
 const { G } = require('./state');
 const D = require('./data');
 
-const BASE = 30, PER = { fun: 8, food: 5, goods: 3 }, SPEND = { fun: 30, food: 40, goods: 15 }, WEEKEND = 1.4;
+// A bigger town is a better-known stop: every town level adds LEVEL visitors a day.
+const BASE = 45, LEVEL = 15, PER = { fun: 10, food: 6, goods: 4 }, SPEND = { fun: 30, food: 40, goods: 15 }, WEEKEND = 1.4;
 const H = () => require('./people');
 function weekend() { const d = require('./world').dayNum(); const dow = new Date(d * 86400000).getUTCDay(); return dow === 0 || dow === 6; }
 // Today's tourists: how many, and what they'd spend per day in each category.
 function today() {
-  let visitors = BASE;
+  let visitors = BASE + LEVEL * (G.world.level || 0);
   const open = { fun: 0, food: 0, goods: 0 };
   for (const l of H().allBuildings()) {
     const bp = D.BLUEPRINTS[l.building.bp];
@@ -24,4 +25,4 @@ function today() {
   return { visitors, spend, weekend: w, open };
 }
 
-module.exports = { today, SPEND, BASE };
+module.exports = { today, SPEND, BASE, LEVEL, PER };
