@@ -149,5 +149,5 @@ function mortgage(p, cost) {
 }
 const netOf = st => st.bank ? st.bank.save - st.bank.loan : 0;
 
-module.exports = { tick, cmdBank, cmdDeposit, cmdWithdraw, cmdBorrow, cmdRepay, cmdBuyBank, cmdRates, mortgage, netOf, bank };
+module.exports = { worth, acct, MORTGAGE, tick, cmdBank, cmdDeposit, cmdWithdraw, cmdBorrow, cmdRepay, cmdBuyBank, cmdRates, mortgage, netOf, bank };
 void now; void fmtT; void M;

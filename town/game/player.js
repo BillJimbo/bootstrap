@@ -327,4 +327,4 @@ function netWorth(p) {
   return st.cash + lots.reduce((a, l) => a + propertyValue(l), 0) - st.taxOwed + require('./bank').netOf(st);
 }
 
-module.exports = { propertyValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
+module.exports = { propertyValue, buildingValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };

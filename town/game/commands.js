@@ -465,6 +465,52 @@ function cmdRename(p, name) {
   l.building.name = n; p.dirty = true;
   out(p, `You paint a new sign: ${C('w', esc(n))}.`);
 }
+// demolish: tear down your building (or a construction site) and get the lot back empty.
+// A salvage crew pays a quarter of what the materials cost (half for a site, most of whose materials are still in the pile).
+function cmdDemolish(p, args) {
+  const st = p.st, l = M.lot(st.room);
+  if (l && l.owner !== p.name && (l.building || l.site)) { out(p, 'That isn\'t yours to tear down.'); return; }
+  if (!l || l.owner !== p.name || !(l.building || l.site)) { out(p, 'Stand on a lot you own with a building or construction site on it to demolish it.'); return; }
+  const site = !l.building, bpk = site ? l.site.bp : l.building.bp, B = D.BLUEPRINTS[bpk];
+  const what = site ? `the ${B.n.toLowerCase()} site on lot ${l.n}` : l.building.name;
+  const mats = Object.entries(B.mat).reduce((a, [g, n]) => a + n * D.GOODS[g].p, 0), up = site ? 0 : (l.building.up || 0);
+  const salvage = Math.round((mats + 30 * D.GOODS.lumber.p * up * (up + 1) / 2) * (site ? .5 : .25));
+  // the bank won't let you knock down what it's lending against
+  const BK = require('./bank'), a = BK.acct(st);
+  if (a.loan > .01 && a.loan > (BK.worth(p) - P.buildingValue(l)) * BK.MORTGAGE) { out(p, C('y', `The bank is lending against ${esc(what)}. Pay your loan down to ${money(Math.max(0, (BK.worth(p) - P.buildingValue(l)) * BK.MORTGAGE))} first (you owe ${money(a.loan)}; repay at the bank).`)); return; }
+  const b = l.building || {}, res = G.world.residents || {};
+  const tenants = (b.tenants || []).map(id => res[id]).filter(Boolean), staff = (b.staff || []).map(id => res[id]).filter(Boolean);
+  const pstaff = H.playerStaff(l).filter(x => x !== p);
+  const yardSites = site ? [] : Object.values(G.world.lots).filter(x => x.site && x.site.contract && x.site.contract.yard === l.id);
+  if (norm(args) !== 'confirm') {
+    out(p, C('Y', `Tear down ${esc(what)}?`) + ' This can\'t be undone.');
+    const lose = [];
+    if (tenants.length) lose.push(`${plural(tenants.length, 'tenant')} lose${tenants.length === 1 ? 's' : ''} their home`);
+    if (staff.length + pstaff.length) lose.push(`${plural(staff.length + pstaff.length, 'worker')} lose${staff.length + pstaff.length === 1 ? 's' : ''} their job`);
+    if (!site && b.stock > 0) lose.push(`${Math.floor(b.stock)} units of stock are thrown out`);
+    if (!site && b.orders && b.orders.length) lose.push('deliveries on the way are cancelled (no refund)');
+    if (yardSites.length) lose.push(`${plural(yardSites.length, 'construction site')} you're contracted on lose their crew`);
+    if (st.home === l.id) lose.push('you lose your home');
+    if (lose.length) out(p, '  ' + C('R', cap(lose.join('; ')) + '.'));
+    out(p, `  A salvage crew pays ${C('G', money(salvage))} for what's left${site ? ' of your materials' : ''}. The lot stays yours, empty and ready to build on.`);
+    out(p, C('d', '  Type ') + C('w', 'demolish confirm') + C('d', ' to go ahead.'));
+    return;
+  }
+  const by = esc(p.display);
+  for (const r of tenants) { r.home = null; r.rent = 0; r.owed = 0; r.since = now(); r.happy = Math.max(0, r.happy - 10); }
+  for (const r of staff) { r.job = null; r.title = 0; r.unpaid = 0; if (st.mgr && st.mgr.res === r.id) { st.mgr = null; out(p, C('d', `${esc(H.fullName(r))} was your manager. You'll handle applications yourself again.`)); } }
+  for (const x of pstaff) { x.st.job = null; if (x.st.act === 'work') P.stopAct(x); x.dirty = true; H.notice(x.name, `${by} tore down ${esc(what)}. You're out of a job there.`); }
+  for (const x of yardSites) { const o = x.owner; x.site.contract = null; if (o && o !== p.name) H.notice(o, `${by} tore down ${esc(what)}, the yard building your site on lot ${x.n}. Hire another contractor (contractors).`); }
+  for (const x of G.players.values()) if (x.st.room === l.id && (x.st.act === 'build' || x.st.act === 'work')) P.stopAct(x, C('y', `${by} is tearing the place down.`));
+  G.world.apps = (G.world.apps || []).filter(ap => ap.lot !== l.id);
+  if (st.home === l.id) st.home = null;
+  l.building = null; l.site = null;
+  P.earn(p, salvage); p.dirty = true;
+  out(p, C('G', site ? `A crew clears ${esc(what)} and hauls your materials off. They pay you ${money(salvage)} for them.` : `A crew with a backhoe knocks down ${esc(what)} and hauls it off. They pay you ${money(salvage)} for the salvage.`) + C('d', ` Lot ${l.n} is empty again. (build &lt;blueprint&gt;)`));
+  toRoom(st.room, p, C('y', `${by} has ${esc(what)} torn down.`));
+  W.townLog(`${p.display} tore down ${what}.`);
+  if (!site) news(`${by} tore down ${esc(what)} on ${M.STREETS[l.street].n}.${tenants.length ? ` ${plural(tenants.length, 'tenant')} went looking for a new place.` : ''}`);
+}
 function cmdHome(p) {
   const l = P.homeLot(p.st);
   if (!l) { out(p, p.st.motel ? 'Home, for now, is room 4 at the Route 9 Motel.' : 'You don\'t have a home yet. Willow Creek is free, if you don\'t mind the cold.'); return; }
@@ -664,7 +710,7 @@ function cmdHelp(p, args) {
   head('Building');
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('buy lot <n> mortgage', '20% down, the bank lends the rest'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site'); L('allow / unallow <player>', 'let a friend help build your site, for free');
-  L('rate <$>', 'what your Contractor\'s Yard charges per unit of work'); L('rename <name>', 'name a building you own'); L('home / movein', 'go home, or move into a building you own');
+  L('rate <$>', 'what your Contractor\'s Yard charges per unit of work'); L('rename <name>', 'name a building you own'); L('demolish', 'tear down your building or site (asks first)'); L('home / movein', 'go home, or move into a building you own');
   L('town', 'how Bootstrap is doing'); L('roads / roadwork', 'new roads the town is building; volunteer to help');
   L('propose / vote <name>', 'name a new street'); L('bulletin / pin <msg>', 'read the Town Hall board, or pin a card to it');
   head('Landlords and owners');
@@ -692,7 +738,7 @@ function cmdHelp(p, args) {
 }
 
 // ---------- the command line ----------
-const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'home', 'movein', 'town',
+const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
@@ -784,6 +830,7 @@ function run(p, line) {
     case 'rename': case 'name': return cmdRename(p, args);
     case 'home': return cmdHome(p);
     case 'movein': return cmdMoveIn(p);
+    case 'demolish': case 'teardown': case 'bulldoze': return cmdDemolish(p, args);
     case 'town': case 'census': return cmdTown(p);
     case 'stats': case 'score': case 'sc': case 'st': case 'me': return cmdStats(p);
     case 'skills': case 'sk': return cmdSkills(p);
