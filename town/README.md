@@ -60,6 +60,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `store.js` | saves to Postgres (when `DATABASE_URL` is set) or a local file |
 | `game/state.js` | the shared state: the town and all players; sending messages |
 | `game/map.js` | streets, places and lots on both maps (Bootstrap and Pine County); finding routes |
+| `game/street.js` | street views: each block drawn building by building in ASCII art |
 | `game/data.js` | content: jobs, goods, clothes, blueprints, townspeople, prices |
 | `game/world.js` | the town: lots, treasury, population, level |
 | `game/player.js` | a player's state, and walking, working and bills over time |

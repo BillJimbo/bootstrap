@@ -35,7 +35,7 @@ function look(p) {
   out(p, street ? M.STREETS[r].d.replace('{pop}', W.population()) : M.PLACES[r] ? M.PLACES[r].d : lotDesc(p, l));
   if (street) {
     const here = M.placesOn(r);
-    if (here.length) out(p, C('d', 'Here: ') + here.sort((a, b) => ((M.PLACES[a] || {}).addr || M.LOT_ADDR[a] || 0) - ((M.PLACES[b] || {}).addr || M.LOT_ADDR[b] || 0)).map(k => A(`enter ${M.lot(k) ? 'lot ' + M.lot(k).n : M.PLACES[k].short.split(' ')[0]}`, rn(k), M.lot(k) && !M.lot(k).building && !M.lot(k).site ? 'd' : 'w') + C('d', ` (${(M.PLACES[k] || {}).addr || M.LOT_ADDR[k]})`)).join(C('d', ', ')) + C('d', '  (enter <place>)'.replace('<place>', '&lt;place&gt;')));
+    if (here.length) out(p, C('d', 'Here: ') + here.sort((a, b) => ((M.PLACES[a] || {}).addr || M.LOT_ADDR[a] || 0) - ((M.PLACES[b] || {}).addr || M.LOT_ADDR[b] || 0)).map(k => A(`enter ${M.lot(k) ? 'lot ' + M.lot(k).n : M.PLACES[k].short.split(' ')[0]}`, rn(k), M.lot(k) && !M.lot(k).building && !M.lot(k).site ? 'd' : 'w') + C('d', ` (${(M.PLACES[k] || {}).addr || M.LOT_ADDR[k]})`)).join(C('d', ', ')) + C('d', '  (enter <place>; street draws them)'.replace('<place>', '&lt;place&gt;')));
   }
   const things = M.PLACES[r] && M.PLACES[r].things;
   if (things) out(p, C('d', 'You notice: ') + Object.keys(things).map(t => A('look ' + t, t)).join(', ') + C('d', '  (look <thing>)'.replace('<thing>', '&lt;thing&gt;')));
@@ -177,6 +177,7 @@ function cmdMap(p, args) {
     if (small) out(p, `${C('m', code('>' + e.to))} ${road} ${M.DIRS[e.d][2]} to ${M.AREAS[other].n}, ${t} ${C('d', `(map ${other})`)}`);
     else out(p, `  ${C('m', road.padEnd(15))} ${C('d', `${M.DIRS[e.d][2]} from ${from}:`)} ${M.AREAS[other].n}, about ${t}${p.st.pickup ? ' in your pickup' : ' on foot'} ${C('d', `(map ${other})`)}`);
   }
+  out(p, C('d', (small ? 'street <name>: a street up close.' : '  street <name> draws a street up close, building by building (street main).').replace('<name>', '&lt;name&gt;')));
   const drive = `The drive between Bootstrap and Pine County takes ${fmtT(M.HIGHWAY_LEG)} on foot, ${fmtT(M.PICKUP_LEG)} in a pickup.`;
   out(p, C('d', (small ? `goto <place or address>. 10s a block. ${drive} (map full for the big map)` : `  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block. ${drive}`).replace('<place or address>', '&lt;place or address&gt;')));
 }
@@ -717,7 +718,7 @@ function cmdHelp(p, args) {
   if (!topic) {
     const E = (c, d) => out(p, `  ${A(c.split(' <')[0].split(' /')[0] + (c.includes('<') ? ' ' : ''), esc(c), 'w', c.includes('<'))}${' '.repeat(Math.max(1, 22 - c.length))}${d}`);
     out(p, C('Y', '=== Bootstrap ===') + C('d', '   the essentials'));
-    E('look', 'where you are, who\'s here, what you could do'); E('map', 'the town map (map county: Pine County, up Highway 9)'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
+    E('look', 'where you are, who\'s here, what you could do'); E('map', 'the town map (map county: Pine County, up Highway 9)'); E('street', 'the block you\'re on, every building drawn'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
     E('jobs', 'every job and what it pays'); E('stop', 'stop working or walking'); E('talk <name>', 'chat with people; get to know them');
     E('inventory', 'your backpack'); E('stats', 'your money and progress'); E('goals', 'ideas for what to do, with small rewards'); E('shop', 'what\'s for sale where you are'); E('ask <question>', 'Old Pete answers questions about the game');
     out(p, C('d', '  More: ') + Object.entries(HELP_TOPICS).map(([k, t]) => A('help ' + k, 'help ' + k)).join(C('d', ' · ')));
@@ -730,7 +731,7 @@ function cmdHelp(p, args) {
   out(p, C('Y', '=== Bootstrap: ' + HELP_TOPICS[topic].toLowerCase() + ' ==='));
   head('Getting around');
   L('look (l)', 'describe where you are'); L('look <thing>', 'look closer at something or someone'); L('n s e w', 'walk along the streets');
-  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('buy pickup', 'at Sal\'s: the drive to Pine County in 20 seconds instead of 2 minutes');
+  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('street [name]', 'a close-up of the block you\'re on, drawn building by building (street main: the whole street)'); L('buy pickup', 'at Sal\'s: the drive to Pine County in 20 seconds instead of 2 minutes');
   head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('menu / buy <item>', 'what a player\'s café, bar, shop or theater sells'); L('eat / drink', 'a meal (well fed: +10% pay for 4h) or a drink or show (relaxed: +10% XP)'); L('buy a round', 'drinks for everyone in the room, the staff and the regulars'); L('tip <name> <$>', 'tip whoever\'s working'); L('forage', 'look for wildflowers, berries and old finds at the creek');
@@ -766,7 +767,7 @@ function cmdHelp(p, args) {
 }
 
 // ---------- the command line ----------
-const VERBS = ['look', 'help', 'map', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
+const VERBS = ['look', 'help', 'map', 'street', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
@@ -818,7 +819,8 @@ function run(p, line) {
   switch (verb) {
     case 'look': case 'l': case 'examine': case 'x': return args ? lookAt(p, args.replace(/^at\s+/i, '')) : look(p);
     case 'help': case '?': case 'commands': return cmdHelp(p, args);
-    case 'map': return cmdMap(p, args);
+    case 'map': if (/^(street|here|block)$/i.test(String(args).trim())) return require('./street').cmdStreet(p, ''); return cmdMap(p, args);
+    case 'street': case 'streetview': case 'view': case 'block': return require('./street').cmdStreet(p, args);
     case 'goto': case 'go': case 'walk': case 'travel': case 'visit': return cmdGoto(p, args);
     case 'enter': case 'in': case 'inside': return cmdEnter(p, args);
     case 'out': case 'leave': case 'exit': case 'outside': return cmdOut(p);
