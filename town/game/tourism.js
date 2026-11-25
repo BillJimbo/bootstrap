@@ -15,7 +15,7 @@ function today() {
   const open = { fun: 0, food: 0, goods: 0 };
   for (const l of H().allBuildings()) {
     const bp = D.BLUEPRINTS[l.building.bp];
-    if (bp.kind !== 'business' || !PER[bp.cat] || H().sellWeight(l) <= 0) continue;
+    if (bp.kind !== 'business' || !PER[bp.cat] || H().sellWeight(l) <= 0 || H().inCounty(l)) continue; // tourists stop in town, not out in the county
     open[bp.cat]++; visitors += PER[bp.cat];
   }
   if (Object.values(G.world.lots).some(l => l.street === 'ridge')) visitors += 10; // the overlook on Ridge Road

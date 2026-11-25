@@ -97,8 +97,8 @@ function cmdListRoom(p, args) {
   if (!(n > 0) || n > 100000) { out(p, lt('List a room for how much a day? (list room <rent>)')); return; }
   if (H.roomsFree(l) < 1) { out(p, `${rn(l.id)} has no empty rooms.`); return; }
   l.building.listing = { rent: Math.round(n * 100) / 100 }; p.dirty = true;
-  const B = H.bpOf(l);
-  out(p, `You put a FOR RENT sign in the window: ${C('w', money(n) + '/day')}. ${C('d', `Newcomers who can afford it will apply. Most pay ${money(Math.round(120 * (B.rent || 1)))} to ${money(Math.round(250 * (B.rent || 1)))} for a room in a ${B.n.toLowerCase()}${B.family ? ', and families (who only rent houses) a bit more' : ''}.`)}`);
+  const B = H.bpOf(l), far = H.inCounty(l) ? H.COUNTY.rent : 1;
+  out(p, `You put a FOR RENT sign in the window: ${C('w', money(n) + '/day')}. ${C('d', `Newcomers who can afford it will apply. Most pay ${money(Math.round(120 * (B.rent || 1) * far))} to ${money(Math.round(250 * (B.rent || 1) * far))} for a room in a ${B.n.toLowerCase()}${far < 1 ? ' out in Pine County' : ''}${B.family ? ', and families (who only rent houses) a bit more' : ''}.`)}`);
 }
 function cmdUnlist(p) {
   const l = hereOwned(p, 'home');

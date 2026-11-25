@@ -67,9 +67,10 @@ function checkLevel() {
   }
 }
 function nextLevel() { const p = population(); return TOWN_LEVELS.find(([n]) => n > p) || null; }
-const KIND_PRICE = { main: 1.25, highway: 1.1, local: .9, industrial: .9 };
+const KIND_PRICE = { main: 1.25, highway: 1.1, local: .9, industrial: .9, rural: .9 };
+const AREA_PRICE = { town: 1, county: .5 }; // Pine County land is cheap
 // Today's price for a particular lot: the base lot price, adjusted for what kind of street it's on.
-function lotPriceAt(l) { return Math.round(lotPrice() * (KIND_PRICE[STREETS[l.street].kind] || 1)); }
+function lotPriceAt(l) { const S = STREETS[l.street]; return Math.round(lotPrice() * (KIND_PRICE[S.kind] || 1) * (AREA_PRICE[S.area] || 1)); }
 // What the cheapest lot for sale costs right now (before friends' discounts).
 function cheapestLot() { const free = Object.values(G.world.lots).filter(l => !l.owner && !l.foreclosed); return free.length ? Math.min(...free.map(lotPriceAt)) : lotPrice(); }
 function lotPrice() { return Math.round(LOT_BASE * Math.pow(LOT_GROWTH, G.world.lotsSold)); }
@@ -77,4 +78,4 @@ function townLog(text) { const w = G.world; w.log.push({ t: w.t, text }); if (w.
 
 function tickWorld(dt) { G.world.t += dt; require('./people').tickPeople(dt); }
 
-module.exports = { clock, cheapestLot, zoneLots, lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };
+module.exports = { AREA_PRICE, clock, cheapestLot, zoneLots, lotPriceAt, KIND_PRICE, TZ, dayNum, secsToMidnight, createWorld, loadWorld, saveWorld, population, townLevel, levelName, checkLevel, nextLevel, lotPrice, townLog, tickWorld };

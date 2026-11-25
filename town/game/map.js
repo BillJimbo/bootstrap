@@ -6,7 +6,9 @@ const { norm } = require('./util');
 // The town's streets. Each entry is one BLOCK of a street (a room you walk through): st is the street it belongs
 // to, no its block number (100, 200...), x/y where it sits on the map. Blocks link to the next block along the
 // street and to cross streets at intersections (LINKS below). lvl: the town level that opens it (zoning).
-// kind: highway (arterial), main (the town's spine), local (homes), industrial.
+// kind: highway (arterial), main (the town's spine), local (homes), industrial, rural (farm country).
+// area: which map a street is on. Bootstrap is the town; Pine County is the farm and forest country up Highway 9,
+// one long drive north of Route 9 (HIGHWAY_LEG seconds on foot). Land, rent and shoppers are thinner out there.
 const STREET_INFO = {
   route9: { n: 'Route 9', ab: 'Route 9', kind: 'highway' },
   main:   { n: 'Main Street', ab: 'Main St', kind: 'main' },
@@ -18,8 +20,18 @@ const STREET_INFO = {
   second: { n: 'Second Street', ab: '2nd St', kind: 'main' },
   oak:    { n: 'Oak Street', ab: 'Oak St', kind: 'local' },
   birch:  { n: 'Birch Lane', ab: 'Birch Ln', kind: 'local' },
+  // Pine County
+  hwy9:   { n: 'Highway 9', ab: 'Hwy 9', kind: 'highway', area: 'county', mile: true },
+  farm:   { n: 'Farm Road', ab: 'Farm Rd', kind: 'rural', area: 'county' },
+  logging:{ n: 'Logging Road', ab: 'Logging', kind: 'industrial', area: 'county' },
+  quarry: { n: 'Quarry Road', ab: 'Quarry Rd', kind: 'industrial', area: 'county' },
 };
-const B = (st, no, x, y, d, lvl) => ({ st, no, x, y, lvl: lvl || 0, d, n: STREET_INFO[st].n, ab: STREET_INFO[st].ab, kind: STREET_INFO[st].kind });
+const AREAS = {
+  town:   { n: 'Bootstrap', short: 'town' },
+  county: { n: 'Pine County', short: 'county', d: 'rural: land half price, rent half, few shoppers, industry runs full' },
+};
+const HIGHWAY_LEG = 120, PICKUP_LEG = 20; // seconds for the drive between the two maps: on foot, and in Sal's pickup
+const B = (st, no, x, y, d, lvl) => ({ st, no, x, y, lvl: lvl || 0, d, n: STREET_INFO[st].n, ab: STREET_INFO[st].ab, kind: STREET_INFO[st].kind, area: STREET_INFO[st].area || 'town', lab: STREET_INFO[st].mile ? `mile ${no / 100}` : null });
 const STREETS = {
   route9:   B('route9', 100, 0, 2, 'Two lanes of cracked asphalt cut through the pines. Trucks blow past without slowing down. A faded sign reads WELCOME TO BOOTSTRAP, POP. {pop}.'),
   route9s:  B('route9', 200, 0, 3, 'Route 9 runs south through the pines toward the interstate, forty miles off. A billboard for a diner that closed in 1991.'),
@@ -48,6 +60,15 @@ const STREETS = {
   ridge2:   B('ridge', 200, 4, 1, 'Ridge Road\'s 200 block winds back down toward Main Street. Switchbacks and a scenic overlook.', 4),
   creekrd3: B('creek', 300, 1, -1, 'Creek Road ends at an old logging gate. Past it, nothing but national forest.', 4),
   route9s2: B('route9', 300, 0, 4, 'Route 9 at the edge of town: a truck stop, a billboard for Bootstrap, and the long road to the interstate.', 4),
+  // Pine County, up Highway 9 (its own map and grid). Open from the start; more is surveyed as Bootstrap grows.
+  hwy9a:    B('hwy9', 300, 0, 2, 'Highway 9, three miles north of town. Pasture on both sides, a rusted mailbox on a post and a hand-lettered sign: EGGS $2. Bootstrap is back down the road to the south.'),
+  hwy9b:    B('hwy9', 600, 0, 1, 'Highway 9 climbs into the timber. Logging trucks rumble by, and a gravel road turns off east into the woods.'),
+  farmrd:   B('farm', 100, 1, 2, 'A dirt road between fence lines and hayfields, with a falling-down barn and a lot of sky. Cheap land, and nobody around to buy anything.'),
+  logrd:    B('logging', 100, 1, 1, 'A gravel logging road under tall Douglas firs, rutted by trucks. Stumps, slash piles and stacked logs waiting for a mill.'),
+  farmrd2:  B('farm', 200, 2, 2, 'Farm Road runs on east past an old orchard and a creek crossing, out where the power lines end.', 2),
+  logrd2:   B('logging', 200, 1, 0, 'The logging road climbs to a ridge-top landing with a view over the whole county.', 2),
+  hwy9c:    B('hwy9', 900, 0, 0, 'Highway 9 at mile nine: a closed weigh station, a gravel turnout and miles of forest in every direction.', 3),
+  quarry:   B('quarry', 100, 2, 1, 'A rough road to an old granite quarry, full of rainwater and dragonflies. Zoned for industry.', 3),
 };
 // Which blocks connect, and in which direction (the reverse is added automatically).
 const LINKS = [
@@ -64,6 +85,10 @@ const LINKS = [
   ['pine2', 'e', 'birch1'], ['ridge', 'n', 'birch1'], ['birch1', 'e', 'birch2'],
   ['ridge', 'e', 'ridge2'], ['main4', 'n', 'ridge2'], ['ridge2', 'n', 'birch2'],
   ['creekrd2', 'n', 'creekrd3'],
+  // Highway 9 north out of town to Pine County (the long leg), and the county's own roads
+  ['route9', 'n', 'hwy9a'],
+  ['hwy9a', 'n', 'hwy9b'], ['hwy9b', 'n', 'hwy9c'], ['hwy9a', 'e', 'farmrd'], ['farmrd', 'e', 'farmrd2'],
+  ['hwy9b', 'e', 'logrd'], ['logrd', 'n', 'logrd2'], ['logrd', 'e', 'quarry'],
 ];
 
 
@@ -116,6 +141,15 @@ const LOTS = [
   { id: 'lot47', n: 47, street: 'ridge2', addr: 220 }, { id: 'lot48', n: 48, street: 'ridge2', addr: 260 },
   { id: 'lot49', n: 49, street: 'creekrd3', addr: 320 },
   { id: 'lot50', n: 50, street: 'route9s2', addr: 320 }, { id: 'lot51', n: 51, street: 'route9s2', addr: 360 },
+  // Pine County
+  { id: 'lot52', n: 52, street: 'hwy9a', addr: 310 }, { id: 'lot53', n: 53, street: 'hwy9a', addr: 340 },
+  { id: 'lot54', n: 54, street: 'hwy9b', addr: 610 }, { id: 'lot55', n: 55, street: 'hwy9b', addr: 640 },
+  { id: 'lot56', n: 56, street: 'farmrd', addr: 110 }, { id: 'lot57', n: 57, street: 'farmrd', addr: 140 }, { id: 'lot58', n: 58, street: 'farmrd', addr: 170 },
+  { id: 'lot59', n: 59, street: 'logrd', addr: 110 }, { id: 'lot60', n: 60, street: 'logrd', addr: 140 }, { id: 'lot61', n: 61, street: 'logrd', addr: 170 },
+  { id: 'lot62', n: 62, street: 'farmrd2', addr: 220 }, { id: 'lot63', n: 63, street: 'farmrd2', addr: 260 },
+  { id: 'lot64', n: 64, street: 'logrd2', addr: 220 }, { id: 'lot65', n: 65, street: 'logrd2', addr: 260 },
+  { id: 'lot66', n: 66, street: 'hwy9c', addr: 910 }, { id: 'lot67', n: 67, street: 'hwy9c', addr: 940 },
+  { id: 'lot68', n: 68, street: 'quarry', addr: 110 }, { id: 'lot69', n: 69, street: 'quarry', addr: 150 },
 ];
 const LOT_ADDR = Object.fromEntries(LOTS.map(l => [l.id, l.addr]));
 
@@ -127,6 +161,9 @@ const openStreets = () => Object.keys(STREETS).filter(zoned);
 const isStreet = id => zoned(id);
 const lot = id => G.world.lots[id];
 function streetOf(id) { return STREETS[id] ? id : PLACES[id] ? PLACES[id].street : lot(id) ? lot(id).street : null; }
+// Which map a room is on: 'town' or 'county'.
+const areaOf = id => { const s = streetOf(id); return s && STREETS[s] ? STREETS[s].area : 'town'; };
+const crossArea = (a, b) => !!(STREETS[a] && STREETS[b] && STREETS[a].area !== STREETS[b].area);
 
 function lotName(l) {
   if (l.building) return l.building.name;
@@ -159,7 +196,8 @@ function applyNames(w = G.world) {
   }
 }
 // "Main Street, 200 block" for a block; addresses like "210 Main Street" for places and lots.
-const blockName = id => `${STREETS[id].n}, ${STREETS[id].no} block`;
+const blockName = id => `${STREETS[id].n}, ${blockShort(id)}`;
+const blockShort = id => STREETS[id].lab || `${STREETS[id].no} block`; // "300 block", or "mile 3" on Highway 9
 function addrOf(id) {
   const st = streetOf(id); if (!st || STREETS[id]) return null;
   const n = PLACES[id] ? PLACES[id].addr : LOT_ADDR[id];
@@ -192,9 +230,11 @@ function findRoom(w) {
   for (const k of openStreets().sort((a, b) => STREETS[a].no - STREETS[b].no)) { const s = STREETS[k]; cands.push([k, [k, s.n, s.ab, blockName(k)]]); }
   for (const [k, p] of Object.entries(PLACES)) cands.push([k, [k, p.n, p.short]]);
   for (const l of Object.values(G.world.lots)) cands.push([l.id, [l.id, lotName(l), l.building ? l.building.name : '']]);
+  if (/^(the )?(pine )?county$|^(the )?country$|^rural$/.test(t) && zoned('hwy9a')) return 'hwy9a';
+  if (/^(bootstrap|town)$/.test(t)) return 'mainw';
   for (const [k, names] of cands) if (names.some(n => norm(n) === t)) return k;
   for (const [k, names] of cands) if (names.some(n => n && norm(n).includes(t))) return k;
   return null;
 }
 
-module.exports = { graphOf, applyNames, STREET_INFO, LINKS, linked, blockName, addrOf, LOT_ADDR, STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };
+module.exports = { AREAS, HIGHWAY_LEG, PICKUP_LEG, areaOf, crossArea, blockShort, graphOf, applyNames, STREET_INFO, LINKS, linked, blockName, addrOf, LOT_ADDR, STREETS, PLACES, LOTS, DIRS, isStreet, zoned, openStreets, streetOf, roomName, lotName, placesOn, neighbors, streetPath, findRoom, lot };

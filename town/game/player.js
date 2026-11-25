@@ -240,8 +240,9 @@ function completeBuilding(p, l) {
   }
 }
 
-// Walking between streets takes time; stepping into or out of a place is instant.
-const stepCost = (from, to) => M.isStreet(from) && M.isStreet(to) ? D.WALK : 0;
+// Walking between streets takes time; stepping into or out of a place is instant. The highway between town
+// and Pine County is one long leg, much shorter in Sal's pickup.
+const stepCost = (from, to, st) => !(M.isStreet(from) && M.isStreet(to)) ? 0 : M.crossArea(from, to) ? (st && st.pickup ? M.PICKUP_LEG : M.HIGHWAY_LEG) : D.WALK;
 function routeTo(from, to) { // list of rooms to pass through, ending at `to`
   const a = M.streetOf(from), b = M.streetOf(to), mid = M.streetPath(a, b);
   if (mid === null) return null;
@@ -265,7 +266,7 @@ function tickPlayer(p, dt) {
       st.room = next;
       if (!G.catchup) { toRoom(from, p, C('d', `${esc(p.display)} leaves.`)); toRoom(next, p, C('d', `${esc(p.display)} arrives.`)); }
       if (tr.i >= tr.path.length) { st.travel = null; out(p, `You arrive at ${C('w', M.roomName(st.room))}.`); require('./commands').look(p); if (tr.then) require('./commands').startJob(p, tr.then); }
-      else tr.left += stepCost(st.room, tr.path[tr.i]);
+      else tr.left += stepCost(st.room, tr.path[tr.i], st);
     }
     p.dirty = true;
   }

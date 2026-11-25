@@ -47,7 +47,10 @@ function canEnter(p, l) {
 const R = () => G.world.residents;
 const fullName = r => `${r.first} ${r.last}`;
 const income = r => r.outside ? r.outside : r.job ? r.job.wage : 0; // dollars per hour
-const rentMax = (r, l) => Math.round(Math.max(income(r), r.wage) * 24 * .15 * (r.family ? 1.3 : 1) * (l ? (bpOf(l).rent || 1) : 1));
+// Out in Pine County tenants pay about half what they'd pay in town (COUNTY.rent).
+const COUNTY = { rent: .5, shoppers: .25 };
+const inCounty = l => !!(l && require('./map').STREETS[l.street] && require('./map').STREETS[l.street].area === 'county');
+const rentMax = (r, l) => Math.round(Math.max(income(r), r.wage) * 24 * .15 * (r.family ? 1.3 : 1) * (l ? (bpOf(l).rent || 1) : 1) * (inCounty(l) ? COUNTY.rent : 1));
 const suits = (r, l) => !r.family || !!bpOf(l).family; // families only rent houses
 const has = (r, t) => r.traits.includes(t);
 function where(r) { // where you'd find them
@@ -183,7 +186,9 @@ function sellWeight(l) {
   const b = bdata(l), sw = staffWeight(l);
   if (sw <= 0) return 0;
   if (bpOf(l).supply && b.stock <= 0) return 0; // out of supplies: closed
-  return sw * PRICE[b.price].w * (.6 + b.rep / 125) * (b.adUntil > now() ? 1.5 : 1);
+  // Shops, bars and restaurants out in Pine County see a fraction of the foot traffic. Industry and producers don't care.
+  const far = inCounty(l) && ['food', 'goods', 'fun'].includes(bpOf(l).cat) ? COUNTY.shoppers : 1;
+  return sw * PRICE[b.price].w * (.6 + b.rep / 125) * (b.adUntil > now() ? 1.5 : 1) * far;
 }
 function leaveJob(r, why) {
   const l = r.job && G.world.lots[r.job.lot];
@@ -400,5 +405,5 @@ function tickPeople(dt) {
   if (day !== w.day) { w.day = day; dailyStep(); }
 }
 
-module.exports = { TITLES, PRICE, slots, sellWeight, leaveJob, failsRules, notice, bpOf, bdata, allBuildings, ownerOf, ownerLives, roomsFree, playerStaff, openSlots, onDuty, canEnter,
+module.exports = { rentMax, COUNTY, inCounty, TITLES, PRICE, slots, sellWeight, leaveJob, failsRules, notice, bpOf, bdata, allBuildings, ownerOf, ownerLives, roomsFree, playerStaff, openSlots, onDuty, canEnter,
   fullName, income, rentMax, suits, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave, arrive };

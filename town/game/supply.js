@@ -158,7 +158,7 @@ function cmdSuppliers(p) {
 // wholesale <price>: what your producer charges
 function cmdWholesale(p, args) {
   const l = M.lot(p.st.room);
-  if (!isProducer(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop or brewery you own.'); return; }
+  if (!isProducer(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop, brewery or logging camp you own.'); return; }
   const bp = D.BLUEPRINTS[l.building.bp], n = parseFloat(String(args).replace(/[$,]/g, ''));
   if (!(n > 0 && n <= 100)) { out(p, `${esc(l.building.name)} sells ${bp.makes} at ${money(priceOf(l))}. ${C('d', `(wholesale <price>; the phone charges ${money(SUPPLY[bp.makes].phone)}, so beat that to get orders${SUPPLY[bp.makes].local ? `, and Finch's sells it for ${money(SUPPLY[bp.makes].local)}` : ''})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
   l.building.sell = n; p.dirty = true;
@@ -167,7 +167,7 @@ function cmdWholesale(p, args) {
 // take <n>: carry your own goods out of your producer (to restock your own businesses)
 function cmdTake(p, args) {
   const l = M.lot(p.st.room);
-  if (!isProducer(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop or brewery you own.'); return; }
+  if (!isProducer(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop, brewery or logging camp you own.'); return; }
   const bp = D.BLUEPRINTS[l.building.bp], b = H().bdata(l), have = Math.floor(b.out || 0), n = Math.min(have, parseInt(String(args).replace(/[^\d]/g, ''), 10) || have);
   if (n < 1) { out(p, `There's no ${bp.makes} ready yet.`); return; }
   b.out -= n; p.st.inv[bp.makes] = (p.st.inv[bp.makes] || 0) + n; p.dirty = true;

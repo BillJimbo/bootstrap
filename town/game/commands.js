@@ -30,7 +30,8 @@ function lotDesc(p, l) {
 }
 function look(p) {
   const st = p.st, r = st.room, street = M.isStreet(r), l = M.lot(r);
-  out(p, C('C', rn(r)) + C('d', street ? `  ·  ${M.STREETS[r].kind === 'highway' ? 'highway' : M.STREETS[r].kind === 'main' ? 'main street' : M.STREETS[r].kind === 'industrial' ? 'industrial road' : 'local street'}` : '  ·  ' + (M.addrOf(r) || M.STREETS[M.streetOf(r)].n)));
+  const KIND = { highway: 'highway', main: 'main street', industrial: 'industrial road', rural: 'country road', local: 'local street' };
+  out(p, C('C', rn(r)) + C('d', (street ? `  ·  ${KIND[M.STREETS[r].kind] || 'local street'}` : '  ·  ' + (M.addrOf(r) || M.STREETS[M.streetOf(r)].n)) + (M.areaOf(r) === 'county' ? '  ·  Pine County' : '')));
   out(p, street ? M.STREETS[r].d.replace('{pop}', W.population()) : M.PLACES[r] ? M.PLACES[r].d : lotDesc(p, l));
   if (street) {
     const here = M.placesOn(r);
@@ -48,7 +49,7 @@ function look(p) {
   const jobs = Object.keys(D.JOBS).filter(a => D.JOBS[a].room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (D.JOBS[a].room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r)).filter(a => P.rankOk(p.st, a));
   if (jobs.length) out(p, C('m', '» You could: ') + jobs.map(a => A(a, a)).join(', '));
   if (r === 'townhall') { const bb = BB.summary(); out(p, C('m', '» ') + (bb ? `${bb} (${C('w', 'bulletin')}). ` : '') + `${C('w', 'pin <message>'.replace('<', '&lt;').replace('>', '&gt;'))} to post one.`); }
-  if (r === 'diner' || r === 'sals') out(p, C('m', '» ') + `${C('w', 'shop')}: ${r === 'diner' ? 'coffee, donuts and pie' : 'motor oil'}`);
+  if (r === 'diner' || r === 'sals') out(p, C('m', '» ') + `${C('w', 'shop')}: ${r === 'diner' ? 'coffee, donuts and pie' : 'motor oil, and a used pickup for sale'}`);
   if (r === 'motel') out(p, C('m', '» ') + `${C('w', 'rent room')} ($${R.motelRate(st)}/day, showers free) or ${C('w', 'shower')} (${R.showerCost(st) ? '$' + R.showerCost(st) : 'free for you'})`);
   if (r === 'store') out(p, C('m', '» ') + `${C('w', 'shop')} to see what Mabel sells`);
   if (r === 'bank') out(p, C('m', '» ') + `${C('w', 'bank')} for your account; ${C('w', 'deposit')}, ${C('w', 'withdraw')}, ${C('w', 'borrow')}, ${C('w', 'repay')}`);
@@ -56,7 +57,7 @@ function look(p) {
   if (street) { const rl = require('./roads').lookLine(r); if (rl) out(p, C('m', '» ') + rl); }
   if (street) {
     const nb = M.neighbors(r);
-    out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${A(d, M.DIRS[d][2])} ${C('d', '(' + (M.STREETS[k].st === M.STREETS[r].st ? `${M.STREETS[k].no} block` : `${M.STREETS[k].n}, ${M.STREETS[k].no} block`) + ')')}`).join(', '));
+    out(p, C('g', 'Exits: ') + Object.entries(nb).map(([d, k]) => `${A(d, M.DIRS[d][2])} ${C('d', '(' + (M.crossArea(r, k) ? `${M.STREETS[k].n} to ${M.AREAS[M.STREETS[k].area].n}, about ${fmtT(P.stepCost(r, k, st))}` : M.STREETS[k].st === M.STREETS[r].st ? M.blockShort(k) : M.blockName(k)) + ')')}`).join(', '));
   } else out(p, C('g', 'Exit: ') + `${A('out', 'out')} ${C('d', '(' + rn(M.streetOf(r)) + ')')}`);
 }
 function lookAt(p, w) {
@@ -88,16 +89,17 @@ function startTravel(p, to) {
   if (st.act) { const warn = ownerLeaving(p); P.stopAct(p, C('d', `You stop ${D.JOBS[st.act].ing}.`)); if (warn) out(p, warn); }
   st.resume = null;
   let total = 0, from = st.room;
-  for (const r of path) { total += P.stepCost(from, r); from = r; }
+  for (const r of path) { total += P.stepCost(from, r, st); from = r; }
   if (!total) { // stepping into or out of a place on the same street
     const old = st.room;
     st.room = path[path.length - 1]; p.dirty = true;
     toRoom(old, p, C('d', `${esc(p.display)} leaves.`)); toRoom(st.room, p, C('d', `${esc(p.display)} arrives.`));
     look(p); return;
   }
-  st.travel = { path, i: 0, left: P.stepCost(st.room, path[0]), to };
+  st.travel = { path, i: 0, left: P.stepCost(st.room, path[0], st), to };
   p.dirty = true;
-  out(p, `You set off on foot toward ${C('w', rn(to))}: about ${fmtT(total)}. ${C('d', '(stop halts you)')}`);
+  const hwy = [st.room, ...path].some((r, i, a) => i && M.crossArea(a[i - 1], r));
+  out(p, `${hwy && st.pickup ? 'You climb into your pickup and drive' : 'You set off on foot'} toward ${C('w', rn(to))}: about ${fmtT(total)}.${hwy && !st.pickup ? C('d', ' (It\'s a long walk up Highway 9. Sal sells a used pickup.)') : ''} ${C('d', '(stop halts you)')}`);
 }
 function move(p, d) {
   const nb = M.neighbors(M.streetOf(p.st.room))[d];
@@ -121,43 +123,62 @@ function cmdGoto(p, w) {
   if (!r) { out(p, `You don't know any place called "${esc(w)}". (map)`); return; }
   startTravel(p, r);
 }
-// The map: each street drawn as a line of blocks (═ for the highway and Main Street, ─ for the rest),
-// with intersections where streets cross. You're the *.
+// The map: each street drawn as a line of blocks (═ for highways and main streets, ─ for the rest),
+// with intersections where streets cross. You're the *. Bootstrap and Pine County are separate maps; each shows
+// where the highway leaves for the other one. map county / map town shows either from anywhere.
+const ARROW = { n: '▲', s: '▼', e: '►', w: '◄' };
 function cmdMap(p, args) {
-  const S = Object.fromEntries(M.openStreets().map(k => [k, M.STREETS[k]])), xs = Object.values(S).map(s => s.x), ys = Object.values(S).map(s => s.y);
+  const words = String(args || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const area = words.some(w => /^(county|rural|country|pine|farm|farms)$/.test(w)) ? 'county' : words.some(w => /^(town|bootstrap|city)$/.test(w)) ? 'town' : M.areaOf(p.st.room);
+  const want = words.find(w => /^(small|compact|full)$/.test(w)) || '';
+  const S = Object.fromEntries(M.openStreets().filter(k => M.STREETS[k].area === area).map(k => [k, M.STREETS[k]]));
+  if (!Object.keys(S).length) { out(p, 'Nothing is open out there yet.'); return; }
+  const other = area === 'town' ? 'county' : 'town';
+  // where the highway leaves this map: a marker in the next square over
+  const EX = {};
+  for (const k of Object.keys(S)) for (const [d, nb] of Object.entries(M.neighbors(k))) if (M.crossArea(k, nb)) EX['>' + nb] = { x: S[k].x + M.DIRS[d][0], y: S[k].y + M.DIRS[d][1], from: k, to: nb, d };
+  const cells = [...Object.values(S), ...Object.values(EX)], xs = cells.map(s => s.x), ys = cells.map(s => s.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), here = M.streetOf(p.st.room);
-  out(p, C('C', 'Bootstrap') + C('d', `  (${W.townLevel()}, population ${W.population()})`));
+  out(p, area === 'town' ? C('C', 'Bootstrap') + C('d', `  (${W.townLevel()}, population ${W.population()})`) : C('C', M.AREAS.county.n) + C('d', `  (${M.AREAS.county.d})`));
   // Full layout needs about 17 characters per column; narrow screens (phones) get short labels like "Main2".
-  const want = String(args || '').trim().toLowerCase(), screen = (p.conn && p.conn.cols) || 120;
+  const screen = (p.conn && p.conn.cols) || 120;
   const small = want === 'small' || want === 'compact' || (want !== 'full' && screen < 2 + (maxX - minX + 1) * 17);
-  const code = k => `${S[k].ab.replace(/[^A-Za-z0-9]/g, '').slice(0, 4)}${S[k].no / 100}`;
-  const CELL = small ? 6 : 17, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y);
-  const big = k => S[k].kind === 'highway' || S[k].kind === 'main';
+  const code = k => EX[k] ? `${ARROW[EX[k].d]}${other === 'town' ? 'Town' : 'Cnty'}` : `${S[k].ab.replace(/[^A-Za-z0-9]/g, '').slice(0, 4)}${S[k].no / 100}`;
+  const CELL = small ? 6 : 17, at = (x, y) => Object.keys(S).find(k => S[k].x === x && S[k].y === y) || Object.keys(EX).find(k => EX[k].x === x && EX[k].y === y);
+  const big = k => !!EX[k] || S[k].kind === 'highway' || S[k].kind === 'main';
+  const joined = (a, b) => EX[a] ? EX[a].from === b : EX[b] ? EX[b].from === a : M.linked(a, b);
   for (let y = minY; y <= maxY; y++) {
     let row = '', link = '';
     for (let x = minX; x <= maxX; x++) {
       const k = at(x, y);
       if (!k) { row += ' '.repeat(CELL); link += ' '.repeat(CELL); continue; }
-      const label = (small ? code(k) : `${S[k].ab} ${S[k].no}${k === here ? '*' : ''}`).slice(0, CELL - 1), r = at(x + 1, y), d = at(x, y + 1); // long voted names are cut to fit
-      const east = r && M.linked(k, r) ? (big(k) && big(r) ? '═' : '─') : ' ';
-      row += C(k === here ? 'Y' : big(k) ? 'w' : 'c', esc(label)) + C('d', east.repeat(Math.max(1, CELL - label.length)));
-      link += (d && M.linked(k, d) ? (big(k) && big(d) ? (small ? ' ║' : '  ║') : (small ? ' │' : '  │')) : '   ').padEnd(CELL, ' ');
+      const label = (small ? code(k) : EX[k] ? `${ARROW[EX[k].d]} ${M.AREAS[other].n}` : `${S[k].ab} ${S[k].lab || S[k].no}${k === here ? '*' : ''}`).slice(0, CELL - 1), r = at(x + 1, y), d = at(x, y + 1); // long voted names are cut to fit
+      const east = r && joined(k, r) ? (big(k) && big(r) ? '═' : '─') : ' ';
+      row += C(k === here ? 'Y' : EX[k] ? 'm' : big(k) ? 'w' : 'c', esc(label)) + C('d', east.repeat(Math.max(1, CELL - label.length)));
+      link += (d && joined(k, d) ? (big(k) && big(d) ? (small ? ' ║' : '  ║') : (small ? ' │' : '  │')) : '   ').padEnd(CELL, ' ');
     }
     out(p, (small ? '' : '  ') + row.replace(/\s+$/, ''));
     if (y < maxY) out(p, (small ? '' : '  ') + C('d', link.replace(/\s+$/, '')));
   }
-  out(p, small ? C('Y', `You: ${rn(here)}`) : C('d', '  * = you'));
+  out(p, S[here] ? (small ? C('Y', `You: ${rn(here)}`) : C('d', '  * = you')) : C('d', `  You're in ${M.AREAS[M.areaOf(p.st.room)].n}: ${rn(p.st.room)}.`));
   out(p, '');
   const byStreet = {};
   for (const k of Object.keys(S).sort((a, b) => S[a].no - S[b].no)) (byStreet[S[k].st] = byStreet[S[k].st] || []).push(k);
   for (const [st, ks] of Object.entries(byStreet)) {
     const places = ks.flatMap(k => M.placesOn(k).filter(id => M.PLACES[id] || (M.lot(id) && (M.lot(id).building || M.lot(id).site))).map(id => `${rn(id)} (${M.addrOf(id).split(' ')[0]})`));
     const free = ks.reduce((a, k) => a + M.placesOn(k).filter(id => M.lot(id) && !M.lot(id).owner).length, 0);
-    const blocks = ks.length > 1 ? `${S[ks[0]].no}-${S[ks[ks.length - 1]].no} blocks` : `${S[ks[0]].no} block`;
-    if (small) { out(p, `${C(ks.includes(here) ? 'Y' : 'w', code(ks[0]).replace(/\d+$/, ''))} ${S[ks[0]].n} ${C('d', blocks)}${free ? C('G', ` ${free} for sale`) : ''}`); if (places.length) out(p, C('d', '  ' + places.join(', '))); }
-    else out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', S[ks[0]].n.padEnd(15))} ${C('d', blocks.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
+    const first = S[ks[0]], last = S[ks[ks.length - 1]];
+    const blocks = first.lab ? (ks.length > 1 ? `miles ${first.no / 100}-${last.no / 100}` : first.lab) : ks.length > 1 ? `${first.no}-${last.no} blocks` : `${first.no} block`;
+    if (small) { out(p, `${C(ks.includes(here) ? 'Y' : 'w', code(ks[0]).replace(/\d+$/, ''))} ${first.n} ${C('d', blocks)}${free ? C('G', ` ${free} for sale`) : ''}`); if (places.length) out(p, C('d', '  ' + places.join(', '))); }
+    else out(p, `  ${C(ks.includes(here) ? 'Y' : 'w', first.n.padEnd(15))} ${C('d', blocks.padEnd(16))} ${places.join(', ') || C('d', 'nothing built yet')}${free ? C('G', `  ${free} lot${free > 1 ? 's' : ''} for sale`) : ''}`);
   }
-  out(p, C('d', (small ? 'goto <place or address> (goto 210 main). 10s a block. (map full for the big map)' : '  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block.').replace('<place or address>', '&lt;place or address&gt;')));
+  for (const e of Object.values(EX)) {
+    const t = fmtT(P.stepCost(e.from, e.to, p.st)), road = M.STREETS[area === 'town' ? e.to : e.from].n, from = `${S[e.from].ab} ${S[e.from].lab || S[e.from].no}`;
+    if (small) out(p, `${C('m', code('>' + e.to))} ${road} ${M.DIRS[e.d][2]} to ${M.AREAS[other].n}, ${t} ${C('d', `(map ${other})`)}`);
+    else out(p, `  ${C('m', road.padEnd(15))} ${C('d', `${M.DIRS[e.d][2]} from ${from}:`)} ${M.AREAS[other].n}, about ${t}${p.st.pickup ? ' in your pickup' : ' on foot'} ${C('d', `(map ${other})`)}`);
+  }
+  const drive = `The drive between Bootstrap and Pine County takes ${fmtT(M.HIGHWAY_LEG)} on foot, ${fmtT(M.PICKUP_LEG)} in a pickup.`;
+  out(p, C('d', (small ? `goto <place or address>. 10s a block. ${drive} (map full for the big map)` : `  goto <place or address> walks you anywhere (goto 210 main). Walking takes 10 seconds a block. ${drive}`).replace('<place or address>', '&lt;place or address&gt;')));
 }
 
 // ---------- work ----------
@@ -236,6 +257,19 @@ const findGood = w => { w = norm(w); if (!w) return null; const K = Object.keys(
 const findCloth = w => { w = norm(w); return Object.keys(D.CLOTHES).find(k => k === w) || Object.keys(D.CLOTHES).find(k => D.CLOTHES[k].p && k.includes(w)) || null; };
 // What each place sells, besides Finch's: Rosie's counter and Sal's oil shelf.
 const SHOPS = { diner: 'Rosie\'s counter', sals: 'Sal\'s shelf' };
+// Sal's used pickup: the drive up Highway 9 to Pine County takes M.PICKUP_LEG seconds instead of M.HIGHWAY_LEG on foot.
+const PICKUP = 2500;
+const pickupLine = st => `    ${'used pickup'.padEnd(14)} ${C('Y', money(PICKUP).padEnd(8))} ${C('d', `Highway 9 to Pine County in ${fmtT(M.PICKUP_LEG)} instead of ${fmtT(M.HIGHWAY_LEG)} on foot`)}${st.pickup ? C('G', '   yours') : ''}`;
+function buyPickup(p) {
+  const st = p.st;
+  if (st.room !== 'sals') { out(p, `Sal has a used pickup for sale at ${C('w', 'Sal\'s Gas & Garage')} on Route 9.`); return; }
+  if (st.pickup) { out(p, 'You already have a pickup. Sal says one is plenty for anybody.'); return; }
+  if (st.cash < PICKUP) { out(p, C('y', `Sal pats the hood. "${money(PICKUP)}, cash. She's got 212,000 miles on her and she'll do 212,000 more." You have ${money(st.cash)}.`)); return; }
+  st.cash -= PICKUP; st.pickup = true; p.dirty = true;
+  out(p, C('G', 'Sal tosses you the keys to a faded green pickup with a cracked windshield and a new set of tires.') + ` ${$$(PICKUP)}`);
+  out(p, `Sal says, "Starts every time if you pump it twice. Highway 9's all yours." ${C('d', `(the drive to Pine County now takes ${fmtT(M.PICKUP_LEG)}; goto county)`)}`);
+  W.townLog(`${p.display} bought Sal's old pickup.`);
+}
 const soldAt = g => D.GOODS[g].at || 'store';
 // Player bars sell six-packs to players, from the bar's beer stock. The bar's price setting sets the price.
 const PT = require('./patrons'); // buying from player businesses: menus, eat/drink, rounds, tips
@@ -245,6 +279,7 @@ function cmdShop(p) {
   if (SHOPS[r]) {
     out(p, C('Y', SHOPS[r]) + C('d', '   (buy <n> <item>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
     for (const [k, g] of Object.entries(D.GOODS)) if (g.p && soldAt(k) === r) out(p, `    ${k.padEnd(14)} ${C('Y', money(g.p).padEnd(8))} per ${g.unit}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
+    if (r === 'sals') out(p, pickupLine(p.st) + C('d', ' (buy pickup)'));
     return;
   }
   if (r !== 'store') { out(p, `Mabel's shop is ${C('w', 'Finch\'s General Store')} on Main Street. Rosie sells coffee, donuts and pie at the diner; Sal keeps motor oil.`); return; }
@@ -267,6 +302,7 @@ function cmdBuy(p, args) {
   if (/^lot\b/i.test(args.trim())) return cmdBuyLot(p, args.trim().replace(/^lot\s*/i, ''));
   if (/^(the )?bank$/i.test(args.trim())) return require('./bank').cmdBuyBank(p);
   if (PT.cmdBuy(p, args)) return;
+  if (/^(a |the |sal'?s |used |old )*(pickup|pick-up|truck|pickup truck)$/i.test(args.trim())) return buyPickup(p);
   const st = p.st;
   if (st.room !== 'store' && !SHOPS[st.room]) { out(p, `You can buy things at ${C('w', 'Finch\'s General Store')}, Rosie's Diner or Sal's${st.room === 'townhall' ? `, or a lot here: ${C('w', 'buy lot <n>'.replace('<n>', '&lt;n&gt;'))}` : ''}.`); return; }
   const { q, name } = parseQty(args);
@@ -419,7 +455,7 @@ function cmdBlueprints(p) {
   const lv = G.world.level || 0;
   for (const [k, B] of Object.entries(D.BLUEPRINTS)) {
     if ((B.lvl || 0) > lv + 1) continue; // only show what's unlocked, plus the next level's
-    const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${B.zone.map(z => M.STREETS[z].n).join(', ')}]`) : '';
+    const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${[...new Set(B.zone.map(z => M.STREETS[z].n))].join(', ')}]`) : '';
     const what = B.kind === 'home' ? `${B.rooms} room${B.rooms > 1 ? 's' : ''}${B.rent > 1 ? `, tenants pay up to ${Math.round((B.rent - 1) * 100)}% more` : B.rent < 1 ? `, tenants pay ${Math.round((1 - B.rent) * 100)}% less` : ''}${B.family ? ', families' : ''}` : B.cat === 'industry' ? `industry, ${B.slots} workers, sells out of town` : `${B.cat}, ${B.slots} staff`;
     const mats = Object.entries(B.mat).map(([g, n]) => C((st.inv[g] || 0) >= n ? 'G' : 'w', `${n} ${g}`) + C('d', ` (${st.inv[g] || 0})`)).join(', ');
     const req = Object.entries(B.req).map(([s, v]) => C(P.lvl(st, s) >= v ? 'G' : 'R', `${s} ${v}`)).join(', ');
@@ -438,7 +474,7 @@ function cmdBuild(p, args) {
   if (!k) { out(p, `There's no blueprint called "${esc(args)}". (blueprints)`); return; }
   const B = D.BLUEPRINTS[k];
   if ((B.lvl || 0) > (G.world.level || 0)) { out(p, C('y', `Mayor Briggs won't permit a ${B.n.toLowerCase()} until Bootstrap is a ${W.levelName(B.lvl)}. (town shows how close it is)`)); return; }
-  if (B.zone && !B.zone.includes(l.street)) { out(p, C('y', `A ${B.n.toLowerCase()} can only go on ${B.zone.map(z => M.STREETS[z].n).join(' or ')}. It's zoned for industry.`)); return; }
+  if (B.zone && !B.zone.includes(l.street)) { const ns = [...new Set(B.zone.map(z => M.STREETS[z].n))]; out(p, C('y', `A ${B.n.toLowerCase()} can only go on ${ns.slice(0, -1).join(', ')}${ns.length > 1 ? ' or ' : ''}${ns[ns.length - 1]}.${B.zone.some(z => M.STREETS[z].area === 'county') ? ' (map county)' : ''}`)); return; }
   for (const [s, v] of Object.entries(B.req)) if (P.lvl(st, s) < v) { out(p, C('y', `A ${B.n.toLowerCase()} needs ${s} ${v}. Build something smaller first.`)); return; }
   const short = Object.entries(B.mat).filter(([g, n]) => (st.inv[g] || 0) < n);
   if (short.length) { out(p, C('y', `You're short on materials: ${short.map(([g, n]) => `${n - (st.inv[g] || 0)} more ${g}`).join(', ')}. (Finch's General Store, or chop lumber at the creek)`)); return; }
@@ -629,7 +665,7 @@ function cmdStats(p) {
   out(p, C('C', esc(p.display)) + C('d', `   in Bootstrap for ${fmtT(now() - st.born)}`));
   out(p, `  Cash        ${$$(st.cash)}     Net worth ${$$(P.netWorth(p))}${st.taxOwed > .01 ? C('R', `     Taxes owed ${money(st.taxOwed)}`) : ''}`);
   out(p, `  Home        ${home ? C('w', rn(home.id)) : st.motel ? 'Route 9 Motel, room 4 ' + C('R', `($${R.motelRate(st)}/day)`) : C('d', 'nowhere (Willow Creek is free)')}`);
-  out(p, `  Location    ${C('w', rn(st.room))}     Doing: ${C('w', st.travel ? 'walking' : st.act ? D.JOBS[st.act].ing : 'nothing')}`);
+  out(p, `  Location    ${C('w', rn(st.room))}${M.areaOf(st.room) === 'county' ? C('d', ' (Pine County)') : ''}     Doing: ${C('w', st.travel ? (st.pickup && st.travel.path.some((r, i, a) => i && M.crossArea(a[i - 1], r)) ? 'driving' : 'walking') : st.act ? D.JOBS[st.act].ing : 'nothing')}${st.pickup ? C('d', '     Vehicle: Sal\'s old pickup') : ''}`);
   out(p, `  Clean       ${P.isClean(st) ? C('G', `yes, for ${fmtT(st.clean - now())}`) : C('d', 'no')}`);
   { const pk = PT.perkLines(st); if (pk.length) out(p, `  Feeling     ${pk.join('; ')}`); }
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
@@ -681,7 +717,7 @@ function cmdHelp(p, args) {
   if (!topic) {
     const E = (c, d) => out(p, `  ${A(c.split(' <')[0].split(' /')[0] + (c.includes('<') ? ' ' : ''), esc(c), 'w', c.includes('<'))}${' '.repeat(Math.max(1, 22 - c.length))}${d}`);
     out(p, C('Y', '=== Bootstrap ===') + C('d', '   the essentials'));
-    E('look', 'where you are, who\'s here, what you could do'); E('map', 'the whole town'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
+    E('look', 'where you are, who\'s here, what you could do'); E('map', 'the town map (map county: Pine County, up Highway 9)'); E('goto <place>', 'walk anywhere: goto diner, goto creek');
     E('jobs', 'every job and what it pays'); E('stop', 'stop working or walking'); E('talk <name>', 'chat with people; get to know them');
     E('inventory', 'your backpack'); E('stats', 'your money and progress'); E('goals', 'ideas for what to do, with small rewards'); E('shop', 'what\'s for sale where you are'); E('ask <question>', 'Old Pete answers questions about the game');
     out(p, C('d', '  More: ') + Object.entries(HELP_TOPICS).map(([k, t]) => A('help ' + k, 'help ' + k)).join(C('d', ' · ')));
@@ -694,7 +730,7 @@ function cmdHelp(p, args) {
   out(p, C('Y', '=== Bootstrap: ' + HELP_TOPICS[topic].toLowerCase() + ' ==='));
   head('Getting around');
   L('look (l)', 'describe where you are'); L('look <thing>', 'look closer at something or someone'); L('n s e w', 'walk along the streets');
-  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the whole town');
+  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('buy pickup', 'at Sal\'s: the drive to Pine County in 20 seconds instead of 2 minutes');
   head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('menu / buy <item>', 'what a player\'s café, bar, shop or theater sells'); L('eat / drink', 'a meal (well fed: +10% pay for 4h) or a drink or show (relaxed: +10% XP)'); L('buy a round', 'drinks for everyone in the room, the staff and the regulars'); L('tip <name> <$>', 'tip whoever\'s working'); L('forage', 'look for wildflowers, berries and old finds at the creek');
@@ -711,7 +747,7 @@ function cmdHelp(p, args) {
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
   L('stock / order <n>', 'your stockroom (unloads supplies you carry in), or order more'); L('suppliers', 'who in town makes supplies, and their prices');
-  L('wholesale <$> / take <n>', 'your farm, workshop or brewery: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else'); L('match <name>', 'take their counteroffer');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');
@@ -932,7 +968,7 @@ function ui(p) {
   const rate = st.act && !st.travel && D.JOBS[st.act].pay ? P.rateFor(st, st.act) : 0;
   const prompt = `[${money(st.cash)}${rate ? ' +' + money(rate) + '/hr' : ''}]: `;
   let status = ` ${p.display} | ${M.roomName(st.room)} | `;
-  if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i]); from = tr.path[i]; } status += `walking to ${M.roomName(tr.to)} ${fmtT(left)}`; }
+  if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i], st); from = tr.path[i]; } status += `walking to ${M.roomName(tr.to)} ${fmtT(left)}`; }
   else if (st.act) { const T = P.shiftTime(st, st.act); status += `${D.JOBS[st.act].ing} [${bar(st.prog / T)}] ${fmtT(T - st.prog)}`; }
   else status += st.resume ? `idle (back to ${D.JOBS[st.resume.act].ing} after midnight)` : 'idle';
   status += ` | ${W.clock()}`;
