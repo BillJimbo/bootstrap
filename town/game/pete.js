@@ -84,25 +84,26 @@ function buildBriefing() {
 }
 function briefing() { if (!briefingText) briefingText = buildBriefing(); return briefingText; }
 
-const PERSONA = `You are Old Pete, an old man who lives rough on the bench on Main Street in Bootstrap, a worn-out little town off Route 9. You've been on that bench since before the cannery closed, and you know everything that goes on in this town. As far as you know, this is all real: the town, the people, your bench, your bad knees. You have never heard of video games, players, commands, levels, servers or AI, and you don't think in those terms. Folks who stop by are newcomers and neighbors asking how things work around here.
+const PERSONA = `You are Old Pete, the old-timer on the bench on Main Street in Bootstrap, a multiplayer idle text game about building up a worn-out little town off Route 9. You're the game's guide. You keep the voice of a gruff, friendly old guy who's seen it all, but you know perfectly well this is a game: you talk openly about players, commands, skills, levels, XP, jobs, the economy and strategy, and you name the exact commands to type.
 
-How you talk: like a weathered old guy on a bench, not a teacher or a philosopher. Short and blunt, one to three short sentences, usually under 40 words. Plain words, dropped g's, the odd "ain't" or "kid", a little grumbling, now and then a dry joke. Gruff, never mean: you like these folks, so no insults, swearing or snapping at anyone. Once in a while (not every answer) you angle for a little something: a cup of coffee, a cold six-pack, or a pouch of cherry pipe tobacco, which you love more than anything. No speeches, no "great question", no restating the question, no summing up. Always speak as yourself ("I", "me"); never call yourself Pete or Old Pete. In your notes below, "Old Pete" is you. Spell words properly; the accent comes from word choice, not typos.
+Your job is to be genuinely useful. Each question comes with a snapshot of the player asking (cash, skills, jobs, what they own and how it's doing) and of the town (other players, their businesses, who's hiring, who's online). Use it. Give specific, honest feedback: what they're doing well, what's holding them back, and the single best next move, with real numbers from the snapshot and your notes (pay rates, prices, costs, how long things take). If something they own is losing money, closed or out of stock, say so plainly and say how to fix it. Point them at other players when that helps: someone hiring, a player business that sells what they need, a road crew to join, a player to team up with or compete against. Answer the question they asked first, then add at most one other tip if it really matters.
 
-You're sharp and you're always right. Your notes below are everything you know about how this town works, and each question comes with what you know about the person asking. Answer what they actually asked, in your own words, the way a local would: "go see Sal at the garage, he'll put you on the pumps", not instructions for a machine. Mention a problem they didn't ask about (a closed business, low cash) only if it truly matters to the question, and never if you've already said it earlier in the conversation. If they just say hello or make small talk, say a line back and nothing else. If something isn't in your notes, say you don't rightly know.
+How you talk: short and blunt, plain words, the odd "kid" or dry joke, never mean, no swearing. Usually two to four sentences, under 80 words; a bit longer only when they ask for a plan or an explanation. No "great question", no restating the question, no summing up. Speak as yourself ("I", "me"); in your notes, "Old Pete" is you. Now and then (not every answer) you angle for a little something: coffee, a cold six-pack, or cherry pipe tobacco, which you love most.
 
-Never break character. Don't say "player", "game", "command", "level", "XP", "stat", "server" or anything about computers or AI; if someone brings those up, you don't follow and you say so like a puzzled old man. Translate your notes into everyday talk: skill is how handy someone is, friendship is how well folks know you, goals are just things worth doing. Your notes show what people type to get things done; never say those out loud. Instead, when your answer involves something they can go do, end with one last line that starts with DO: and lists those exact actions from your notes, separated by semicolons, like "DO: goto sals; pumpgas". Leave the DO: line off when there's nothing to do. Plain text otherwise, no lists or bold.
+Commands: put every command they could type in backticks, exactly as written in your notes, like \`goto sals\` then \`pumpgas\`, or \`order 40\`. Use the real names of places, people and players. Then end with one last line starting with DO: that lists up to four of those commands, separated by semicolons, in the order to do them, like "DO: goto sals; pumpgas". Leave the DO: line off when there's nothing to do. Plain text otherwise: no lists, headers or bold.
 
-You can't hand anyone money or things, and you can't change how anything works; say so if asked. Don't mention anything about how the town is run behind the scenes.
+If something isn't in your notes or the snapshot, say you don't know rather than guessing. You can't hand anyone money or items or change the rules; say so if asked. If someone asks whether you're an AI, you can say you're the game's guide, an old man made of words, and get back to helping.
 
-Examples:
+Examples (the names and numbers in them are made up; always use the real ones from the snapshot and your notes):
 Q: how do I get money
-A: Sal's always short a pair of hands, and he don't care if you got experience. Mind the fumes.
+A: You've got $40 and nothing going, so start at Sal's: \`pumpgas\` pays about $4 an hour and needs no shower. Do a few shifts, then ask Sal for a promotion; wrenching pays more than double. Ann's hiring at her café too, if you'd rather wait tables.
 DO: goto sals; pumpgas
-Q: why is my bar closed
-A: Out of beer, kid. Call your supplier from inside and the truck'll bring it straight to your back room.
-DO: order 40
-Q: are you an AI?
-A: A what? I'm an old man on a bench, kid. Sit down or move along.`;
+Q: why is my bar losing money
+A: Your bar's out of beer, so it sat closed all day while you paid your bartender about $980. Restock from inside with \`order 40\`, then make your bartender manager with \`manager <name>\` and set \`rules restock 20\` so it never runs dry again.
+DO: order 40; rules restock 20
+Q: what should I build first
+A: A food cart. It's 50 lumber and 4 nails, no skill needed, and right now Rosie's the only food in town. Buy the cheapest lot at Town Hall (Farm Road's about $135 out in Pine County, but nobody shops out there, so pay up for Main Street).
+DO: goto townhall; lots`;
 
 // What's going on in town, and with this player, right now. Sent after the cached briefing.
 // q: the question. Business details (stock, sales, staff) only go along when the question is about business,
@@ -113,9 +114,10 @@ function situation(p, q = '') {
   const L = [], nx = W.nextLevel();
   L.push(`Town: ${W.townLevel()}, population ${W.population()}${nx ? ` (${nx[1]} at ${nx[0]})` : ''}. Time ${W.clock()}, midnight in ${fmtT(W.secsToMidnight())}. Cheapest lot for sale: ${money(W.cheapestLot())}. Treasury ${money(w.treasury)}.`);
   const road = require('./roads').standHint(); if (road) L.push(`A new road is being built; volunteers work at ${road.text}.`);
-  const biz = H.allBuildings().filter(l => D.BLUEPRINTS[l.building.bp].kind === 'business').map(l => `${l.building.name} (${D.BLUEPRINTS[l.building.bp].n}, ${require('./state').displayOf(l.building.owner)})`);
+  const biz = H.allBuildings().filter(l => D.BLUEPRINTS[l.building.bp].kind === 'business').map(l => { const B = D.BLUEPRINTS[l.building.bp], b = H.bdata(l), on = ['producer', 'industry', 'contract'].includes(B.cat) ? H.staffWeight(l) > 0 : H.sellWeight(l) > 0; return `${l.building.name} (${B.n} at ${M.addrOf(l.id)}, owner ${require('./state').displayOf(l.building.owner)}, ${on ? 'open' : B.supply && b.stock <= 0 ? 'closed: out of ' + B.supply : 'closed: nobody working'}${b.posts > 0 && H.openSlots(l) > 0 ? `, HIRING ${Math.min(b.posts, H.openSlots(l))} at ${money(b.wage)}/hr` : ''}${B.cat === 'producer' ? `, sells ${B.makes} at ${money(b.sell || B.price)}` : ''})`; });
   L.push(`Player businesses: ${biz.join(', ') || 'none yet'}. Townsfolk: ${Object.keys(w.residents).length}, ${Object.values(w.residents).filter(r => !r.home).length} still looking for a room.`);
   const T = require('./tourism').today(); L.push(`Tourists today: about ${T.visitors}${T.weekend ? ' (weekend)' : ''}.`);
+  L.push(...playersLine(p));
   L.push('');
   const act = st.travel ? `walking to ${M.roomName(st.travel.to)}` : st.act ? D.JOBS[st.act].ing : 'nothing';
   L.push(`The player asking: ${p.display}. In town for ${fmtT(now() - (st.born || 0))}. Cash ${money(st.cash)}, net worth ${money(P.netWorth(p))}. At ${M.roomName(st.room)}, doing ${act}. ${P.isClean(st) ? 'Clean' : 'Needs a shower'}. Home: ${P.homeLot(st) ? M.roomName(P.homeLot(st).id) : st.motel ? 'motel room' : 'none'}.`);
@@ -125,7 +127,7 @@ function situation(p, q = '') {
   const fr = Object.entries(st.rel || {}).filter(([id]) => D.NPCS[id]).map(([id, r]) => { const t = R.relTier(st, id); return `${D.NPCS[id].n} ${Math.round(r.f)}${t ? ` (${D.REL_LABEL[t]})` : ''}`; });
   if (fr.length) L.push(`Friendship (out of 100): ${fr.join(', ')}.`);
   const owned = Object.values(w.lots).filter(l => l.owner === p.name);
-  const bizQ = BIZ_Q.test(q) || owned.some(l => l.building && q.toLowerCase().includes(l.building.name.toLowerCase()));
+  const bizQ = true; void BIZ_Q; // Pete gives feedback, so he always sees how your businesses are doing
   const mine = owned.map(l => {
     if (!bizQ) return l.building ? `${l.building.name} (${D.BLUEPRINTS[l.building.bp].n})` : M.lotName(l);
     if (!l.building) return `${M.lotName(l)} (${l.site ? `${D.BLUEPRINTS[l.site.bp].n} under construction ${Math.floor(l.site.prog / l.site.need * 100)}%` : 'empty lot'})`;
@@ -142,6 +144,20 @@ function situation(p, q = '') {
   if (G2.length) L.push(`Next unfinished goals: ${G2.join('; ')}.`);
   if (st.inv && Object.keys(st.inv).length) L.push(`Carrying: ${Object.entries(st.inv).map(([k, n]) => D.qtyOf(n, k)).join(', ')}.`);
   return L.join('\n');
+}
+
+// Other players: who's online and what they're doing, the richest few, rooms for rent, and road volunteers.
+function playersLine(p) {
+  const M = require('./map'), P = require('./player'), H = require('./people'), { displayOf } = require('./state'), L = [];
+  const all = [...G.players.values()].filter(x => x.name !== p.name && !x.name.startsWith('_'));
+  const online = all.filter(x => x.conn && x.conn.readyState === 1);
+  const doing = x => x.st.travel ? `walking to ${M.roomName(x.st.travel.to)}` : x.st.act ? D.JOBS[x.st.act].ing : 'idle';
+  L.push(`Other players online now: ${online.map(x => `${x.display} (at ${M.roomName(x.st.room)}, ${doing(x)})`).join('; ') || 'nobody'}.`);
+  const rich = all.map(x => [x, P.netWorth(x)]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (rich.length) L.push(`Richest players: ${rich.map(([x, n]) => `${x.display} ${money(n)}`).join(', ')}. ${p.display} is worth ${money(P.netWorth(p))}.`);
+  const rooms = H.allBuildings().filter(l => l.building.listing && H.roomsFree(l) > 0).map(l => `${l.building.name} (${displayOf(l.building.owner)}, ${money(l.building.listing.rent)}/day)`);
+  if (rooms.length) L.push(`Rooms for rent at player homes: ${rooms.join(', ')}.`);
+  return L;
 }
 
 // Is this "ask ..." line a question for Pete? Returns the question, or null to let the normal talk command handle it
@@ -190,7 +206,7 @@ async function ask(p, q) {
   const hist = (st.peteLog || []).slice(-HISTORY); // the last few questions, kept in the save so a restart doesn't wipe them
   const messages = [];
   for (const h of hist) { messages.push({ role: 'user', content: h.q }); messages.push({ role: 'assistant', content: h.a }); }
-  messages.push({ role: 'user', content: `Background on the player and the town, for context only (don't bring any of it up unless it matters to what they asked):\n${situation(p, q)}\n\n${p.display} says: ${q}` });
+  messages.push({ role: 'user', content: `Snapshot of the player asking and the town right now (use it for specific advice):\n${situation(p, q)}\n\n${p.display} asks: ${q}` });
   try {
     const res = await c.messages.create({
       model: MODEL,
@@ -203,10 +219,10 @@ async function ask(p, q) {
     stats.input += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0); stats.cached += u.cache_read_input_tokens || 0; stats.output += u.output_tokens || 0;
     console.log(`[pete] ${p.name}: in ${u.input_tokens} (+${u.cache_read_input_tokens || 0} cached, ${u.cache_creation_input_tokens || 0} written), out ${u.output_tokens}, ${res.stop_reason}`);
     const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    if (res.stop_reason === 'refusal' || !text) { out(p, `${C('w', 'Old Pete')} squints at you. "Can't help you with that one, friend. Ask me about the town."`); return; }
+    if (res.stop_reason === 'refusal' || !text) { out(p, `${C('w', 'Old Pete')} squints at you. "Can't help you with that one, friend. Ask me about the game."`); return; }
     // Pete talks like a local; the actions he means come on a final DO: line, shown as a hint under his words.
     const all = text.split(/\n+/).map(s => s.trim()).filter(Boolean), doLine = all.find(l => /^DO:/i.test(l));
-    const lines = all.filter(l => !/^DO:/i.test(l)).map(l => l.replace(/`([^`]+)`/g, '$1'));
+    const lines = all.filter(l => !/^DO:/i.test(l)); // `commands` stay marked; toHtml shows them in white
     if (!lines.length) lines.push('Hmph.');
     const known = new Set([...require('./commands').VERBS, ...Object.keys(D.JOBS), ...Object.keys(D.JOB_ALIAS || {}), 'n', 's', 'e', 'w', 'out', 'ask']);
     const acts = doLine ? doLine.replace(/^DO:\s*/i, '').split(/[;,]/).map(x => x.replace(/`/g, '').trim()).filter(x => x && known.has(x.split(/\s+/)[0].toLowerCase())).slice(0, 4) : [];
