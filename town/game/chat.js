@@ -52,7 +52,7 @@ function business(p, id) {
 function townNews() {
   const w = G.world, lots = Object.values(w.lots), free = lots.filter(l => !l.owner), pop = W().population(), nx = W().nextLevel();
   const lines = [`We're a ${W().townLevel()} of ${pop}.` + (nx ? ` ${nx[0] - pop} more and we'll be a ${nx[1]}, and I can zone new streets.` : ' Biggest this town has ever been.')];
-  lines.push(free.length ? `${free.length} lot${free.length > 1 ? 's' : ''} still for sale, from ${money(W().cheapestLot())}. We're keeping land cheap to encourage growth.` : 'Every lot in town is sold! When we grow, I\'ll zone more.');
+  lines.push(free.length ? `${free.length} lot${free.length > 1 ? 's' : ''} still for sale, from ${money(W().cheapestLot())}. Land's not cheap anymore, but the bank writes mortgages: twenty percent down.` : 'Every lot in town is sold! When we grow, I\'ll zone more.');
   const recent = (w.log || []).slice(-3).map(e => e.text);
   if (recent.length) lines.push(`Lately: ${recent.join(' ')}`);
   const sites = lots.filter(l => l.site).map(l => `a ${D.BLUEPRINTS[l.site.bp].n.toLowerCase()} on ${require('./map').STREETS[l.street].n}`);

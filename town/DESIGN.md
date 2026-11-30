@@ -185,7 +185,7 @@ NPC jobs used to pay ten times the town's own wages. Now:
 
 ## Land prices now, and the bank later
 
-**Now:** land is kept at its starting prices on purpose. Lots start at $300 and rise 15% with each lot sold. Mayor Briggs says it's "to encourage growth", and warns that land won't stay this cheap once there's a bank.
+**Now:** land is expensive, to push players toward mortgages. Lots start at $1,200 (four times the old $300) and rise 15% with each lot sold, so a Main Street lot in a town that has sold 10 costs about $6,000 and a Pine County lot about $2,200. `lots` and Mayor Briggs point buyers at `buy lot <n> mortgage` (20% down, the bank lends the rest; total loans can't pass 80% of property value). Property tax still follows today's land price, so existing owners' taxes rose with it.
 
 **Property tax** is 0.5% a day of what a property is worth (`propertyValue` in player.js): the land at today's lot price (or what was paid, if more) plus the building (materials at Finch's base prices, $3 per unit of work, and upgrades; a site counts the work done so far). An empty lot starts at about $1.50 a day, a cabin $3.70, a café $7, a sawmill $12, an apartment building $21. Tax rises as the town sells more land. `stats` shows total value and daily tax.
 
@@ -233,7 +233,7 @@ Homes now differ: **house** (3 rooms) tenants are happiest (+15 mood), pay up to
 - **Jobs:** odd jobs at Finch's (hustle), fishing at the creek (hustle), chopping lumber at the creek (fitness, pays in lumber), washing dishes and later cooking at Rosie's (service; needs a shower), pumping gas and later wrenching at Sal's (mechanics; wrenching needs work boots), doing repairs at Town Hall (construction; type repairs, or oddjobs while there), building on your own lot (construction).
 - **Getting clean:** a $3 shower at the motel, free with a $10/day room, or free at your own cabin. Rosie won't hire you without one.
 - **Store:** lumber, nails, shingles, glass, and a few clothes (flannel, denim jacket, jeans, work boots, work gloves, beanie). Mabel buys lumber back.
-- **Lots:** 8 to start. Price starts at $300 and rises 15% with every lot sold. Property tax of 0.5% of the price a day goes to the treasury.
+- **Lots:** 8 to start. Price starts at $1,200 (originally $300) and rises 15% with every lot sold. Property tax of 0.5% of the price a day goes to the treasury.
 - **Blueprints:** cabin (40 lumber, 4 boxes of nails, about 2.5 hours of work), house (120 lumber, 12 nails, 10 shingles, 6 glass, about 10 hours; needs construction 5).
 - **Your home:** the first building you finish becomes your home: free showers, and a place that's yours. Name it with `rename`.
 - **Town:** `town` shows population, level, treasury and lots. The Route 9 sign shows the real population.

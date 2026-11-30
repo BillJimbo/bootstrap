@@ -424,6 +424,7 @@ function cmdLots(p) {
     out(p, `  Lot ${String(l.n).padEnd(3)} ${(M.LOT_ADDR[l.id] + ' ' + M.STREETS[l.street].n).padEnd(22)} ${(l.owner ? esc(displayOf(l.owner)) : C('Y', money(Math.round(W.lotPriceAt(l) * R.lotMult(p.st))))).padEnd(14)} ${status}`);
   }
   out(p, C('d', `  Prices are what you'd pay today${R.lotMult(p.st) < 1 ? ', with your discount' : ''}. Every lot sold raises every lot's price ${Math.round((D.LOT_GROWTH - 1) * 100)}%.`));
+  out(p, C('d', '  Short on cash? buy lot <n> mortgage: 20% down, and the bank lends the rest against your property.'.replace('<n>', '&lt;n&gt;')));
 }
 function cmdBuyLot(p, w) {
   const st = p.st;
@@ -445,7 +446,7 @@ function cmdBuyLot(p, w) {
   if (fore) { delete l.foreclosed; if (l.building) l.building.owner = p.name; out(p, C('G', `You buy the foreclosed property${l.building ? `, ${esc(l.building.name)} and all` : ''}.`)); }
   else G.world.lotsSold++;
   out(p, C('G', `Mayor Briggs stamps the deed with gusto. Lot ${l.n}, ${M.addrOf(l.id)}, is yours.`) + ` ${$$(price)}`);
-  out(p, `Mayor Briggs says, "We're keeping land cheap to encourage growth. Build something people need!"${useLoan ? ' And congratulations on your first mortgage.' : ''}`);
+  out(p, `Mayor Briggs says, "Land's only going up from here. Build something people need!"${useLoan ? ' And congratulations on the mortgage. Pay the bank on time and it\'ll lend you more.' : ''}`);
   out(p, C('d', `Property tax is ${(D.LOT_TAX_DAY * 100).toFixed(1)}% of what the property is worth, per day (${money(P.taxPerDay(l))} now; more once you build on it, and as land prices rise). It goes to the town. Go look at it: goto lot ${l.n}. Then blueprints.`));
   W.townLog(`${p.display} bought lot ${l.n} on ${M.STREETS[l.street].n}.`);
   news(`${esc(p.display)} bought lot ${l.n}, ${M.addrOf(l.id)}. Land prices just went up again.`);
@@ -611,7 +612,7 @@ function npcLine(p, id) {
     case 'pete':
       return R.perk(st, 'pete', R.FRIEND) && Math.random() < .7 ? peteSharpTip() : pick([...PETE_TIPS, ...require('./chat').TIPS]);
     case 'hattie':
-      return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots start at just ${money(W.cheapestLot())}. We're keeping land cheap to encourage growth. Build something, and people will come.`,
+      return pick([`Welcome to Bootstrap! Population ${W.population()}. Lots start at ${money(W.cheapestLot())}, and they only go up. Most folks take a mortgage at the bank next door: twenty percent down.`,
         'Short on cash? Bootstrap Savings & Loan, right next door, will write you a mortgage. Twenty percent down.',
         `The treasury has ${money(G.world.treasury)}. Someday that pays for a school. And a stoplight that actually changes.`,
         'Every lot you buy funds this town. Every building you put up brings us closer to a real main street again.',
