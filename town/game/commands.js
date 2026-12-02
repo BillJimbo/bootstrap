@@ -451,13 +451,19 @@ function cmdBuyLot(p, w) {
   W.townLog(`${p.display} bought lot ${l.n} on ${M.STREETS[l.street].n}.`);
   news(`${esc(p.display)} bought lot ${l.n}, ${M.addrOf(l.id)}. Land prices just went up again.`);
 }
+// Where a zoned blueprint can go: a street's name when all of it is zoned, or the exact blocks ("Highway 9, mile 6") when only some are.
+function zoneNames(B) {
+  const byStreet = {};
+  for (const z of B.zone) (byStreet[M.STREETS[z].st] = byStreet[M.STREETS[z].st] || []).push(z);
+  return Object.entries(byStreet).flatMap(([st, ks]) => Object.values(M.STREETS).filter(S => S.st === st).length === ks.length ? [M.STREETS[ks[0]].n] : ks.map(k => M.blockName(k)));
+}
 function cmdBlueprints(p) {
   const st = p.st;
   out(p, C('C', 'Blueprints') + C('d', '   (stand on your empty lot and type build <blueprint>)'.replace('<blueprint>', '&lt;blueprint&gt;')));
   const lv = G.world.level || 0;
   for (const [k, B] of Object.entries(D.BLUEPRINTS)) {
     if ((B.lvl || 0) > lv + 1) continue; // only show what's unlocked, plus the next level's
-    const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${[...new Set(B.zone.map(z => M.STREETS[z].n))].join(', ')}]`) : '';
+    const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${zoneNames(B).join(', ')}]`) : '';
     const what = B.kind === 'home' ? `${B.rooms} room${B.rooms > 1 ? 's' : ''}${B.rent > 1 ? `, tenants pay up to ${Math.round((B.rent - 1) * 100)}% more` : B.rent < 1 ? `, tenants pay ${Math.round((1 - B.rent) * 100)}% less` : ''}${B.family ? ', families' : ''}` : B.cat === 'industry' ? `industry, ${B.slots} workers, sells out of town` : `${B.cat}, ${B.slots} staff`;
     const mats = Object.entries(B.mat).map(([g, n]) => C((st.inv[g] || 0) >= n ? 'G' : 'w', `${n} ${g}`) + C('d', ` (${st.inv[g] || 0})`)).join(', ');
     const req = Object.entries(B.req).map(([s, v]) => C(P.lvl(st, s) >= v ? 'G' : 'R', `${s} ${v}`)).join(', ');
@@ -476,7 +482,7 @@ function cmdBuild(p, args) {
   if (!k) { out(p, `There's no blueprint called "${esc(args)}". (blueprints)`); return; }
   const B = D.BLUEPRINTS[k];
   if ((B.lvl || 0) > (G.world.level || 0)) { out(p, C('y', `Mayor Briggs won't permit a ${B.n.toLowerCase()} until Bootstrap is a ${W.levelName(B.lvl)}. (town shows how close it is)`)); return; }
-  if (B.zone && !B.zone.includes(l.street)) { const ns = [...new Set(B.zone.map(z => M.STREETS[z].n))]; out(p, C('y', `A ${B.n.toLowerCase()} can only go on ${ns.slice(0, -1).join(', ')}${ns.length > 1 ? ' or ' : ''}${ns[ns.length - 1]}.${B.zone.some(z => M.STREETS[z].area === 'county') ? ' (map county)' : ''}`)); return; }
+  if (B.zone && !B.zone.includes(l.street)) { const ns = zoneNames(B); out(p, C('y', `A ${B.n.toLowerCase()} can only go on ${ns.slice(0, -1).join(', ')}${ns.length > 1 ? ' or ' : ''}${ns[ns.length - 1]}.${B.zone.some(z => M.STREETS[z].area === 'county') ? ' (map county)' : ''}`)); return; }
   for (const [s, v] of Object.entries(B.req)) if (P.lvl(st, s) < v) { out(p, C('y', `A ${B.n.toLowerCase()} needs ${s} ${v}. Build something smaller first.`)); return; }
   const short = Object.entries(B.mat).filter(([g, n]) => (st.inv[g] || 0) < n);
   if (short.length) { out(p, C('y', `You're short on materials: ${short.map(([g, n]) => `${n - (st.inv[g] || 0)} more ${g}`).join(', ')}. (Finch's General Store, or chop lumber at the creek)`)); return; }

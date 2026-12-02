@@ -132,7 +132,7 @@ const BLUEPRINTS = {
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
   market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 280, nails: 24, glass: 16 }, work: 240, req: { construction: 4 },
     d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
-  sawmill: { n: 'Sawmill', kind: 'business', supply: 'lumber', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
+  sawmill: { n: 'Sawmill', kind: 'business', supply: 'lumber', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9a', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
     d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },
   apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, comfort: 5, rent: 1.1, lvl: 2, mat: { lumber: 520, nails: 48, shingles: 40, glass: 32 }, work: 450, req: { construction: 7 },
     d: 'Three stories of apartments with a laundry room in the basement and bikes on every balcony.' },
