@@ -111,7 +111,7 @@ function scene(p) {
   let info = null; try { info = room(p); } catch (e) { console.error('[3d] room', e); }
   const dlg = p.dlg && p.dlg.room === st.room ? { who: p.dlg.who || (Object.values(D.NPCS).filter(n => n.room === st.room).length === 1 ? Object.values(D.NPCS).find(n => n.room === st.room).n : null), opts: p.dlg.opts.map(o => String(o[0])) } : null;
   const P = require('./player');
-  return { here: info, dlg, worn: { ...st.worn }, driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
+  return { here: info, dlg, worn: { ...st.worn }, driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, parked: !!st.parked, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
 }
 
 // Called after every command and every tick: send the scene if anything in it changed (travel time aside).

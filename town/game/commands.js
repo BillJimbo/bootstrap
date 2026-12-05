@@ -100,7 +100,7 @@ function startTravel(p, to) {
   p.dirty = true;
   const hwy = [st.room, ...path].some((r, i, a) => i && M.crossArea(a[i - 1], r));
   const drives = [st.room, ...path].some((r, i, a) => i && M.isStreet(a[i - 1]) && M.isStreet(r) && P.canDrive(st, a[i - 1], r));
-  out(p, `${drives ? 'You climb into your pickup and drive' : 'You set off on foot'} toward ${C('w', rn(to))}: about ${fmtT(total)}.${st.pickup && !drives ? C('y', ' Your pickup is out of gas.') + C('d', ' (fill up at Sal\'s)') : hwy && !st.pickup ? C('d', ' (It\'s a long walk up Highway 9. Sal sells a used pickup.)') : ''} ${C('d', '(stop halts you)')}`);
+  out(p, `${drives ? 'You climb into your pickup and drive' : 'You set off on foot'} toward ${C('w', rn(to))}: about ${fmtT(total)}.${st.pickup && !drives && st.parked ? C('d', ' (your pickup is parked: drive on)') : st.pickup && !drives ? C('y', ' Your pickup is out of gas.') + C('d', ' (fill up at Sal\'s)') : hwy && !st.pickup ? C('d', ' (It\'s a long walk up Highway 9. Sal sells a used pickup.)') : ''} ${C('d', '(stop halts you)')}`);
 }
 function move(p, d) {
   const nb = M.neighbors(M.streetOf(p.st.room))[d];
@@ -276,6 +276,17 @@ function cmdFill(p, gauge) {
   const cost = Math.round(gal * P.GAS_PRICE * 100) / 100;
   st.cash -= cost; st.gas = Math.round((g + gal) * 1000) / 1000; p.dirty = true;
   out(p, `${gal < need ? 'Sal pumps what you can pay for' : 'Sal fills your tank'}: ${gal.toFixed(1)} gallons for ${$$(cost)}. ${C('d', `(${(st.gas).toFixed(1)} of ${P.TANK} gallons, about ${Math.floor(st.gas / P.GAL_BLOCK)} blocks of driving)`)}`);
+}
+// drive on / drive off: use the pickup for trips, or leave it parked and walk. drive alone flips it.
+function cmdDrive(p, args) {
+  const st = p.st, w = String(args || '').trim().toLowerCase();
+  if (!st.pickup) { out(p, `You don't have a pickup. ${C('d', 'Sal sells a used one at Sal\'s Gas & Garage on Route 9.')}`); return; }
+  const on = /^(on|yes|start)$/.test(w) ? true : /^(off|no|stop|park)$/.test(w) ? false : !!st.parked;
+  if (w && !/^(on|yes|start|off|no|stop|park)$/.test(w)) { out(p, lt('drive on or drive off (drive alone switches it)')); return; }
+  st.parked = !on; p.dirty = true;
+  if (on) out(p, `You'll drive your pickup from now on: ${fmtT(M.DRIVE_BLOCK)} a block, ${fmtT(M.PICKUP_LEG)} up Highway 9.${(st.gas || 0) < P.GAL_BLOCK ? C('y', ' The tank\'s empty, though.') + C('d', ' (fill up at Sal\'s)') : C('d', ` (${(st.gas || 0).toFixed(1)} gallons in the tank)`)}`);
+  else out(p, `You leave the pickup parked and walk everywhere: ${fmtT(D.WALK)} a block, and it saves gas. ${C('d', '(drive on to use it again)')}`);
+  if (st.travel) out(p, C('d', 'That starts with your next block.'));
 }
 function buyPickup(p) {
   const st = p.st;
@@ -690,7 +701,7 @@ function cmdStats(p) {
   out(p, C('C', esc(p.display)) + C('d', `   in Bootstrap for ${fmtT(now() - st.born)}`));
   out(p, `  Cash        ${$$(st.cash)}     Net worth ${$$(P.netWorth(p))}${st.taxOwed > .01 ? C('R', `     Taxes owed ${money(st.taxOwed)}`) : ''}`);
   out(p, `  Home        ${home ? C('w', rn(home.id)) : st.motel ? 'Route 9 Motel, room 4 ' + C('R', `($${R.motelRate(st)}/day)`) : C('d', 'nowhere (Willow Creek is free)')}`);
-  out(p, `  Location    ${C('w', rn(st.room))}${M.areaOf(st.room) === 'county' ? C('d', ' (Pine County)') : ''}     Doing: ${C('w', st.travel ? (P.drivingNow(st) ? 'driving' : 'walking') : st.act ? D.JOBS[st.act].ing : 'nothing')}${st.pickup ? C('d', `     Vehicle: Sal's old pickup (${(st.gas || 0).toFixed(1)} of ${P.TANK} gallons of gas)`) : ''}`);
+  out(p, `  Location    ${C('w', rn(st.room))}${M.areaOf(st.room) === 'county' ? C('d', ' (Pine County)') : ''}     Doing: ${C('w', st.travel ? (P.drivingNow(st) ? 'driving' : 'walking') : st.act ? D.JOBS[st.act].ing : 'nothing')}${st.pickup ? C('d', `     Vehicle: Sal's old pickup (${(st.gas || 0).toFixed(1)} of ${P.TANK} gallons of gas${st.parked ? '; parked, you\'re walking: drive on' : ''})`) : ''}`);
   out(p, `  Clean       ${P.isClean(st) ? C('G', `yes, for ${fmtT(st.clean - now())}`) : C('d', 'no')}`);
   { const pk = PT.perkLines(st); if (pk.length) out(p, `  Feeling     ${pk.join('; ')}`); }
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
@@ -755,7 +766,7 @@ function cmdHelp(p, args) {
   out(p, C('Y', '=== Bootstrap: ' + HELP_TOPICS[topic].toLowerCase() + ' ==='));
   head('Getting around');
   L('look (l)', 'describe where you are'); L('look <thing>', 'look closer at something or someone'); L('n s e w', 'walk along the streets');
-  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('street [name]', 'a close-up of the block you\'re on, drawn building by building (street main: the whole street)'); L('buy pickup', 'at Sal\'s: drive everywhere, 5 seconds a block instead of 10, and Pine County in 20 seconds instead of 2 minutes'); L('fill up / gauge', 'gas for your pickup at Sal\'s ($2.50 a gallon), or check how much is left');
+  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('street [name]', 'a close-up of the block you\'re on, drawn building by building (street main: the whole street)'); L('buy pickup', 'at Sal\'s: drive everywhere, 5 seconds a block instead of 10, and Pine County in 20 seconds instead of 2 minutes'); L('fill up / gauge', 'gas for your pickup at Sal\'s ($2.50 a gallon), or check how much is left'); L('drive on / drive off', 'use the pickup for trips, or leave it parked and walk (park works too)');
   head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('menu / buy <item>', 'what a player\'s café, bar, shop or theater sells'); L('eat / drink', 'a meal (well fed: +10% pay for 4h) or a drink or show (relaxed: +10% XP)'); L('buy a round', 'drinks for everyone in the room, the staff and the regulars'); L('tip <name> <$>', 'tip whoever\'s working'); L('forage', 'look for wildflowers, berries and old finds at the creek');
@@ -791,7 +802,7 @@ function cmdHelp(p, args) {
 }
 
 // ---------- the command line ----------
-const VERBS = ['look', 'help', 'map', 'street', 'fill', 'gauge', 'refuel', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
+const VERBS = ['look', 'help', 'map', 'street', 'fill', 'gauge', 'refuel', 'drive', 'park', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
@@ -881,6 +892,8 @@ function run(p, line) {
     case 'work': return startJob(p, 'work');
     case 'buy': case 'purchase': return cmdBuy(p, args);
     case 'fill': case 'fillup': case 'refuel': case 'refill': return cmdFill(p);
+    case 'drive': case 'driving': case 'truck': case 'pickup': return cmdDrive(p, args);
+    case 'park': return cmdDrive(p, 'off');
     case 'gauge': case 'tank': case 'fuel': return cmdFill(p, true); // (gas on its own is the pumping-gas job at Sal's)
     case 'sell': if (require('./trade').sell(p, args)) return; return cmdSell(p, args);
     case 'rent': return /lot|house|cabin/i.test(args) ? out(p, 'Renting player buildings comes soon. For now: rent room at the motel.') : cmdRentRoom(p);

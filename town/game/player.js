@@ -245,7 +245,8 @@ function completeBuilding(p, l) {
 // With an empty tank you walk. A full tank (about $25) is roughly 500 blocks around town.
 const TANK = 10, GAS_PRICE = 2.5, GAL_BLOCK = .02, GAL_HWY = .3;
 const gasFor = (from, to) => M.crossArea(from, to) ? GAL_HWY : GAL_BLOCK;
-const canDrive = (st, from, to) => !!(st && st.pickup && (st.gas || 0) >= gasFor(from, to) - 1e-9);
+// st.parked: the owner switched the pickup off (drive off) and walks everywhere until they switch it back on.
+const canDrive = (st, from, to) => !!(st && st.pickup && !st.parked && (st.gas || 0) >= gasFor(from, to) - 1e-9);
 // Is this player driving the step they're on right now?
 const drivingNow = st => { const tr = st.travel, next = tr && tr.path[tr.i]; return !!(next && M.isStreet(st.room) && M.isStreet(next) && canDrive(st, st.room, next)); };
 function burnGas(p, gal) {
