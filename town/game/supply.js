@@ -20,6 +20,7 @@ const SUPPLY = {
   logs:        { unit: 'log', value: 16, local: 3, phone: 5, what: 'logs to mill' },
   trout:       { unit: 'fish', value: 30, local: 0, phone: 9, what: 'fish to can' },
 };
+const SHIP_KEEP = 100; // a logging camp keeps this many logs on its pile for town buyers before shipping the rest out of state
 const DELIVERY = 2 * 3600, LOCAL_DELIVERY = 1800, START_STOCK = 30, MAX_ORDER = 1000, MAX_OUTPUT = 600;
 const H = () => require('./people');
 const supplyOf = l => l && l.building && D.BLUEPRINTS[l.building.bp].supply || null;
@@ -51,9 +52,15 @@ function buyFrom(src, n, buyerName) {
 function produce(dt) {
   for (const l of H().allBuildings().filter(isProducer)) {
     const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp], crew = H().staffWeight(l) / bp.weight;
-    if (crew <= 0 || (b.out || 0) >= MAX_OUTPUT) continue;
-    let made = Math.min(crew * bp.rate * dt / 3600, MAX_OUTPUT - (b.out || 0));
+    if (crew <= 0 || (!bp.ship && (b.out || 0) >= MAX_OUTPUT)) continue; // (a camp that ships never fills up)
+    let made = bp.ship ? crew * bp.rate * dt / 3600 : Math.min(crew * bp.rate * dt / 3600, MAX_OUTPUT - (b.out || 0));
     if (bp.supply) { made = Math.min(made, b.stock / bp.per); b.stock -= made * bp.per; if (b.stock <= 1e-6) { b.stock = 0; if (!b.outNote && made <= 0) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + bp.supply + '.')} It can't make ${bp.makes} until you restock.`); } } }
+    if (bp.ship) { // out-of-state buyers: what the crew cuts past SHIP_KEEP on the pile goes on a truck at bp.ship each
+      const keep = Math.max(0, Math.min(made, SHIP_KEEP - (b.out || 0))), ship = made - keep;
+      b.out = (b.out || 0) + keep;
+      if (ship > 0) { const rev = ship * bp.ship, o = G.players.get(b.owner); b.day.rev += rev; b.shipped = (b.shipped || 0) + ship; if (o) { o.st.cash += rev; o.st.stats.sales = (o.st.stats.sales || 0) + rev; o.dirty = true; } }
+      continue;
+    }
     b.out = (b.out || 0) + made;
   }
 }
@@ -144,7 +151,7 @@ function hereBiz(p) {
 function producerLine(l) {
   const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp];
   const uses = !bp.supply ? '' : bp.per < 1 ? `one ${SUPPLY[bp.supply].unit} makes ${Math.round(1 / bp.per)} ${SUPPLY[bp.makes].unit}s` : `uses ${bp.per === 1 ? 'one' : bp.per} ${SUPPLY[bp.supply].unit} of ${bp.supply} per ${SUPPLY[bp.makes].unit}`;
-  return `${C('w', esc(b.name))} ${bp.cat === 'industry' ? 'saws' : 'makes'} ${bp.makes}: ${C((b.out || 0) >= 1 ? 'G' : 'y', qty(b.out || 0, bp.makes))} ready to sell at ${C('Y', money(priceOf(l)))} each${bp.supply ? C('d', `; ${uses} (${qty(b.stock, bp.supply)} on hand)`) : ''}${bp.cat === 'industry' ? C('d', `; past ${MILL_KEEP} in the yard, boards ship out of state`) : ''}`;
+  return `${C('w', esc(b.name))} ${bp.cat === 'industry' ? 'saws' : 'makes'} ${bp.makes}: ${C((b.out || 0) >= 1 ? 'G' : 'y', qty(b.out || 0, bp.makes))} ready to sell at ${C('Y', money(priceOf(l)))} each${bp.supply ? C('d', `; ${uses} (${qty(b.stock, bp.supply)} on hand)`) : ''}${bp.cat === 'industry' ? C('d', `; past ${MILL_KEEP} in the yard, boards ship out of state`) : ''}${bp.ship ? C('d', `; past ${SHIP_KEEP} on the pile, what the crew cuts ships out of state at ${money(bp.ship)} each`) : ''}`;
 }
 function cmdStock(p) {
   const pl = M.lot(p.st.room);
@@ -260,4 +267,4 @@ function unload(p, l) {
 // restock is just another name for stock now.
 const cmdRestock = p => cmdStock(p);
 
-module.exports = { MILL_KEEP, millStep, cmdYardBuy, cmdDeposit, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };
+module.exports = { SHIP_KEEP, MILL_KEEP, millStep, cmdYardBuy, cmdDeposit, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };

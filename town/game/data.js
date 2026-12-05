@@ -149,8 +149,9 @@ const BLUEPRINTS = {
   brewery: { n: 'Brewery', kind: 'business', cat: 'producer', makes: 'beer', supply: 'groceries', per: .25, rate: 4, price: 13, slots: 3, weight: 1, lvl: 1, mat: { lumber: 240, nails: 20, glass: 12 }, work: 200, req: { construction: 4 },
     d: 'Copper kettles, oak barrels and the warm smell of malt. The first beer brewed in Bootstrap since Prohibition.' },
   // Pine County only: fells timber and bucks it into logs. Needs no input; sawmills buy its logs,
-  // and the owner can take logs to build with or saw into boards.
-  loggingcamp: { n: 'Logging Camp', kind: 'business', cat: 'producer', makes: 'logs', rate: 12, price: 4, slots: 4, weight: 1, zone: ['logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { logs: 80, nails: 8 }, work: 80, req: { construction: 2 },
+  // and the owner can take logs to build with or saw into boards. ship: what a log fetches out of state once the pile
+  // holds SHIP_KEEP (supply.js), so a camp with no local buyer still covers a normal wage.
+  loggingcamp: { n: 'Logging Camp', kind: 'business', cat: 'producer', makes: 'logs', rate: 12, price: 4, ship: 2.5, slots: 4, weight: 1, zone: ['logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { logs: 80, nails: 8 }, work: 80, req: { construction: 2 },
     d: 'A skid road, a bunkhouse trailer, two chainsaws and a log deck stacked with fresh-cut fir.' },
   // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
