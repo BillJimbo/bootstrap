@@ -396,7 +396,7 @@ const T3=(()=>{
   const hashN=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h;};
   function spotFor(e){ // where to stand someone whose browser isn't reporting a position
     const h=hashN(e.n);
-    if(sc.inside&&e.a){const j=inters.find(q=>q.key==='j:'+e.a);if(j)return[j.x+((h%3)-1)*1.4,j.z+.8,$view.dataset.out==='1'?0:Math.atan2(j.x,j.z)];}
+    if(sc.inside&&e.a){const j=inters.find(q=>q.key==='j:'+e.a);if(j)return[j.x+((h%3)-1)*1.4,j.z+.8,j.face!=null?j.face:$view.dataset.out==='1'?0:Math.atan2(j.x,j.z)];}
     if(sc.inside){const sp=[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]][h%9];return[sp[0],sp[1]];}
     const b=blocks[e.room];if(!b)return null;const[cx,cz]=center(b);
     if(e.to&&blocks[e.to]){const[tx,tz]=center(blocks[e.to]);return[cx+(tx-cx)*e.f,cz+(tz-cz)*e.f,Math.atan2(-(tx-cx),-(tz-cz))];}
@@ -452,7 +452,7 @@ const T3=(()=>{
   const OUTDOOR=new Set(['creek','forsale','sold','site','farm','loggingcamp','yard','lot']);
   // floor, walls and what fills the room, by kind of place
   const STY={
-    diner:{f:0xe8e8e8,w:0xa83232,deco:'booths',l:'Rosie\'s counter'},store:{f:0x8a6a45,w:0xc8b48a,deco:'shelves',l:'Mabel\'s counter'},sals:{f:0x6e6e6e,w:0xd8d0c0,deco:'garage',l:'Sal\'s counter'},
+    diner:{f:0xe8e8e8,w:0xa83232,deco:'booths',l:'Rosie\'s counter'},store:{f:0x8a6a45,w:0xc8b48a,deco:'shelves',l:'Mabel\'s counter'},sals:{f:0x6a8a4e,w:0,out:1,deco:'sals',l:'Register'},
     bank:{f:0xe8e4da,w:0xcfc8b8,deco:'teller',l:'Teller window'},townhall:{f:0x6b4a2a,w:0xe8dcc0,deco:'hall',l:'Clerk\'s desk'},motel:{f:0x4f6262,w:0xd8b98a,deco:'lobby',l:'Front desk'},
     food:{f:0xd8cbb0,w:0xe8d8b8,deco:'tables',l:'Menu board'},bar:{f:0x3a2a20,w:0x5a2a22,deco:'bar',l:'Menu board'},theater:{f:0x3a1a3a,w:0x4a2a5a,deco:'screen',l:'Ticket stand'},goods:{f:0xb8a888,w:0xd0c8b8,deco:'shelves',l:'Menu board'},
     home:{f:0x8a6a45,w:0xe0d0b0,deco:'home',l:'Your place'},work:{f:0x777777,w:0x9a9a9a,deco:'machines',l:'Office'},out:{f:0x6a8a4e,w:0,deco:'',l:'Lot sign'},creek:{f:0x6a8a4e,w:0,deco:'creek',l:'Campsite'},
@@ -476,6 +476,46 @@ const T3=(()=>{
   const hashCol=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return new THREE.Color().setHSL((h%360)/360,.55,.55).getHex();};
   const money2=n=>'$'+(Math.round(n*100)/100).toFixed(2).replace(/\.00$/,'');
   function addInter(g,key,x,z,title,sub,acts,obj,r){if(!acts||!acts.length)return;inters.push({key,x,z,title,sub,acts,obj,r:r||2.6});if(obj)obj.traverse(m=>{m.userData.key=key;});}
+  // ---- custom interiors: a place can draw its own props and say where its people, goods, jobs and desk go.
+  // Each returns {counter:[[x,z,face]..], items:{name:[x,z,ry]}, slots:[[x,z,ry]..], jobs:{name:[x,z,face]}, things:{name:[x,z]}, desk:[x,z]}.
+  // face is a yaw: 0 looks toward -z (the back), Math.PI toward the door, -Math.PI/2 toward +x.
+  function car(g,x,y,z,ry,c){ // a plain little sedan, nose toward -z before turning
+    const o=new THREE.Group();box(o,2.3,.9,4.6,c,0,.45,0);box(o,2.1,.8,2.4,c,0,1.35,.3);box(o,2,.6,.06,0x99bbcc,0,1.45,-.92);box(o,2,.6,.06,0x99bbcc,0,1.45,1.52);
+    for(const[wx,wz]of[[-1.15,-1.5],[1.15,-1.5],[-1.15,1.5],[1.15,1.5]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.35,12),mat(0x1a1a1a));w.rotation.z=Math.PI/2;w.position.set(wx,.48,wz);o.add(w);}
+    box(o,.45,.25,.06,0xffffcc,-.7,.6,-2.32,true);box(o,.45,.25,.06,0xffffcc,.7,.6,-2.32,true);box(o,.45,.2,.06,0xcc2222,-.7,.65,2.32,true);box(o,.45,.2,.06,0xcc2222,.7,.65,2.32,true);
+    o.position.set(x,y,z);o.rotation.y=ry;g.add(o);return o;
+  }
+  const SCENES={
+    // Sal's Gas & Garage: a cinderblock shop with the register, two pumps under a canopy with a customer's car,
+    // a one-bay garage with a car up on the lift, and the used pickup for sale out by the road.
+    sals(g){
+      box(g,40,.02,27,0x4a4a4c,0,0,-3); // the asphalt lot
+      for(const[x,z]of[[3,4],[-4,-1],[12,6],[9,-5]])box(g,1.4,.01,1,0x2c2c2e,x,.02,z); // oil stains
+      // the shop: back left, open counter window facing the lot
+      const shop=new THREE.Group();box(shop,10,4.4,.3,0xd8d0c0,0,0,-4);box(shop,.3,4.4,8,0xd8d0c0,-5,0,0);box(shop,.3,4.4,8,0xd8d0c0,5,0,0);
+      box(shop,10.6,.35,8.6,0x8a2a22,0,4.4,0);box(shop,3.5,4.4,.3,0xd8d0c0,-3.25,0,4);box(shop,3.5,4.4,.3,0xd8d0c0,3.25,0,4);box(shop,3,1.6,.3,0xd8d0c0,0,2.8,4);
+      box(shop,3,1.1,.8,0x9a7650,0,0,3.6);box(shop,.7,.5,.5,0x333333,-.8,1.1,3.6);box(shop,.5,.6,.4,0x553322,.9,1.1,3.6); // counter, register, radio
+      for(let i=0;i<3;i++)box(shop,.4,2.6,2.4,0x6b4a2a,-4.5,0,-2+i*.1);for(let i=0;i<8;i++)box(shop,.3,.4,.3,[0xd8a020,0x2a6a2a,0xb03030][i%3],-4.2,.6+Math.floor(i/4)*1,-2.6+(i%4)*.55); // oil shelf
+      shop.position.set(-12,0,-12);g.add(shop);
+      const sg=label([["SAL'S GAS & REPAIRS",'#ffdd55'],['NO CREDIT','#ffffff']],7);sg.position.set(-12,6,-7.6);g.add(sg);
+      // the canopy and two pumps, a customer's car at the pump
+      for(const[x,z]of[[1,-4],[13,-4],[1,6],[13,6]])box(g,.5,5.6,.5,0xdddddd,x,0,z);box(g,13,.6,11,0xffffff,7,5.6,1);box(g,13.2,.35,11.2,0xc0392b,7,5.5,1);
+      for(const x of[3.6,10.4]){box(g,1.4,.3,3.2,0xbbbbbb,x,0,1);box(g,1,2.2,.8,0xc0392b,x,.3,.4);box(g,.9,.5,.82,0xf2f2f2,x,1.9,.4);box(g,.15,.9,.15,0x222222,x+.55,1,.8);const hs=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.6,6),mat(0x111111));hs.position.set(x+.6,1.1,1.4);hs.rotation.x=.5;g.add(hs);}
+      car(g,7,0,1.5,0,0x2e6fb0);
+      // the garage: back right, open front, a car up on the lift
+      box(g,14,5.6,.3,0xcfc6b2,11,0,-16);box(g,.3,5.6,9,0xcfc6b2,4,0,-11.5);box(g,.3,5.6,9,0xcfc6b2,18,0,-11.5);box(g,14.6,.4,9.6,0x6a6a6a,11,5.6,-11.5);box(g,14,1.2,.3,0xcfc6b2,11,4.4,-7);
+      const gs=label([['GARAGE','#ffffff']],5);gs.position.set(11,6.6,-7);g.add(gs);
+      box(g,.35,2.4,.35,0xd8a020,8.6,0,-11.5);box(g,.35,2.4,.35,0xd8a020,13.4,0,-11.5);box(g,5.4,.25,1.4,0x444444,11,2.4,-11.5);car(g,11,2.65,-11.5,Math.PI/2,0x8a3030);
+      box(g,1.6,1.4,.8,0xc0392b,16.6,0,-14.8);box(g,1.6,.25,.8,0xa02a20,16.6,1.4,-14.8); // toolbox
+      for(let i=0;i<4;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.35,14),mat(0x1a1a1a));t.position.set(5.3,.18+i*.36,-14.6);g.add(t);} // tires
+      box(g,4,1.1,1,0x6b4a2a,11,0,-15.2);box(g,.5,.5,.4,0x9aa0a6,10,1.1,-15.2); // workbench and vise
+      // the price sign by the road, an air pump, a trash can
+      box(g,.3,6,.3,0x777777,17,0,6);box(g,3.2,2,.2,0xffffff,17,5.2,6);const ps=label([['GAS','#c0392b'],['$2.50','#111111']],3.2);ps.position.set(17,6.2,6.12);g.add(ps);
+      box(g,.6,1.4,.6,0xc0392b,15,0,-5.5);cyl(g,.45,1.1,0x3a5a3a,-6,0,-6);
+      return {counter:[[-12,-9.6,0]],items:{'used pickup':[-11,3,.5]},slots:[[-17.5,-5.5,Math.PI/2],[-17.5,-2.5,Math.PI/2],[-17.5,.5,Math.PI/2]],
+        jobs:{pumpgas:[5,2.6,-Math.PI/2],wrench:[11,-8.9,0]},things:{pumps:[10.4,4],radio:[-11,-6.3]},desk:[-7.4,-6.6]};
+    },
+  };
   function buildInterior(s){
     if(inside){scene.remove(inside);dispose(inside);}
     inside=new THREE.Group();inters=[];
@@ -488,6 +528,7 @@ const T3=(()=>{
       box(g,3,.05,1.4,0x553322,0,0,RD-.6); // the doormat (no frame overhead: it would block the camera)
     }else{for(let i=0;i<30;i++){const a=i*2.4,rr=22+(i*7)%18;tree(g,Math.cos(a)*rr,Math.sin(a)*rr-6,.8+(i%3)*.2);}box(g,3,.05,6,0x8a7458,0,0,RD-1);}
     const exit=label([[outd?'↓ to the street':'EXIT','#ffffff']],outd?4:3);exit.position.set(outd?0:2.6,.7,RD-.4);g.add(exit);
+    const L=SCENES[st.id]?SCENES[st.id](g,h):null; // a custom layout for this place, if it has one
     // decoration by kind
     const D=st.deco;
     if(D==='booths'||D==='tables')for(const[x,z]of[[-6,1],[6,1],[-6,5],[6,5]]){box(g,2.4,1.1,2.4,D==='booths'?0xcccccc:0x8a5a32,x,0,z);if(D==='booths'){box(g,2.6,1.6,.7,0xb02a2a,x,0,z-1.7);box(g,2.6,1.6,.7,0xb02a2a,x,0,z+1.7);}}
@@ -530,7 +571,7 @@ const T3=(()=>{
     const counterFolk=h.people.filter(x=>x.role==='counter'),guests=h.people.filter(x=>x.role!=='counter');
     const counter=!outd&&(counterFolk.length||h.items.length||st.id==='bank');
     if(counter)box(g,15,1.15,1.4,D==='bar'?0x4a2a1a:0x9a7650,0,0,-5);
-    counterFolk.forEach((x,i)=>{const fx=(i-(counterFolk.length-1)/2)*4,f=figure(g,x.who==='npc'?0xc8a040:0x3aa0a0,fx,counter?-7:-3,0);const lb=label([[x.name,'#ffff66']],5);lb.position.set(fx,3.8,counter?-7:-3);g.add(lb);addInter(g,'p:'+x.name,fx,counter?-7:-3,x.name,x.who==='npc'?'':'works here',x.acts,f,counter?3.9:2.6);});
+    counterFolk.forEach((x,i)=>{const fx=(i-(counterFolk.length-1)/2)*4,cp=L&&L.counter?L.counter[i%L.counter.length]:[fx,counter?-7:-3,0],f=figure(g,x.who==='npc'?0xc8a040:0x3aa0a0,cp[0],cp[1],cp[2]);const lb=label([[x.name,'#ffff66']],5);lb.position.set(cp[0],3.8,cp[1]);g.add(lb);addInter(g,'p:'+x.name,cp[0],cp[1],x.name,x.who==='npc'?'':'works here',x.acts,f,counter||L?3.9:2.6);});
     const spots=[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]];
     guests.forEach((x,i)=>{const[sx,sz]=spots[i%spots.length],f=figure(g,x.who==='player'?0x3a9a3a:x.who==='npc'?0xc8a040:0x3a8aa0,sx,sz,Math.PI);const lb=label([[x.name,x.who==='player'?'#66ff66':'#ffffff']],5);lb.position.set(sx,3.8,sz);g.add(lb);addInter(g,'p:'+x.name,sx,sz,x.name,x.who==='player'?'player':'',x.acts,f);});
     // things for sale: along the left wall, then the right wall, then on tables in the middle
@@ -538,8 +579,8 @@ const T3=(()=>{
     if(outd)for(let i=0;i<slots.length;i++)slots[i]=[-9+(i%7)*3,-4+Math.floor(i/7)*4,0];
     let si=0;
     h.items.forEach(it=>{
-      if(it.model==='pickup'){const t=makeTruck();t.position.set(-8,0,2);g.add(t);const lb=label([['used pickup','#ffffff'],[it.note==='yours'?'yours':'$2,500','#ffff66']],5);lb.position.set(-8,4.4,2);g.add(lb);addInter(g,'i:'+it.name,-8,2,'Used pickup',it.note,it.acts.length?it.acts:[['Look','look pickup']],t,4.5);return;}
-      const[x,z,ry]=slots[si++%slots.length],o=new THREE.Group();
+      if(it.model==='pickup'){const[px,pz,pr]=L&&L.items&&L.items['used pickup']||[-8,2,0],t=makeTruck();t.position.set(px,0,pz);t.rotation.y=pr;g.add(t);if(!it.have){box(g,.1,.9,1.4,0xffffff,px+1.35*Math.cos(pr),1.6,pz-1.35*Math.sin(pr));}const lb=label([['used pickup','#ffffff'],[it.have?'yours':'FOR SALE  $2,500','#ffff66']],5);lb.position.set(px,4.4,pz);g.add(lb);addInter(g,'i:'+it.name,px,pz,'Used pickup',it.note,it.acts.length?it.acts:[['Look','look pickup']],t,4.5);return;}
+      const sl=L&&L.slots||slots,[x,z,ry]=sl[si++%sl.length],o=new THREE.Group();
       box(o,1.6,.9,1.2,0x6b4a2a);
       if(it.model&&MODELS[it.model]){const mg=new THREE.Group();MODELS[it.model](mg,{});mg.scale.set(.16,.16,.16);mg.position.y=.9;o.add(mg);}
       else if(it.sec==='clothes'){cyl(o,.35,1.4,hashCol(it.name),0,.9,0);}
@@ -549,13 +590,13 @@ const T3=(()=>{
       addInter(g,'i:'+it.name,x,z,it.name,[(it.price?money2(it.price):''),it.note,it.have?`you have ${it.have}`:''].filter(Boolean).join(' · '),it.acts,o,2.2);
     });
     // jobs: glowing spots along the right wall's front, or in the open outdoors
-    h.jobs.forEach((j,i)=>{const x=outd?-6+i*6:RW-3,z=outd?3:5+(i%2)*2.5-Math.floor(i/2)*0,o=new THREE.Group();
+    h.jobs.forEach((j,i)=>{const jp=L&&L.jobs&&L.jobs[j.name],x=jp?jp[0]:outd?-6+i*6:RW-3,z=jp?jp[1]:outd?3:5+(i%2)*2.5-Math.floor(i/2)*0,o=new THREE.Group();
       const ring=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.08,24),mat(j.on?0x66ff66:0xaa44ff,true));ring.position.y=.05;o.add(ring);o.position.set(x,0,z);g.add(o);
       const lb=label([[(j.on?'▶ ':'')+j.name,j.on?'#66ff66':'#ff88ff'],[j.note||'','#bbbbbb']],4.6);lb.position.set(x,2.2,z);g.add(lb);
-      addInter(g,'j:'+j.name,x,z,j.on?`${j.name} (working)`:j.name,j.note,j.acts,o,2.2);});
+      addInter(g,'j:'+j.name,x,z,j.on?`${j.name} (working)`:j.name,j.note,j.acts,o,2.2);if(jp&&inters.length)inters[inters.length-1].face=jp[2];});
     // things to look at: in the corners
     const corners=[[-RW+1.5,RD-1.5],[RW-1.5,RD-1.5],[-RW+1.5,-RD+1.5],[RW-1.5,-RD+1.5]];
-    h.things.forEach((t,i)=>{const[x,z]=corners[i%4],o=new THREE.Group();box(o,.8,1.2,.8,0x777777);o.position.set(x,0,z);g.add(o);const lb=label([[t.name,'#cccccc']],3.4);lb.position.set(x,2,z);g.add(lb);addInter(g,'t:'+t.name,x,z,t.name,'',t.acts,o,2.2);});
+    h.things.forEach((t,i)=>{const tp=L&&L.things&&L.things[t.name],[x,z]=tp||corners[i%4],o=new THREE.Group();if(!tp)box(o,.8,1.2,.8,0x777777);o.position.set(x,0,z);g.add(o);const lb=label([[t.name,'#cccccc']],3.4);lb.position.set(x,2,z);g.add(lb);addInter(g,'t:'+t.name,x,z,t.name,'',t.acts,o,2.2);});
     // a shower stall on the left wall (the motel, homes): glass on three sides and water that runs while someone's in it
     if(h.shower){
       const x=-10.6,z=-.5,o=new THREE.Group();
@@ -567,7 +608,7 @@ const T3=(()=>{
       addInter(g,'j:shower',x,z,'Shower','',h.shower,o,2.8);
     }
     // what you can do here: the room's desk, sign or board
-    if(h.acts.length){const x=outd?5:8.5,z=outd?-3:-8.6,o=new THREE.Group();box(o,1.6,1.3,1,0x2a4a8a);box(o,1.4,.8,.1,0xf0f0f0,0,1.4,.45,true);o.position.set(x,0,z);g.add(o);const lb=label([['📋 '+st.l,'#66ccff']],4.6);lb.position.set(x,2.9,z);g.add(lb);addInter(g,'room',x,z,st.l,s.insideName,h.acts,o,2.8);}
+    if(h.acts.length){const[x,z]=L&&L.desk||[outd?5:8.5,outd?-3:-8.6],o=new THREE.Group();box(o,1.6,1.3,1,0x2a4a8a);box(o,1.4,.8,.1,0xf0f0f0,0,1.4,.45,true);o.position.set(x,0,z);g.add(o);const lb=label([['📋 '+st.l,'#66ccff']],4.6);lb.position.set(x,2.9,z);g.add(lb);addInter(g,'room',x,z,st.l,s.insideName,h.acts,o,2.8);}
     inside.userData={counter:!!counter,bg:scene.background,fog:scene.fog,water:g.userData.water||null,sid:st.id};$view.dataset.out=outd?'1':'0';
     scene.add(inside);
   }
@@ -682,7 +723,7 @@ const T3=(()=>{
     }
     vis();
     if(prev&&prev.act==='shower'&&!s.act&&s.inside&&prev.inside===s.inside)setPos(-7.4,-.5);
-    if(s.act&&s.inside&&(!prev||prev.act!==s.act||prev.inside!==s.inside)){const j=inters.find(q=>q.key==='j:'+s.act);if(j){setPos(j.x,j.z);yaw=$view.dataset.out==='1'?0:Math.atan2(j.x,j.z);}}
+    if(s.act&&s.inside&&(!prev||prev.act!==s.act||prev.inside!==s.inside)){const j=inters.find(q=>q.key==='j:'+s.act);if(j){setPos(j.x,j.z);yaw=j.face!=null?j.face:$view.dataset.out==='1'?0:Math.atan2(j.x,j.z);}}
     if(!prev||prev.area!==s.area||prev.inside!==s.inside||prev.room!==s.room)onOthers(othersList);
     if(s.travel){
       const key=s.travel.from+'>'+s.travel.to;

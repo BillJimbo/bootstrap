@@ -10,6 +10,8 @@ Ideas and gaps noted while building, newest first. Cross them off (or delete the
 - [ ] **The sawmill in 3D.** It's still the generic machine room. Give it a log deck, a bandsaw and carriage, a green chain and stacks of boards in the yard, like the logging camp's landing.
 - [ ] **Check on screen:** the sawing pose, and the 3D buy and deposit buttons at camps and mills, passed the logic tests but haven't been watched in the browser.
 
+- [ ] **Custom interiors for every place** (`SCENES` in index.html). Done: Sal's. Next: Rosie's Diner, Finch's, the bank, Town Hall, the motel, Willow Creek, then player buildings by type (homes, cafés, bars, shops, farms, workshops, the sawmill, the cannery).
+
 ## Set aside for later
 - [ ] **Touch controls for 3D on phones:** an on-screen joystick or tap-to-walk, so you can walk around without a keyboard. (Dragging to look, tapping things and the Actions menu already work.)
 - [ ] **Say "boards" instead of "lumber"** everywhere players see it, keeping `lumber` as the internal item name so saves don't change.
