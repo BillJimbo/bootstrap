@@ -70,7 +70,8 @@ function room(p) {
   const S = require('./supply');
   if (S.isSeller(l)) { // a logging camp, sawmill or producer: its pile, at the wholesale price
     const b = l.building, mk = D.BLUEPRINTS[b.bp].makes, nm = mk === 'lumber' ? 'boards' : mk, ready = Math.floor(b.out || 0), each = b.sell || D.BLUEPRINTS[b.bp].price;
-    if (b.owner === p.name) { items.push({ name: nm, sec: 'your stock', price: each, note: `${ready} ready`, acts: [['Take some…', 'take {}', `Take how many ${nm}? (${ready} ready)`], ['Take all', 'take'], ['Set the wholesale price…', 'wholesale {}', `Price per ${S.SUPPLY[mk].unit}?`]] }); }
+    const carry = Math.floor(st.inv[mk] || 0);
+    if (b.owner === p.name) { items.push({ name: nm, sec: 'your stock', price: each, note: `${ready} ready`, acts: [...(carry ? [[`Put your ${carry} ${nm} on the pile`, `deposit ${mk}`], ['Put some on the pile…', `deposit {} ${mk}`, `How many ${nm}? (you have ${carry})`]] : []), ['Take some…', 'take {}', `Take how many ${nm}? (${ready} ready)`], ['Take all', 'take'], ['Set the wholesale price…', 'wholesale {}', `Price per ${S.SUPPLY[mk].unit}?`]] }); }
     else items.push({ name: nm, sec: 'for sale', price: each, note: ready ? `${ready} ready` : 'none ready', acts: ready ? [[`Buy 1 (${money(each)})`, `buy 1 ${nm}`], ['Buy 10', `buy 10 ${nm}`], ['Buy some…', `buy {} ${nm}`, `How many ${nm}? (${ready} ready, ${money(each)} each)`]] : [['Look', 'look']] });
   }
   const kind = PT.kindOf(l);
@@ -96,7 +97,7 @@ function room(p) {
   if (l && l.building && l.building.owner === p.name) {
     const B = D.BLUEPRINTS[l.building.bp];
     if (B.kind === 'home') { A('Rent out a room…', 'list room {}', 'Rent per day?'); A('Tenants', 'tenants'); A('Applications', 'apps'); A('Invite a player…', 'invite {}', 'Which player?'); if (st.home !== l.id) A('Move in', 'movein'); }
-    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); A('Upgrade', 'upgrade'); }
+    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { if ((st.inv[B.supply] || 0) >= 1) A(`Haul your ${Math.floor(st.inv[B.supply])} ${B.supply} into the stockroom`, `deposit ${B.supply}`); A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); A('Upgrade', 'upgrade'); }
     A('Rename…', 'rename {}', 'New name?');
   }
   if (street) { const roads = require('./roads'); if (roads.lookLine && roads.lookLine(r)) A('Roads', 'roads'); }

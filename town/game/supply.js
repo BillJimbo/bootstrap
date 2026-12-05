@@ -146,6 +146,7 @@ function producerLine(l) {
 }
 function cmdStock(p) {
   const pl = M.lot(p.st.room);
+  if (isSeller(pl) && pl.building.owner === p.name && Math.floor(p.st.inv[D.BLUEPRINTS[pl.building.bp].makes] || 0) >= 1) cmdDeposit(p, D.BLUEPRINTS[pl.building.bp].makes); // carrying what it sells? onto the pile
   if (isProducer(pl) && pl.building.owner === p.name && !D.BLUEPRINTS[pl.building.bp].supply) { out(p, producerLine(pl)); out(p, C('d', '  wholesale <price> sets your price. Other owners buy with order <n>, and their managers buy from the cheapest source.'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))); return; }
   const l = hereBiz(p);
   if (l && Math.floor(p.st.inv[supplyOf(l)] || 0) >= 1) unload(p, l); // carrying supplies in? they go straight into the stockroom
@@ -212,6 +213,41 @@ function cmdTake(p, args) {
   b.out -= n; p.st.inv[bp.makes] = (p.st.inv[bp.makes] || 0) + n; p.dirty = true;
   out(p, `You load up ${qty(n, bp.makes)}. ${C('d', 'Carry it to your business and type stock there.')}`);
 }
+// deposit [<n>] [<item>]: put what you're carrying into a business here. The goods it sells (a logging camp's logs,
+// a sawmill's boards, a farm's groceries...) go on its pile, for buy and order, if you own it; the supplies it runs on
+// (a sawmill's logs, a cannery's trout, a workshop's lumber) go in its stockroom, if you own or manage it. With no
+// item, both. Goods on the pile stay there to sell; they never ship out of state. Returns false if there's no such
+// business here (so deposit at the bank still works).
+function cmdDeposit(p, args) {
+  const l = M.lot(p.st.room); if (!l || !l.building || !D.BLUEPRINTS[l.building.bp].kind || D.BLUEPRINTS[l.building.bp].kind !== 'business') return false;
+  const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp], mine = b.owner === p.name, mgr = !!hereBiz(p);
+  if (!bp.makes && !bp.supply) return false;
+  const words = String(args || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let n = Infinity; if (/^\d+$/.test(words[0] || '')) n = parseInt(words.shift(), 10); else if (/^\d+$/.test(words[words.length - 1] || '')) n = parseInt(words.pop(), 10); else if (/^(all|everything)$/.test(words[0] || '')) words.shift();
+  const w = words.join(' '), item = w ? (ALIAS[w] || (D.GOODS[w] ? w : D.GOODS[w.replace(/s$/, '')] ? w.replace(/s$/, '') : w)) : null;
+  if (!mine && !mgr) { out(p, `${esc(b.name)} isn't yours.`); return true; }
+  const name = k => k === 'lumber' ? 'boards' : k;
+  const goods = [bp.makes, bp.supply].filter(Boolean), want = item ? goods.filter(k => k === item) : goods;
+  if (item && !want.length) { out(p, `${esc(b.name)} takes ${goods.map(name).join(' and ')}, not ${esc(w)}.`); return true; }
+  let did = false;
+  for (const k of want) {
+    const have = Math.floor(p.st.inv[k] || 0); if (have < 1) continue;
+    const take = Math.min(have, n);
+    if (k === bp.supply) { // the stockroom
+      p.st.inv[k] -= take; if (p.st.inv[k] <= 0) delete p.st.inv[k]; addStock(l, take); p.dirty = true; did = true;
+      if (SUPPLY[k].local) b.day.cogs += take * SUPPLY[k].local; // what it cost at the store, for the books
+      out(p, `You haul ${qty(take, k)} into the stockroom at ${esc(b.name)}. ${C('d', `(${qty(b.stock, k)} there now)`)}`);
+    } else { // the pile it sells from
+      if (!mine) { out(p, C('y', `Only ${esc(require('./state').displayOf(b.owner))} can stock ${esc(b.name)}'s ${name(k)} for sale.`)); continue; }
+      const room = Math.max(0, Math.floor(MAX_OUTPUT - (b.out || 0))), put = Math.min(take, room);
+      if (put < 1) { out(p, C('y', `${esc(b.name)}'s pile is full (${MAX_OUTPUT}).`)); continue; }
+      p.st.inv[k] -= put; if (p.st.inv[k] <= 0) delete p.st.inv[k]; b.out = (b.out || 0) + put; p.dirty = true; did = true;
+      out(p, `You stack ${qty(put, k)} on the pile at ${esc(b.name)}, for sale at ${money(priceOf(l))} each. ${C('d', `(${qty(b.out, k)} ready${put < take ? `; the pile is full, so you keep ${take - put}` : ''})`)}`);
+    }
+  }
+  if (!did && !want.some(k => (p.st.inv[k] || 0) >= 1)) out(p, `You aren't carrying any ${(item ? [item] : goods).map(name).join(' or ')}.`);
+  return true;
+}
 // Carry the supplies you're holding into the stockroom (part of stock).
 function unload(p, l) {
   const s = supplyOf(l), have = Math.floor(p.st.inv[s] || 0), S = SUPPLY[s];
@@ -222,4 +258,4 @@ function unload(p, l) {
 // restock is just another name for stock now.
 const cmdRestock = p => cmdStock(p);
 
-module.exports = { MILL_KEEP, millStep, cmdYardBuy, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };
+module.exports = { MILL_KEEP, millStep, cmdYardBuy, cmdDeposit, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };

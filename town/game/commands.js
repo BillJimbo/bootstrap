@@ -948,7 +948,7 @@ function run(p, line) {
     case 'propose': return require('./roads').cmdPropose(p, args);
     case 'vote': return require('./roads').cmdVote(p, args);
     case 'bank': case 'balance': case 'account': return require('./bank').cmdBank(p);
-    case 'deposit': return require('./bank').cmdDeposit(p, args);
+    case 'deposit': if (p.st.room !== 'bank' && require('./supply').cmdDeposit(p, args)) return; return require('./bank').cmdDeposit(p, args); // goods into a business here, or cash at the bank
     case 'withdraw': return require('./bank').cmdWithdraw(p, args);
     case 'borrow': case 'loan': return require('./bank').cmdBorrow(p, args);
     case 'repay': return require('./bank').cmdRepay(p, args);
