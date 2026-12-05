@@ -108,7 +108,7 @@ const PLACES = {
     things: { lumber: 'Pine boards, stacked and stickered out back, and a pile of logs beside them.', shelves: 'Beans, bullets, bait and birthday cards, in no particular order.' } },
   bank: { addr: 210, n: 'Bootstrap Savings & Loan', street: 'maine', short: 'bank savings loan',
     d: 'Marble floors, a brass teller cage and a vault door that has been painted shut since 1974. A sign on the counter: SAVINGS, LOANS, MORTGAGES.',
-    things: { vault: 'The vault door says HALVORSEN SAFE CO. 1923. The teller says it opens. The teller is lying.', sign: 'SAVINGS 0.2% A DAY. LOANS 1% A DAY. ASK ABOUT MORTGAGES.' } },
+    things: { vault: 'The vault door says HALVORSEN SAFE CO. 1923. The teller says it opens. The teller is lying.', sign: 'SAVINGS 1% A DAY (SOME LIMITS APPLY). LOANS 1% A DAY. ASK ABOUT MORTGAGES.' } },
   townhall: { addr: 220, n: 'Town Hall', street: 'maine', short: 'town hall',
     d: 'A two-story brick building far too grand for a town this size, built when the cannery was booming. A plat map of every lot in town hangs on the wall.',
     things: { map: 'The plat map shows every lot in town, who owns it and what\'s on it. (lots)', plaque: 'BOOTSTRAP, FOUNDED 1911. "WE PULL OUR OWN WEIGHT."' } },

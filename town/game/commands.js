@@ -671,8 +671,8 @@ function npcLine(p, id) {
       const BK = require('./bank'), a = BK.acct(st), b = BK.bank();
       if (a.owed > 1) return `Hon, you're ${money(a.owed)} behind on your loan. The bank gets nervous at three days. Pay something down: repay and an amount.`;
       if (a.loan > .01) return pick([`You owe ${money(a.loan)}. Five percent comes out of your cash every day, so keep some on hand.`, 'Paying a loan down early saves you the interest. Nobody ever does it, but you could.']);
-      if (a.save > .01) return pick([`${money(a.save)} in savings, earning ${b.save}% a day. That adds up while you sleep.`, 'Your money\'s safe here. Safer than under a mattress at the motel, anyway.']);
-      return pick([`Savings earn ${b.save}% a day here. Bring me cash you don't need and type deposit.`, `Need money for a lot? The bank lends against property, and Town Hall will write you a mortgage: twenty percent down.`, 'Thirty-one years at this window. I\'ve seen this town go broke twice. It\'s coming back now.']);
+      if (a.save > .01) return pick([`${money(a.save)} in savings, earning ${money(BK.dailyInterest(a))} a day. That adds up while you sleep.`, 'Your money\'s safe here. Safer than under a mattress at the motel, anyway.']);
+      return pick([`Savings earn ${b.save}% a day here, up to ${money(BK.saveCap())} a day for any one account. Bring me cash you don't need and type deposit.`, `Need money for a lot? The bank lends against property, and Town Hall will write you a mortgage: twenty percent down.`, 'Thirty-one years at this window. I\'ve seen this town go broke twice. It\'s coming back now.']);
     }
     case 'dale':
       return pick([`Rooms are ${money(D.MOTEL_DAY)} a day, showers ${money(D.SHOWER)}. Type rent room or shower.`, 'Ice machine\'s broken. Has been since the Clinton administration.', 'You\'re the most exciting thing that\'s happened here all week.']);
