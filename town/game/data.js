@@ -111,6 +111,14 @@ const CLOTHES = {
   'work boots':    { slot: 'feet', p: 45, work: true, d: 'Leather work boots. Sal won\'t let you in the garage without them.' },
   'work gloves':   { slot: 'extra', p: 14, build: 1.1, d: 'Leather gloves. You build 10% faster without the splinters.' },
   'knit beanie':   { slot: 'extra', p: 6, d: 'A knit beanie with a pom-pom.' },
+  // Sold only at player-run shops and markets (patrons.js), not at Finch's: p is 0, shop is the usual price there.
+  'hoodie':         { slot: 'outer', p: 0, shop: 30, d: 'A soft gray hoodie with a kangaroo pocket. Smells like a new start.' },
+  'leather jacket': { slot: 'outer', p: 0, shop: 65, d: 'A broken-in brown leather jacket. You look like you own a motorcycle. You don\'t.' },
+  'rain slicker':   { slot: 'outer', p: 0, shop: 35, d: 'A bright yellow rain slicker. Pine County rain doesn\'t stand a chance.' },
+  'wool sweater':   { slot: 'top', p: 0, shop: 26, d: 'A thick cable-knit sweater, warm enough for a January night on the porch.' },
+  'cargo shorts':   { slot: 'legs', p: 0, shop: 20, d: 'Khaki cargo shorts with more pockets than you have things.' },
+  'cowboy boots':   { slot: 'feet', p: 0, shop: 55, d: 'Tooled leather cowboy boots with a riding heel. Not work boots, as Sal will tell you.' },
+  'baseball cap':   { slot: 'extra', p: 0, shop: 12, d: 'A blue baseball cap with a curved brim. BOOTSTRAP stitched on the front.' },
 };
 const STARTER_CLOTHES = ['faded t-shirt', 'worn jeans', 'old sneakers'];
 

@@ -290,6 +290,8 @@ const T3=(()=>{
     'faded t-shirt':{c:0x8fa0ae,short:1},'flannel shirt':{c:0xb03030,plaid:0x3a1010},'denim jacket':{c:0x3d5f8f},
     'worn jeans':{c:0x7d93b5},'jeans':{c:0x2b3d6b},'old sneakers':{c:0xd8d8d8},'work boots':{c:0x6b4a2a,tall:1},
     'work gloves':{c:0xc8a060},'knit beanie':{c:0xc0392b,pom:0xf0f0f0},
+    'hoodie':{c:0x6d6d73,hood:1},'leather jacket':{c:0x4a2e1c},'rain slicker':{c:0xe8c020,hood:1},'wool sweater':{c:0x9a7650},
+    'cargo shorts':{c:0xa89a70,short:1},'cowboy boots':{c:0x7a4a26,tall:1},'baseball cap':{c:0x2a5aa8,brim:1},
   };
   const clothOf=k=>k&&(CLOTH[k]||{c:hashCol(k)});
   function limb(g,x,y,parts){ // a pivot at the shoulder or hip, with boxes hanging down from it
@@ -301,19 +303,19 @@ const T3=(()=>{
     worn=worn||{};lk=lk||{};const SKIN=lk.skin!=null?lk.skin:SKIN0,HC=lk.hc!=null?lk.hc:0x3a2a1a,g=new THREE.Group();let top=clothOf(worn.top)||{c:0x8fa0ae,short:1};if(lk.c!=null)top=Object.assign({},top,{c:lk.c});const outer=clothOf(worn.outer),legs=clothOf(worn.legs)||{c:0x7d93b5},feet=clothOf(worn.feet)||{c:0xd8d8d8};
     const ex=worn.extra,gloves=ex&&/glove/.test(ex)?clothOf(ex):null,hat=ex&&!gloves?clothOf(ex):null;
     // legs, with shoes or boots
-    const leg=x=>limb(g,x,1.25,[[.44,1.05,.5,legs.c,-.55],[.48,feet.tall?.5:.28,.72,feet.c,feet.tall?-1.0:-1.11,-.1]]);
+    const leg=x=>limb(g,x,1.25,legs.short?[[.46,.5,.52,legs.c,-.25],[.36,.55,.4,SKIN,-.78],[.48,feet.tall?.5:.28,.72,feet.c,feet.tall?-1.0:-1.11,-.1]]:[[.44,1.05,.5,legs.c,-.55],[.48,feet.tall?.5:.28,.72,feet.c,feet.tall?-1.0:-1.11,-.1]]); // shorts show the knees
     const legL=leg(-.27),legR=leg(.27);
     // the torso: shirt, maybe a jacket over it (open down the front so the shirt shows)
     box(g,1.15,1.1,.66,top.c,0,1.2,0);
     if(top.plaid&&!outer)for(const y of[1.45,1.85])box(g,1.17,.12,.68,top.plaid,0,y,0);
-    if(outer){box(g,1.25,1.05,.74,outer.c,0,1.22,0);box(g,.3,1.0,.04,top.c,0,1.24,-.38);}
+    if(outer){box(g,1.25,1.05,.74,outer.c,0,1.22,0);box(g,.3,1.0,.04,top.c,0,1.24,-.38);if(outer.hood)box(g,.9,.35,.3,outer.c,0,2.2,.36);} // a hood hangs down the back
     // arms: sleeves the jacket's or shirt's color (short sleeves end at the elbow), hands or gloves
     const sleeve=outer?outer.c:top.c,short=!outer&&top.short,hand=gloves?gloves.c:SKIN;
     const arm=x=>limb(g,x,2.2,short?[[.32,.5,.36,sleeve,-.25],[.28,.55,.32,SKIN,-.75],[.3,.22,.34,hand,-1.1]]:[[.34,1.0,.38,sleeve,-.5],[.3,.22,.34,hand,-1.1]]);
     const armL=arm(-.76),armR=arm(.76);
     // head: hair, or a beanie with a pom-pom
     const head=new THREE.Mesh(new THREE.SphereGeometry(.45,14,10),mat(SKIN));head.position.y=2.72;g.add(head);
-    if(hat){const b=new THREE.Mesh(new THREE.SphereGeometry(.48,14,8,0,Math.PI*2,0,Math.PI/2),mat(hat.c));b.position.y=2.78;g.add(b);box(g,.98,.16,.98,hat.c,0,2.7,0);if(hat.pom){const pm=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),mat(hat.pom));pm.position.y=3.3;g.add(pm);}}
+    if(hat){const b=new THREE.Mesh(new THREE.SphereGeometry(.48,14,8,0,Math.PI*2,0,Math.PI/2),mat(hat.c));b.position.y=2.78;g.add(b);if(hat.brim)box(g,.7,.06,.5,hat.c,0,2.84,-.5);else box(g,.98,.16,.98,hat.c,0,2.7,0);if(hat.pom){const pm=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),mat(hat.pom));pm.position.y=3.3;g.add(pm);}}
     const hl=lk.hair||'short';
     if(!hat&&hl!=='bald'){const bz=hl==='buzzed',hr=new THREE.Mesh(new THREE.SphereGeometry(bz?.462:.47,14,8,0,Math.PI*2,0,bz?Math.PI/2.5:Math.PI/2.3),mat(HC));hr.position.set(0,bz?2.75:2.78,bz?.02:.04);g.add(hr);}
     if(hl==='medium'){box(g,.86,.55,.28,HC,0,2.38,.28);for(const x of[-.43,.43])box(g,.12,.42,.5,HC,x,2.42,.08);} // to the collar

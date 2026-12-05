@@ -1,7 +1,8 @@
 // Players as customers at each other's businesses: a menu at every food, fun and goods business, perks for eating
 // and drinking, buying a round, tipping the staff, and owners writing their own menus.
 //
-// A menu item is either eaten on the spot ({ n, p, eat: 'fed' | 'relaxed' }) or carried out as a good ({ g, p }).
+// A menu item is either eaten on the spot ({ n, p, eat: 'fed' | 'relaxed' }), carried out as a good ({ g, p }), or,
+// at shops and markets, a piece of clothing for your wardrobe ({ c, p }; the clothes marked shop in data.js).
 // Each one uses a little of the business's stock: about price-at-default / $50 of supply (a six-pack is a fifth of a keg).
 // The money goes to the owner and counts in the day's sales. An owner helps themself for free (it still uses stock).
 const { G, now, out, toRoom, news, displayOf } = require('./state');
@@ -22,8 +23,10 @@ const DEFAULTS = {
   food: [{ n: 'hot meal', p: 8, eat: 'fed' }, { g: 'coffee', p: 3 }, { g: 'donuts', p: 6 }, { g: 'pie', p: 10 }],
   bar: [{ n: 'cold beer', p: 4, eat: 'relaxed' }, { g: 'six-pack', p: 10 }],
   theater: [{ n: 'movie ticket', p: 8, eat: 'relaxed' }, { n: 'popcorn', p: 3, eat: 'relaxed' }],
-  goods: [{ g: 'flowers', p: 8 }, { g: 'tobacco', p: 10 }, { g: 'crossword', p: 3 }],
+  goods: [{ g: 'flowers', p: 8 }, { g: 'tobacco', p: 10 }, { g: 'crossword', p: 3 }, { c: 'hoodie', p: 30 }, { c: 'baseball cap', p: 12 }, { c: 'wool sweater', p: 26 }],
 };
+// Clothes only player shops sell (and what they cost there to begin with).
+const SHOP_CLOTHES = Object.keys(D.CLOTHES).filter(k => D.CLOTHES[k].shop);
 const BASE = { 'six-pack': 10, coffee: 2, donuts: 6, pie: 9, 'berry pie': 9, flowers: 8, tobacco: 10, crossword: 3 };
 
 // The kind of menu a building has: food, bar, theater, goods, or null (homes, yards, producers, industry).
@@ -38,9 +41,15 @@ function kindOf(l) {
 }
 const here = p => { const l = M.lot(p.st.room); return kindOf(l) ? (H().bdata(l), l) : null; };
 const perkOf = k => k === 'food' ? 'fed' : k === 'goods' ? null : 'relaxed';
-function menuOf(l) { const b = l.building; if (!b.menu) b.menu = DEFAULTS[kindOf(l)].map(x => ({ ...x })); return b.menu; }
-const itemName = it => it.g || it.n;
-const use = it => (it.g ? (BASE[it.g] || 10) : EAT_BASE) / 50;
+function menuOf(l) {
+  const b = l.building; if (!b.menu) { b.menu = DEFAULTS[kindOf(l)].map(x => ({ ...x })); b.clothes = true; }
+  if (kindOf(l) === 'goods' && !b.clothes) { // shops from before clothes: put the starter clothes on the shelf if there's room
+    b.clothes = true; for (const x of DEFAULTS.goods.filter(x => x.c)) if (b.menu.length < MAX_ITEMS && !b.menu.some(it => it.c === x.c)) b.menu.push({ ...x });
+  }
+  return b.menu;
+}
+const itemName = it => it.c || it.g || it.n;
+const use = it => (it.c ? D.CLOTHES[it.c].shop : it.g ? (BASE[it.g] || 10) : EAT_BASE) / 50;
 const supplied = l => !!D.BLUEPRINTS[l.building.bp].supply;
 const stockFor = (l, it, n) => !supplied(l) || l.building.stock >= use(it) * n;
 
@@ -84,12 +93,12 @@ function cmdMenu(p, args) {
   out(p, C('Y', esc(b.name)) + C('d', `   (buy <item>${perkOf(k) ? ', or eat/drink' : ''}${k !== 'goods' ? '; buy a round' : ''}; tip <name> <$>)`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   if (!list.length) out(p, C('d', '    Nothing on the menu.'));
   list.forEach((it, i) => {
-    const what = it.g ? C('d', 'to go') : C('d', `here: ${PERKS[it.eat].n}`);
-    out(p, `  ${C('w', String(i + 1) + ')')} ${esc(itemName(it)).padEnd(22)} ${C(stockFor(l, it, 1) ? 'Y' : 'R', (stockFor(l, it, 1) ? money(it.p) : 'sold out').padEnd(9))}${what}${it.g && p.st.inv[it.g] ? C('G', `   you have ${p.st.inv[it.g]}`) : ''}`);
+    const what = it.c ? C('d', `clothes (${D.CLOTHES[it.c].slot})`) : it.g ? C('d', 'to go') : C('d', `here: ${PERKS[it.eat].n}`);
+    out(p, `  ${C('w', String(i + 1) + ')')} ${esc(itemName(it)).padEnd(22)} ${C(stockFor(l, it, 1) ? 'Y' : 'R', (stockFor(l, it, 1) ? money(it.p) : 'sold out').padEnd(9))}${what}${it.g && p.st.inv[it.g] ? C('G', `   you have ${p.st.inv[it.g]}`) : ''}${it.c && p.st.wardrobe.includes(it.c) ? C('G', '   you own it') : ''}`);
   });
   if (!serving(l, p)) out(p, C('y', '  Nobody\'s working right now, so nobody can serve you.'));
   const pk = perkLines(p.st); if (pk.length) out(p, '  You\'re ' + pk.join('; '));
-  if (mine) out(p, C('d', `  Yours to change: menu add <name> <price>, menu price <n> <price>, menu remove <n>, menu reset.${k === 'goods' ? ` A shop sells goods: ${CARRY.goods.join(', ')}.` : ` Anything new you add is ${k === 'food' ? 'eaten' : 'enjoyed'} here (${PERKS[perkOf(k)].n}); ${CARRY[k] ? `to go: ${CARRY[k].join(', ')}` : 'nothing to go'}.`} Each sale uses a little stock; you eat free.`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  if (mine) out(p, C('d', `  Yours to change: menu add <name> <price>, menu price <n> <price>, menu remove <n>, menu reset.${k === 'goods' ? ` A shop sells goods (${CARRY.goods.join(', ')}) and clothes (${SHOP_CLOTHES.join(', ')}).` : ` Anything new you add is ${k === 'food' ? 'eaten' : 'enjoyed'} here (${PERKS[perkOf(k)].n}); ${CARRY[k] ? `to go: ${CARRY[k].join(', ')}` : 'nothing to go'}.`} Each sale uses a little stock; you eat free.`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
 }
 const cleanName = s => String(s || '').replace(/[^A-Za-z0-9' &.-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
 function findItem(l, t) {
@@ -123,8 +132,10 @@ function manage(p, l, a) {
     if (list.length >= MAX_ITEMS) { out(p, `The menu board only fits ${MAX_ITEMS} items. Take one off first.`); return; }
     if (list.some(it => itemName(it).toLowerCase() === nm.toLowerCase())) { out(p, `${esc(nm)} is already on the menu. (menu price)`); return; }
     const g = (CARRY[k] || []).find(x => x === nm.toLowerCase() || x === nm.toLowerCase().replace(/s$/, ''));
+    const cl = k === 'goods' && SHOP_CLOTHES.find(x => x === nm.toLowerCase() || x === nm.toLowerCase().replace(/s$/, ''));
+    if (cl) { if (list.some(it => it.c === cl)) { out(p, `${cl} is already on the menu. (menu price)`); return; } list.push({ c: cl, p: pr }); p.dirty = true; out(p, `You hang ${C('w', cl)} on the rack at ${money(pr)}. ${C('d', '(clothes)')}`); return; }
     if (g) list.push({ g, p: pr });
-    else if (k === 'goods') { out(p, `A shop sells goods people carry out: ${CARRY.goods.join(', ')}.`); return; }
+    else if (k === 'goods') { out(p, `A shop sells goods people carry out (${CARRY.goods.join(', ')}) and clothes (${SHOP_CLOTHES.join(', ')}).`); return; }
     else if (D.GOODS[nm.toLowerCase()]) { out(p, `You can't sell ${esc(nm.toLowerCase())} to go here.${CARRY[k] ? ` To go: ${CARRY[k].join(', ')}.` : ''} Give it a different name to serve it here.`); return; }
     else list.push({ n: nm, p: pr, eat: perkOf(k) });
     p.dirty = true;
@@ -157,10 +168,18 @@ function serve(p, l, it, q) {
   if (!serving(l, p)) { out(p, C('y', `Nobody's working at ${esc(b.name)} right now, so nobody can serve you.`)); return; }
   const n = it.g ? Math.max(1, Math.min(20, q)) : 1;
   if (!stockFor(l, it, n)) { out(p, C('y', `${esc(b.name)} ${n > 1 && stockFor(l, it, 1) ? `doesn't have enough ${D.BLUEPRINTS[b.bp].supply} for ${n}` : `is out of ${D.BLUEPRINTS[b.bp].supply}`}.`) + (mine ? C('d', ' (stock, or order more)') : '')); return; }
+  if (it.c && st.wardrobe.includes(it.c)) { out(p, `You already own ${D.CLOTHES[it.c].slot === 'feet' || /s$/.test(it.c) ? '' : 'a '}${it.c}. ${C('d', `(wear ${it.c})`)}`); return; }
   const cost = Math.round(it.p * n * 100) / 100;
   if (!charge(p, l, cost)) { out(p, C('y', `${n > 1 ? `${n} ${esc(itemName(it))}` : cap(esc(itemName(it)))} cost${n > 1 ? '' : 's'} ${money(cost)}. You have ${money(st.cash)}.`)); return; }
   takeStock(l, it, n);
   const paid = mine ? C('d', '(on the house)') : $$(cost);
+  if (it.c) { // clothes: into your wardrobe, and on, if that slot only has what you arrived in
+    st.wardrobe.push(it.c); p.dirty = true;
+    out(p, `${mine ? 'You take' : `${server(l)} folds up`} ${D.CLOTHES[it.c].slot === 'feet' || /s$/.test(it.c) ? '' : 'a '}${it.c} ${mine ? 'off the rack' : 'for you'}. ${paid}`);
+    const slot = D.CLOTHES[it.c].slot;
+    if (!st.worn[slot] || D.STARTER_CLOTHES.includes(st.worn[slot])) require('./commands').wearItem(p, it.c); else out(p, C('d', `Put it on with: wear ${it.c}`));
+    return;
+  }
   if (it.g) {
     st.inv[it.g] = (st.inv[it.g] || 0) + n; p.dirty = true;
     out(p, `${mine ? 'You bag up' : `${server(l)} bags up`} ${D.qtyOf(n, it.g)} for you. ${paid} ${C('d', `(${st.inv[it.g]} total${D.GOODS[it.g].gift ? '; a good gift for someone' : ''})`)}`);

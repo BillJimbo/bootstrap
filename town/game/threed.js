@@ -76,7 +76,7 @@ function room(p) {
   }
   const kind = PT.kindOf(l);
   if (kind) {
-    for (const it of PT.menuOf(l)) { const nm = PT.itemName(it); items.push({ name: nm, sec: it.eat ? 'served here' : 'to go', price: it.p, note: it.eat ? (it.eat === 'fed' ? 'well fed' : 'relaxed') : '', acts: [[`Buy (${money(it.p)})`, `buy ${nm}`], ...(it.g ? [['Buy some…', `buy {} ${nm}`, `How many ${nm}?`]] : [])] }); }
+    for (const it of PT.menuOf(l)) { const nm = PT.itemName(it); if (it.c) { const own = st.wardrobe.includes(it.c); items.push({ name: nm, sec: 'clothes', price: it.p, note: D.CLOTHES[it.c].slot, have: own ? 1 : 0, acts: own ? [['Wear', `wear ${nm}`], ['Look', `look ${nm}`]] : [[`Buy (${money(it.p)})`, `buy ${nm}`], ['Look', `look ${nm}`]] }); continue; } items.push({ name: nm, sec: it.eat ? 'served here' : 'to go', price: it.p, note: it.eat ? (it.eat === 'fed' ? 'well fed' : 'relaxed') : '', acts: [[`Buy (${money(it.p)})`, `buy ${nm}`], ...(it.g ? [['Buy some…', `buy {} ${nm}`, `How many ${nm}?`]] : [])] }); }
     acts.push(['Menu', 'menu']);
     if (kind === 'bar' || kind === 'food') acts.push(['Buy a round', 'buy a round']);
   }

@@ -368,6 +368,7 @@ function cmdBuy(p, args) {
     if (!st.worn[slot] || D.STARTER_CLOTHES.includes(st.worn[slot])) wear(p, c, true); else out(p, C('d', `Put it on with: wear ${c}`));
     return;
   }
+  { const sc = findCloth(name); if (sc && D.CLOTHES[sc].shop) { out(p, `Mabel doesn't carry ${sc}. ${C('d', 'Clothes like that come from the shops players run in town. (menu, inside one)')}`); return; } }
   out(p, `Mabel doesn't sell that. (${C('w', 'shop')})`);
 }
 function cmdSell(p, args) {
@@ -1055,4 +1056,4 @@ function arrive(p) {
   look(p);
 }
 
-module.exports = { run, look, complete, ui, arrive, VERBS, startJob };
+module.exports = { run, look, complete, ui, arrive, VERBS, startJob, wearItem: (p, k) => wear(p, k, true) };
