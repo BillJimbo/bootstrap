@@ -224,10 +224,10 @@ const T3=(()=>{
   // ---- the town ----
   const center=b=>[b.x*S,b.y*S];
   function orient(b){const same=d=>b.links[d]&&blocks[b.links[d]].st===b.st;if(same('e')||same('w'))return 'h';if(same('n')||same('s'))return 'v';return(b.links.e||b.links.w||b.away.e||b.away.w)?'h':'v';}
-  function strip(g,x1,z1,x2,z2,c,line){ // a road from one point to another
-    const len=Math.hypot(x2-x1,z2-z1)+ROAD,h=Math.abs(x2-x1)>Math.abs(z2-z1);
+  function strip(g,x1,z1,x2,z2,c,line){ // a road from one point to another, ending exactly there (pieces must never overlap: two flat slabs at the same height flicker)
+    const len=Math.hypot(x2-x1,z2-z1),h=Math.abs(x2-x1)>Math.abs(z2-z1);if(len<.01)return;
     box(g,h?len:ROAD,.1,h?ROAD:len,c,(x1+x2)/2,0,(z1+z2)/2);
-    if(line)box(g,h?len-ROAD:.4,.12,h?.4:len-ROAD,0xd8c040,(x1+x2)/2,0,(z1+z2)/2);
+    if(line)box(g,h?len:.4,.12,h?.4:len,0xd8c040,(x1+x2)/2,0,(z1+z2)/2);
   }
   const roadColor=k=>k==='rural'?0x8a7458:k==='industrial'?0x6e6a60:0x3c3c3c;
   function dispose(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.userData.label){m.material.map.dispose();m.material.dispose();}});}
@@ -246,8 +246,12 @@ const T3=(()=>{
     for(const b of sc.blocks){
       const[cx,cz]=center(b),o=orient(b),rc=roadColor(b.kind),line=b.kind==='highway'||b.kind==='main';
       if(o==='h')strip(world,cx-HALF,cz,cx+HALF,cz,rc,line);else strip(world,cx,cz-HALF,cx,cz+HALF,rc,line);
-      for(const[d,nb]of Object.entries(b.links)){const n=blocks[nb];if(b.id<nb)strip(world,cx,cz,n.x*S,n.y*S,rc,line&&n.st===b.st);}
-      for(const[d,a]of Object.entries(b.away)){const v=DIRV[d];strip(world,cx,cz,cx+v[0]*S*2.2,cz+v[1]*S*2.2,0x3c3c3c,true);const s=label([[`${a.road} → ${a.to}`,'#ffff66']],24);s.position.set(cx+v[0]*S*.75+12,8,cz+v[1]*S*.75+12);world.add(s);}
+      // where a block's own road runs: along its length (to HALF each way), or just its width across
+      const reach=(blk,d)=>(orient(blk)==='h')===(DIRV[d][0]!==0)?HALF:ROAD/2;
+      // links to the next block fill only the gap between the two blocks' own roads (side streets coming in)
+      for(const[d,nb]of Object.entries(b.links)){const n=blocks[nb];if(b.id>nb)continue;const v=DIRV[d],back={n:'s',s:'n',e:'w',w:'e'}[d],a0=reach(b,d),a1=reach(n,back),[nx,nz]=center(n);
+        strip(world,cx+v[0]*a0,cz+v[1]*a0,nx-v[0]*a1,nz-v[1]*a1,a1===HALF?roadColor(n.kind):rc,line&&n.st===b.st);}
+      for(const[d,a]of Object.entries(b.away)){const v=DIRV[d],a0=reach(b,d);strip(world,cx+v[0]*a0,cz+v[1]*a0,cx+v[0]*S*2.2,cz+v[1]*S*2.2,0x3c3c3c,true);const s=label([[`${a.road} → ${a.to}`,'#ffff66']],24);s.position.set(cx+v[0]*S*.75+12,8,cz+v[1]*S*.75+12);world.add(s);}
       const sign=label([[b.name.replace(/, /,' · '),'#ffffff']],12);sign.position.set(cx+(o==='h'?-HALF+16:10),5,cz+(o==='h'?10:HALF-16));world.add(sign);
       // places: in address order, alternating sides of the street
       const sides=[[],[]];b.places.forEach((p,i)=>sides[i%2].push(p));
@@ -771,7 +775,17 @@ const T3=(()=>{
   let rearm=false;
   function connected(){if(on)rearm=true;}
   function playing(){if(rearm&&on){rearm=false;send({t:'t3on',v:'1'});}}
-  return{setOn,onScene,onOthers,connected,playing,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend})};
+  return{setOn,onScene,onOthers,connected,playing,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend,overlaps})};
+  // debug: road slabs that overlap each other, and buildings sitting on a road or on each other (should all be empty)
+  function overlaps(){
+    const roads=[];world.children.forEach(m=>{if(m.isMesh&&m.geometry&&m.geometry.parameters&&m.geometry.parameters.height===.1&&m.geometry.parameters.width<1000){const bb=new THREE.Box3().setFromObject(m);roads.push([bb.min.x,bb.min.z,bb.max.x,bb.max.z]);}});
+    const ov=(a,b)=>Math.min(a[2],b[2])-Math.max(a[0],b[0])>.01&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>.01,r=a=>a.map(v=>Math.round(v));
+    const out={roads:[],onRoad:[],onEachOther:[]};
+    roads.forEach((a,i)=>roads.forEach((b,j)=>{if(j>i&&ov(a,b))out.roads.push([r(a),r(b)]);}));
+    places.forEach(p=>{if(roads.some(a=>ov(a,p.rect)))out.onRoad.push(p.id);});
+    places.forEach((p,i)=>places.forEach((q,j)=>{if(j>i&&ov(p.rect,q.rect))out.onEachOther.push([p.id,q.id]);}));
+    return out;
+  }
 })();
 connect();
 </script>
