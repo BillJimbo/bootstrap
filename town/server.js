@@ -199,6 +199,7 @@ async function onMessage(conn, raw) {
   if (typeof m.v !== 'string') return;
   if (conn.stage !== 'play') { if (m.t === 'cmd') return onLogin(conn, m.v); return; }
   const p = conn.player; if (!p || p.conn !== conn) return;
+  if (m.t === 'pos') return THREED.onPos(p, m.v); // where their 3D avatar is standing
   if (m.t === 't3err') { console.error(`[3d] ${p.name}: ${m.v.slice(0, 600)}`); p.threed = false; p.lastScene = null; return; } // the 3D view failed in their browser
   if (m.t === 'cmd') {
     if (/^\s*logout\s*$/i.test(m.v)) { out(p, 'You head off for the night. See you soon.'); send(p, { t: 'token', v: null }); p.tok = null; p.dirty = true; return setTimeout(() => conn.close(), 100); }
@@ -264,6 +265,7 @@ async function main() {
       if (++goalTick % 15 === 0) for (const p of G.players.values()) if (p.conn) GOALS.check(p); // shifts finishing on their own
     } catch (e) { console.error('tick error:', e); }
   }, 250);
+  setInterval(() => { for (const p of G.players.values()) if (p.threed) THREED.pushOthers(p); }, 200); // other players' live spots, for the 3D view
   setInterval(() => flush(false), FLUSH_MS);
 
   let stopping = false;

@@ -38,7 +38,7 @@ function room(p) {
   // people
   for (const [id, n] of Object.entries(D.NPCS)) if (n.room === r) people.push({ name: n.n, who: 'npc', role: id === 'pete' ? 'bench' : 'counter', acts: [['Talk', `talk ${id}`], ['Look', `look ${n.n.split(' ').pop().toLowerCase()}`], ...giftActs(st, id)] });
   for (const x of X.residentsHere(r)) { const first = x.first.toLowerCase(); people.push({ name: `${x.first} ${x.last}`, who: 'folk', role: l && l.building && (l.building.staff || []).includes(x.id) ? 'counter' : 'guest', acts: [['Talk', `talk ${first}`], ...giftActs(st, first)] }); }
-  for (const x of inRoom(r, p)) people.push({ name: x.display, who: 'player', role: 'guest', acts: [['Look', `look ${x.name}`], ['Wave', `emote waves at ${x.display}`], ['Say…', 'say {}', 'Say what?'], ['Send cash…', `send ${x.name} {}`, `How much to hand ${x.display}?`]] });
+  // other players aren't listed here: they come live in their own message (others), with where they're standing
   // things to look at
   const th = M.PLACES[r] && M.PLACES[r].things;
   if (th) for (const k of Object.keys(th)) things.push({ name: k, acts: [['Look', `look ${k}`]] });
@@ -127,9 +127,44 @@ function cmd(p, args) {
     out(p, C('d', 'The world goes flat again.'));
     return;
   }
-  p.threed = true; p.lastScene = null; send(p, { t: 'threed', on: true });
+  p.threed = true; p.lastScene = null; p.lastOthers = null; send(p, { t: 'threed', on: true });
   out(p, C('M', 'The world folds out into three dimensions.') + C('d', ' W/S or ↑/↓ to walk, A/D or ←/→ to turn, drag to look around. Walk to the end of a block to go to the next one, and up to a door to go in. Enter types a command; Esc goes back to walking. threedee again turns it off.'));
   push(p);
 }
 
-module.exports = { cmd, push, scene, room };
+// ---- other players, live ----
+// A 3D player's browser reports where its avatar stands a few times a second (pos). Every player in 3D gets the
+// other online players on the same map (outside) or in the same room (inside): live ones where they really are,
+// players walking between blocks part way along the road, and everyone else standing on their block.
+const r1 = n => Math.round(n * 10) / 10;
+function onPos(p, v) {
+  const [x, z, yaw, room] = String(v).split(','), X = +x, Z = +z, Y = +yaw, now = Date.now();
+  if (![X, Z, Y].every(Number.isFinite) || Math.abs(X) > 5000 || Math.abs(Z) > 5000) return;
+  if (room !== p.st.room || (p.pos3d && now - p.pos3d.t < 60 && p.pos3d.room === room)) return; // stale (they just moved rooms) or too fast
+  p.pos3d = { x: X, z: Z, yaw: Y, room, t: now };
+}
+function others(p) {
+  const { online } = require('./state'), P = require('./player');
+  const st = p.st, inside = !M.isStreet(st.room), area = M.areaOf(st.room), now = Date.now(), list = [];
+  for (const o of online()) {
+    if (o === p || !o.conn || o.conn.stage !== 'play') continue;
+    const os = o.st;
+    if (inside ? os.room !== st.room : !(M.isStreet(os.room) && M.areaOf(os.room) === area)) continue;
+    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null };
+    if (o.threed && o.pos3d && o.pos3d.room === os.room && now - o.pos3d.t < 10000) Object.assign(e, { x: r1(o.pos3d.x), z: r1(o.pos3d.z), yaw: Math.round(o.pos3d.yaw * 100) / 100 });
+    else if (!inside && os.travel) {
+      const next = os.travel.path[os.travel.i];
+      if (next && M.isStreet(next) && M.areaOf(next) === area) { const step = P.stepCost(os.room, next, os) || 1; e.to = next; e.f = Math.round(Math.max(0, Math.min(1, 1 - os.travel.left / step)) * 100) / 100; }
+    }
+    list.push(e);
+  }
+  return list;
+}
+function pushOthers(p) {
+  if (!p.threed || !p.conn) return;
+  const l = others(p), k = JSON.stringify(l);
+  if (k === p.lastOthers) return;
+  p.lastOthers = k; send(p, { t: 'others', v: l });
+}
+
+module.exports = { cmd, push, scene, room, onPos, pushOthers, others };

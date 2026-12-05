@@ -103,6 +103,7 @@ function connect(){
       case 'alert':onAlert();break;
       case 'threed':T3.setOn(!!m.on);break;
       case 'scene':T3.onScene(m.s);break;
+      case 'others':T3.onOthers(m.v);break;
     }
   };
   ws.onclose=()=>{
@@ -275,11 +276,50 @@ const T3=(()=>{
     }
     for(const[a,g]of Object.entries(trees)){if(a===sc.area)scene.add(g);else scene.remove(g);}
   }
-  function makeAvatar(){
+  function makeAvatar(shirt){
     const g=new THREE.Group();
-    cyl(g,.75,2.2,0x2f62b5,0,0,0);const h=new THREE.Mesh(new THREE.SphereGeometry(.6,12,10),mat(0xe0b894));h.position.y=2.75;g.add(h);
+    cyl(g,.75,2.2,shirt||0x2f62b5,0,0,0);const h=new THREE.Mesh(new THREE.SphereGeometry(.6,12,10),mat(0xe0b894));h.position.y=2.75;g.add(h);
     box(g,1.6,.15,1.6,0x6b4a2a,0,3.15,0);box(g,.9,.5,.9,0x6b4a2a,0,3.3,0);box(g,.9,.15,.5,0x6b4a2a,0,3.15,-1); // hat, brim forward
     return g;
+  }
+  // ---- other players, live: the server sends who else is on this map (or in this room) a few times a second.
+  // Players in 3D come with where they really stand; players walking a block come part way along the road;
+  // everyone else stands on their block. Avatars glide toward each new spot. ----
+  const others={},SHIRTS=[0x3a9a3a,0xb5562f,0x8a3ab5,0xb5a02f,0x2fa5b5,0xb52f6e];
+  let lastSent=0,sentKey='';
+  const hashN=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h;};
+  function spotFor(e){ // where to stand someone whose browser isn't reporting a position
+    const h=hashN(e.n);
+    if(sc.inside){const sp=[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]][h%9];return[sp[0],sp[1]];}
+    const b=blocks[e.room];if(!b)return null;const[cx,cz]=center(b);
+    if(e.to&&blocks[e.to]){const[tx,tz]=center(blocks[e.to]);return[cx+(tx-cx)*e.f,cz+(tz-cz)*e.f,Math.atan2(-(tx-cx),-(tz-cz))];}
+    const o=orient(b),t=-20+(h%9)*5,side=h&1?6:-6;return o==='h'?[cx+t,cz+side]:[cx+side,cz+t];
+  }
+  let othersList=[];
+  function onOthers(list){
+    othersList=list||[];if(!ready||!sc)return;
+    const seen=new Set();
+    for(const e of othersList){
+      let t=e.x!=null?[e.x,e.z,e.yaw]:spotFor(e);if(!t)continue;seen.add(e.n);
+      let o=others[e.n];
+      if(!o){const g=makeAvatar(SHIRTS[hashN(e.n)%SHIRTS.length]);const lb=label([[e.d,'#66ff66']],5);lb.position.y=4.3;g.add(lb);g.traverse(m=>{m.userData.key='o:'+e.n;});scene.add(g);o=others[e.n]={g,x:t[0],z:t[1],yaw:t[2]||0,bob:0};}
+      o.tx=t[0];o.tz=t[1];if(t[2]!=null)o.tyaw=t[2];o.e=e;
+    }
+    for(const n of Object.keys(others))if(!seen.has(n)){scene.remove(others[n].g);dispose(others[n].g);delete others[n];}
+  }
+  function moveOthers(dt){
+    const k=1-Math.exp(-dt*8);
+    for(const o of Object.values(others)){
+      const dx=o.tx-o.x,dz=o.tz-o.z,far=Math.hypot(dx,dz);
+      if(far>40){o.x=o.tx;o.z=o.tz;}else{o.x+=dx*k;o.z+=dz*k;}
+      if(o.tyaw!=null){let dy=o.tyaw-o.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));o.yaw+=dy*k;}
+      o.bob=far>.08?o.bob+dt*10:0;o.g.position.set(o.x,Math.abs(Math.sin(o.bob))*.25,o.z);o.g.rotation.y=o.yaw;
+    }
+  }
+  function otherInter(n){const o=others[n];if(!o)return null;const e=o.e,d=e.d;return{key:'o:'+n,x:o.x,z:o.z,r:2.8,title:d,sub:e.act||(e.x!=null?'':'(not in 3D)'),acts:[['Look',`look ${n}`],['Wave',`emote waves at ${d}`],['Say…','say {}','Say what?'],['Tell…',`tell ${n} {}`,`Tell ${d} what?`],['Send cash…',`send ${n} {}`,`How much to hand ${d}?`]]};}
+  function sendPos(t){ // tell the server where we stand: often while moving, now and then while still
+    if(!sc)return;const a=avatar.position,v=`${a.x.toFixed(1)},${a.z.toFixed(1)},${yaw.toFixed(2)},${sc.room}`;
+    if((v!==sentKey&&t-lastSent>150)||t-lastSent>3000){lastSent=t;sentKey=v;send({t:'pos',v});}
   }
   // ---- interiors: every building has a room you walk around in, with the people, things for sale, jobs and
   // things to look at that the server listed. Walk up to anything (or click it) and press E for what you can do. ----
@@ -406,11 +446,12 @@ const T3=(()=>{
   document.getElementById('menuBtn').addEventListener('click',e=>{e.stopPropagation();toggleGlobal();});
   function interact(it){if(it)openPanel({key:it.key,title:it.title,sub:it.sub,acts:it.acts,at:[it.x,it.z]});}
   function refreshPanel(){ // the room changed (bought something, started a job): show the object's new choices
-    if(!panel||panel.key==='global'||panel.key==='dlg'||panel.ask)return;const it=inters.find(q=>q.key===panel.key);
+    if(!panel||panel.key==='global'||panel.key==='dlg'||panel.ask||panel.key.startsWith('o:'))return;const it=inters.find(q=>q.key===panel.key);
     if(!it){closePanel();return;}panel.sub=it.sub;panel.acts=it.acts;panel.title=it.title;renderPanel();
   }
   function nearest(){
     const a=avatar.position;let best=null,bd=1e9;
+    for(const n of Object.keys(others)){const o=others[n],d=Math.hypot(o.x-a.x,o.z-a.z);if(d<2.8&&d<bd){bd=d;best=otherInter(n);}}
     for(const it of inters){if(!!it.street===!!sc.inside)continue;const d=Math.hypot(it.x-a.x,it.z-a.z);if(d<it.r&&d<bd){bd=d;best=it;}}
     if(!sc.inside&&!best){ // a building's front door
       for(const p of places){if(p.block!==sc.block)continue;const d=Math.hypot(p.door[0]-a.x,p.door[1]-a.z);if(d<3.2&&d<bd){bd=d;const pl=(blocks[sc.block].places||[]).find(q=>q.id===p.id)||{};best={key:'b:'+p.id,x:p.door[0],z:p.door[1],r:3.2,title:pl.name||p.id,sub:pl.note||'',acts:[['Go in',p.go],['Look',`look ${pl.name||p.id}`]]};}}
@@ -454,7 +495,7 @@ const T3=(()=>{
     el.addEventListener('pointerup',e=>{ // a click (not a drag) on a person or thing: what you can do with it
       const d=drag;drag=null;if(!d||Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>5)return;
       const r=el.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
-      for(const h of ray.intersectObjects(scene.children,true)){if(!h.object.visible)continue;const key=h.object.userData.key;if(!key)continue;const it=inters.find(q=>q.key===key);if(it&&Math.hypot(it.x-avatar.position.x,it.z-avatar.position.z)<14){interact(it);}break;}
+      for(const h of ray.intersectObjects(scene.children,true)){if(!h.object.visible)continue;const key=h.object.userData.key;if(!key)continue;const it=key.startsWith('o:')?otherInter(key.slice(2)):inters.find(q=>q.key===key);if(it&&Math.hypot(it.x-avatar.position.x,it.z-avatar.position.z)<14){interact(it);}break;}
     });
     el.addEventListener('wheel',e=>{camDist=Math.max(6,Math.min(60,camDist+e.deltaY*.02));e.preventDefault();},{passive:false});
     new ResizeObserver(resize).observe($view);resize();ready=true;
@@ -474,13 +515,14 @@ const T3=(()=>{
     if(pend&&((pend.k==='move'&&s.travel)||(pend.k==='enter'&&s.inside)||(pend.k==='out'&&!s.inside)))pend=null;
     const ik=JSON.stringify([s.inside,s.block,s.here,s.insideName]);
     if(s.inside){
-      if(!prev||prev.inside!==s.inside){buildInterior(s);inKey=ik;setPos(0,RD-2.5);yaw=0;closePanel();if(streetFolk){scene.remove(streetFolk);dispose(streetFolk);streetFolk=null;}}
+      if(!prev||prev.inside!==s.inside){buildInterior(s);inKey=ik;setPos((Math.random()-.5)*5,RD-2.5);yaw=0;closePanel();if(streetFolk){scene.remove(streetFolk);dispose(streetFolk);streetFolk=null;}}
       else if(ik!==inKey){const px=avatar.position.x,pz=avatar.position.z;buildInterior(s);inKey=ik;setPos(px,pz);refreshPanel();}
     }else{
       if(prev&&prev.inside){if(inside){scene.remove(inside);dispose(inside);inside=null;}const p=places.find(q=>q.id===prev.inside);if(p){setPos(p.door[0],p.door[1]);yaw=p.face+Math.PI;}disarm.add(prev.inside);held=true;closePanel();}
       if(ik!==inKey){inters=[];buildStreetFolk(s);inKey=ik;refreshPanel();}
     }
     vis();
+    if(!prev||prev.area!==s.area||prev.inside!==s.inside||prev.room!==s.room)onOthers(othersList);
     if(s.travel){
       const key=s.travel.from+'>'+s.travel.to;
       if(!walk||walk.key!==key){
@@ -535,6 +577,7 @@ const T3=(()=>{
     else{yaw+=turn*2.4*dt;if(fwd){const sp=(fwd>0?13:7)*dt;tryMove(avatar.position.x-Math.sin(yaw)*fwd*sp,avatar.position.z-Math.cos(yaw)*fwd*sp);moving=true;}}
     const nb=walk?null:nearest(),nk=nb?nb.key+JSON.stringify(nb.acts):'';if(nk!==(near?near.sig:'')){near=nb;if(nb)nb.sig=nk;$near.textContent=nb?`E   ${nb.title}: ${nb.acts.slice(0,3).map(a=>a[0]).join(', ')}${nb.acts.length>3?'…':''}`:'';$near.style.display=nb?'block':'none';}
     if(panel&&panel.at&&Math.hypot(panel.at[0]-avatar.position.x,panel.at[1]-avatar.position.z)>5)closePanel();
+    moveOthers(dt);sendPos(t);
     bob=moving?bob+dt*10:0;avatar.position.y=Math.abs(Math.sin(bob))*.25;avatar.rotation.y=yaw;
     const a=avatar.position,cd=sc.inside?Math.min(camDist,9):camDist,ty=Math.max(4,cd*(sc.inside?.6:.5));
     cam.position.lerp(new THREE.Vector3(a.x+Math.sin(yaw)*cd,ty,a.z+Math.cos(yaw)*cd),.15);cam.lookAt(a.x,2.2,a.z);
@@ -566,7 +609,7 @@ const T3=(()=>{
   document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
   window.addEventListener('blur',()=>{for(const n in keys)keys[n]=false;});
   $cmd.addEventListener('focus',()=>{for(const n in keys)keys[n]=false;hud();});$cmd.addEventListener('blur',hud);
-  return{setOn,onScene,on:()=>on,debug:()=>({x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend})};
+  return{setOn,onScene,onOthers,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend})};
 })();
 connect();
 </script>
