@@ -16,8 +16,13 @@ const JOBS = {
     lines: ['You stock a shelf of canned peaches. Mabel straightens every can after you.', 'You sweep the porch. Twice. Mabel watches.', 'You unload a delivery of fishing line and birthday cards.', 'You fix the squeaky screen door. Mabel liked the squeak.'] },
   fish: { room: 'creek', skill: 'hustle', time: 240, pay: [1.5, 5], perk: 'trout to keep, old lures, and the odd big catch', ing: 'fishing in Willow Creek',
     lines: ['You catch a fat brown trout and sell it to Rosie.', 'You catch two little ones. Rosie takes them for the soup.', 'You catch an old boot. Then a trout. Rosie buys the trout.', 'Nothing for an hour, then three in a row. Rosie is pleased.'] },
-  chop: { room: 'creek', skill: 'fitness', time: 150, item: 'lumber', ing: 'chopping deadfall into lumber',
-    lines: ['You split a fallen pine into a decent board.', 'Your axe sticks in a knot. You win, eventually. One board.', 'You stack another board by the creek. Your shoulders ache.', 'A deer watches you work, unimpressed. One more board.'] },
+  chop: { room: 'creek', skill: 'fitness', time: 150, item: 'logs', ing: 'chopping deadfall into logs',
+    lines: ['You limb a fallen pine and buck it into a log.', 'Your axe sticks in a knot. You win, eventually. One log.', 'You roll another log onto the pile by the creek. Your shoulders ache.', 'A deer watches you work, unimpressed. One more log.'] },
+  // Sawing logs into boards (lumber): slowly by hand at home, or fast on the bandsaw at any sawmill (see player.js: MILL).
+  saw: { room: 'MILL', skill: 'construction', time: 300, use: { logs: 1 }, make: 'lumber', makeN: 2, ing: 'sawing logs into boards',
+    lines: ['You rip a log into boards with a bow saw. Sawdust everywhere.', 'The saw binds halfway through. You wedge it and keep going.', 'Two boards, a little crooked. They\'ll hold a wall up.'] },
+  // Not a job: showering takes 10 seconds (cmdShower starts it, player.js finishes it). SHOWER never matches a room, so it isn't listed anywhere.
+  shower: { room: 'SHOWER', skill: 'fitness', time: 10, hidden: true, ing: 'taking a shower', lines: [] },
   dishwash: { room: 'diner', skill: 'service', time: 240, pay: [4.2, 5.1], clean: true, perk: 'tips grow with the town; leftovers to take home', maxRank: 0, ing: 'washing dishes at Rosie\'s',
     lines: ['You scrub a mountain of plates. Rosie slides you a pancake.', 'You wash the coffee pot until it shines. Rosie notices.', 'A trucker leaves a dollar in the sink "for the dishwasher."', 'You break one mug. Rosie says she never liked that mug.'] },
   cook: { room: 'diner', skill: 'service', time: 300, pay: [9.5, 11.5], clean: true, perk: 'tips grow with the town; leftovers to take home', rank: 1, ing: 'working the grill at Rosie\'s',
@@ -44,11 +49,12 @@ const JOBS = {
   build: { room: 'SITE', skill: 'construction', time: 180, ing: 'building',
     lines: ['You frame another wall.', 'You hammer nails until your arm goes numb.', 'You square up a corner and check it twice.', 'A breeze knocks your hat off. The wall stays up. Progress.'] },
 };
-const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', lumber: 'chop', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs', whittle: 'carve', foraging: 'forage', berries: 'forage', smoking: 'smoke', baking: 'bake' };
+const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', logs: 'chop', saw: 'saw', sawing: 'saw', mill: 'saw', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs', whittle: 'carve', foraging: 'forage', berries: 'forage', smoking: 'smoke', baking: 'bake' };
 
 // Goods at Finch's. sell = what Mabel pays you for one.
 const GOODS = {
-  lumber:   { p: 6, sell: 3, unit: 'board', d: 'A pine board. The bones of every building in town.' },
+  lumber:   { p: 6, sell: 3, unit: 'board', d: 'A sawn pine board. The bones of most buildings in town. Saw logs into boards at home, or on the bandsaw at a sawmill.' },
+  logs:     { p: 3, sell: 1.5, unit: 'log', d: 'A pine log, limbed and bucked. Log cabins and logging camps are built from them; saw them into boards for everything else.' },
   nails:    { p: 12, unit: 'box', d: 'A box of nails. A cabin eats eight boxes.' },
   shingles: { p: 15, unit: 'bundle', d: 'A bundle of cedar shingles, for a roof that keeps the rain out.' },
   glass:    { p: 20, unit: 'pane', d: 'A pane of window glass, wrapped in newspaper.' },
@@ -100,8 +106,8 @@ const STARTER_CLOTHES = ['faded t-shirt', 'worn jeans', 'old sneakers'];
 
 // kind: home (rooms to live in or rent out) or business (slots = staff it can use, cat = what townsfolk buy there).
 const BLUEPRINTS = {
-  cabin: { n: 'Cabin', kind: 'home', rooms: 1, comfort: 5, rent: 1, mat: { lumber: 80, nails: 8 }, work: 50, req: {},
-    d: 'One room, a woodstove, a cot and a door that mostly closes. Home.' },
+  cabin: { n: 'Log Cabin', kind: 'home', rooms: 1, comfort: 5, rent: 1, mat: { logs: 60, nails: 8 }, work: 50, req: {},
+    d: 'One room of notched logs, a woodstove, a cot and a door that mostly closes. Home.' },
   house: { n: 'House', kind: 'home', rooms: 3, comfort: 15, rent: 1.5, family: true, shower: 24 * 3600, mat: { lumber: 240, nails: 24, shingles: 20, glass: 12 }, work: 200, req: { construction: 5 },
     d: 'Two bedrooms, a porch and real glass windows. Room for a family, or for tenants.' },
   bunkhouse: { n: 'Bunkhouse', kind: 'home', rooms: 4, comfort: -5, rent: .8, mat: { lumber: 180, nails: 16, shingles: 12 }, work: 140, req: { construction: 3 },
@@ -124,15 +130,15 @@ const BLUEPRINTS = {
     d: 'Workbenches, a lathe and shelves of chairs, toys and birdhouses waiting to be shipped to shops.' },
   brewery: { n: 'Brewery', kind: 'business', cat: 'producer', makes: 'beer', supply: 'groceries', per: .25, rate: 4, price: 13, slots: 3, weight: 1, lvl: 1, mat: { lumber: 240, nails: 20, glass: 12 }, work: 200, req: { construction: 4 },
     d: 'Copper kettles, oak barrels and the warm smell of malt. The first beer brewed in Bootstrap since Prohibition.' },
-  // Pine County only: fells timber and bucks it into boards. Needs no input; sawmills and workshops buy its lumber,
-  // and the owner can take boards to build with.
-  loggingcamp: { n: 'Logging Camp', kind: 'business', cat: 'producer', makes: 'lumber', rate: 6, price: 7, slots: 4, weight: 1, zone: ['logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 100, nails: 8 }, work: 80, req: { construction: 2 },
+  // Pine County only: fells timber and bucks it into logs. Needs no input; sawmills buy its logs,
+  // and the owner can take logs to build with or saw into boards.
+  loggingcamp: { n: 'Logging Camp', kind: 'business', cat: 'producer', makes: 'logs', rate: 6, price: 4, slots: 4, weight: 1, zone: ['logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { logs: 80, nails: 8 }, work: 80, req: { construction: 2 },
     d: 'A skid road, a bunkhouse trailer, two chainsaws and a log deck stacked with fresh-cut fir.' },
   // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
   market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 280, nails: 24, glass: 16 }, work: 240, req: { construction: 4 },
     d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
-  sawmill: { n: 'Sawmill', kind: 'business', supply: 'lumber', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9a', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
+  sawmill: { n: 'Sawmill', kind: 'business', supply: 'logs', cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9a', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
     d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },
   apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, comfort: 5, rent: 1.1, lvl: 2, mat: { lumber: 520, nails: 48, shingles: 40, glass: 32 }, work: 450, req: { construction: 7 },
     d: 'Three stories of apartments with a laundry room in the basement and bikes on every balcony.' },
@@ -181,6 +187,7 @@ const NPCS = {
   hattie: { n: 'Mayor Hattie Briggs', room: 'townhall', d: 'Mayor Briggs wears a pantsuit, reading glasses on a chain and the look of someone with big plans.' },
   mabel:  { n: 'Mabel Finch', room: 'store', d: 'Mabel Finch is small, sharp-eyed and keeps a ledger of every favor ever done in this town.' },
   dale:   { n: 'Dale', room: 'motel', d: 'Dale is the night clerk, the day clerk and, as far as anyone can tell, the only clerk.' },
+  doris:  { n: 'Doris', room: 'bank', d: 'Doris has worked the teller window at Bootstrap Savings & Loan for thirty-one years. She counts bills faster than you can blink and has never once come up short.' },
 };
 // Promotions at the NPC workplaces. Each rank needs shifts there, skill, friendship with the boss and
 // something specific (see careers.js), and then you have to ask. Pay for every job at that place goes up.
@@ -196,6 +203,7 @@ const SELF = new Set(['pie', 'berry pie', 'six-pack', 'trout', 'smoked trout', '
 function qtyOf(n, k) {
   const U = require('./util'), g = GOODS[k]; n = Math.floor(n);
   if (!g) return `${n} ${k}`;
+  if (k === 'logs') return U.plural(n, 'log');
   if (SELF.has(k)) return n === 1 ? `1 ${k}` : `${n} ${/trout$/.test(k) ? k : U.plWord(k)}`;
   return `${U.plural(n, g.unit)} of ${g.of || k}`;
 }

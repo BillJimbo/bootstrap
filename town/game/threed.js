@@ -36,7 +36,8 @@ function room(p) {
   const P = require('./player'), X = require('./cmd2'), H = require('./people'), R = require('./rel'), FN = require('./finch'), PT = require('./patrons'), { inRoom } = require('./state');
   const people = [], items = [], jobs = [], things = [], acts = [];
   // people
-  for (const [id, n] of Object.entries(D.NPCS)) if (n.room === r) people.push({ name: n.n, who: 'npc', role: id === 'pete' ? 'bench' : 'counter', acts: [['Talk', `talk ${id}`], ['Look', `look ${n.n.split(' ').pop().toLowerCase()}`], ...giftActs(st, id)] });
+  const TELLER = [['My account', 'bank'], ['Deposit…', 'deposit {}', 'Deposit how much?'], ['Withdraw…', 'withdraw {}', 'Withdraw how much?'], ['Repay…', 'repay {}', 'Repay how much?']];
+  for (const [id, n] of Object.entries(D.NPCS)) if (n.room === r) people.push({ name: n.n, who: 'npc', role: id === 'pete' ? 'bench' : 'counter', acts: [['Talk', `talk ${id}`], ...(id === 'doris' ? TELLER : []), ['Look', `look ${n.n.split(' ').pop().toLowerCase()}`], ...giftActs(st, id)] });
   for (const x of X.residentsHere(r)) { const first = x.first.toLowerCase(); people.push({ name: `${x.first} ${x.last}`, who: 'folk', role: l && l.building && (l.building.staff || []).includes(x.id) ? 'counter' : 'guest', acts: [['Talk', `talk ${first}`], ...giftActs(st, first)] }); }
   // other players aren't listed here: they come live in their own message (others), with where they're standing
   // things to look at
@@ -45,9 +46,9 @@ function room(p) {
   // jobs here
   for (const a of Object.keys(D.JOBS)) {
     const J = D.JOBS[a];
-    const ok = J.room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (J.room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r);
+    const ok = J.room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (J.room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r) || (J.room === 'MILL' && (P.millAt(r) || (P.homeLot(st) && P.homeLot(st).id === r)));
     if (!ok || !P.rankOk(st, a)) continue;
-    const pay = J.pay ? `${money(J.pay[0])}–${money(J.pay[1])} a shift` : J.make ? `makes ${J.make}` : '';
+    const pay = J.pay ? `${money(J.pay[0])}–${money(J.pay[1])} a shift` : a === 'saw' ? `${P.millAt(r) ? P.MILL_BOARDS : J.makeN} boards a log${P.millAt(r) && l.building.owner !== p.name ? `, ${money(P.MILL_FEE)} a log` : ''}` : J.make ? `makes ${J.make}` : '';
     jobs.push({ name: a, note: [pay, J.skill].filter(Boolean).join(', '), on: st.act === a, acts: st.act === a ? [['Stop working', 'stop']] : [[`Start: ${a}`, a], ['About this job', 'jobs']] });
   }
   // things for sale
@@ -64,6 +65,7 @@ function room(p) {
     if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? `yours · gas ${(st.gas || 0).toFixed(1)}/${P.TANK} gal` : '5s a block, Hwy 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [[`Fill up the tank ($${P.GAS_PRICE.toFixed(2)}/gal)`, 'fill up'], ['Check the gauge', 'gauge']] : [['Buy the pickup ($2,500)', 'buy pickup']] });
     if (r === 'sals' && st.pickup) acts.push(['Fill up the tank', 'fill up']);
     if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell lumber…', 'sell {} lumber', `Sell how many boards? (you have ${st.inv.lumber})`]);
+    if (atStore && (st.inv.logs || 0) > 0) acts.push(['Sell logs…', 'sell {} logs', `Sell how many logs? (you have ${st.inv.logs})`]);
   }
   const kind = PT.kindOf(l);
   if (kind) {
@@ -92,7 +94,13 @@ function room(p) {
     A('Rename…', 'rename {}', 'New name?');
   }
   if (street) { const roads = require('./roads'); if (roads.lookLine && roads.lookLine(r)) A('Roads', 'roads'); }
-  return { people, items, jobs, things, acts };
+  // a shower stall: at the motel and in any home (you can use the one at the motel, or in a place you own)
+  let shower = null;
+  if (r === 'motel' || (l && l.building && (D.BLUEPRINTS[l.building.bp].kind === 'home' || l.owner === p.name))) {
+    const can = r === 'motel' || (l && l.building && l.owner === p.name);
+    shower = st.act === 'shower' ? [['Get out early', 'stop']] : can ? [[r === 'motel' && !st.motel ? `Take a shower (${money(R.showerCost(st))})` : 'Take a shower', 'shower']] : [['Look around', 'look']];
+  }
+  return { people, items, jobs, things, acts, shower };
 }
 
 // The map the player is on: open blocks with their grid spots and links, the places on each, and where the player is.

@@ -1,12 +1,12 @@
 // Finch's General Store has supply and demand. Mabel gets a set amount of each building supply and business
 // supply every day (the truck comes at midnight); as her shelves empty, her prices climb (up to +50%).
-// Lumber people sell her goes back on the shelf, and she pays less for it when she's already overstocked.
+// Lumber and logs people sell her go back on the shelf, and she pays less for it when she's already overstocked.
 // Gifts and clothes aren't limited.
 const { G } = require('./state');
 const D = require('./data');
 
-const FULL = { lumber: 300, nails: 40, shingles: 30, glass: 25, groceries: 150, merchandise: 150 };
-const MAX = { lumber: 600 }; // the most she'll store; past this she stops buying
+const FULL = { lumber: 300, logs: 200, nails: 40, shingles: 30, glass: 25, groceries: 150, merchandise: 150 };
+const MAX = { lumber: 600, logs: 400 }; // the most she'll store; past this she stops buying
 const limited = k => FULL[k] !== undefined;
 function shelves() {
   const w = G.world, d = require('./world').dayNum();
@@ -15,6 +15,7 @@ function shelves() {
     w.finch = { day: d, left: {} };
     for (const k of Object.keys(FULL)) w.finch.left[k] = Math.max(FULL[k], MAX[k] ? Math.min(old[k] || 0, MAX[k]) : 0); // below the usual amount, the truck tops it up; above it, what's there stays
   }
+  for (const k of Object.keys(FULL)) if (w.finch.left[k] == null) w.finch.left[k] = FULL[k]; // a good she started stocking today
   return w.finch.left;
 }
 const left = k => limited(k) ? Math.floor(shelves()[k]) : Infinity;

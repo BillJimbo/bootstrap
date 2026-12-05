@@ -14,13 +14,14 @@ const SUPPLY = {
   merchandise: { unit: 'box', many: 'boxes', value: 50, local: 12, phone: 16, what: 'goods to sell' },
   beer:        { unit: 'keg', value: 50, local: 0, phone: 15, what: 'beer' },
   film:        { unit: 'reel', value: 50, local: 0, phone: 15, what: 'films to show' },
-  lumber:      { unit: 'board', value: 25, local: 6, phone: 8, what: 'logs to mill' },
+  lumber:      { unit: 'board', value: 25, local: 6, phone: 8, what: 'boards' },
+  logs:        { unit: 'log', value: 25, local: 3, phone: 5, what: 'logs to mill' },
   trout:       { unit: 'fish', value: 30, local: 0, phone: 9, what: 'fish to can' },
 };
 const DELIVERY = 2 * 3600, LOCAL_DELIVERY = 1800, START_STOCK = 30, MAX_ORDER = 1000, MAX_OUTPUT = 600;
 const H = () => require('./people');
 const supplyOf = l => l && l.building && D.BLUEPRINTS[l.building.bp].supply || null;
-const qty = (n, s) => s === 'trout' ? `${Math.floor(n)} trout` : `${plural(Math.floor(n), SUPPLY[s].unit, SUPPLY[s].many)} of ${s}`;
+const qty = (n, s) => s === 'trout' ? `${Math.floor(n)} trout` : s === 'logs' ? plural(Math.floor(n), 'log') : `${plural(Math.floor(n), SUPPLY[s].unit, SUPPLY[s].many)} of ${s}`;
 const pending = b => (b.orders || []).reduce((a, o) => a + o.n, 0);
 
 // ---------- producers: farms, workshops, breweries ----------

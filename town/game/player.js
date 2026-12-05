@@ -42,6 +42,10 @@ const isClean = st => st.clean > now();
 const wearing = (st, k) => Object.values(st.worn).includes(k);
 const wearingBoots = st => !!(st.worn.feet && D.CLOTHES[st.worn.feet] && D.CLOTHES[st.worn.feet].work);
 function homeLot(st) { const l = st.home && G.world.lots[st.home]; return l && l.building ? l : null; }
+// Sawing logs (the saw job): by hand at home, or on the bandsaw at any finished sawmill, which is faster and wastes less.
+// Someone else's mill charges MILL_FEE a log, paid to its owner.
+const MILL_FEE = 1, MILL_BOARDS = 3, MILL_SPEED = 2.5;
+const millAt = room => { const l = G.world.lots[room]; return l && l.building && l.building.bp === 'sawmill' ? l : null; };
 
 // Where a job happens for this player ("SITE" means their own construction site)
 function jobRoom(p, a) {
@@ -54,6 +58,8 @@ function jobRoom(p, a) {
     return mine ? mine.id : null;
   }
   if (J.room === 'HOME') { const h = homeLot(p.st); return h ? h.id : null; } // crafts at your own place
+  if (J.room === 'MILL') { if (millAt(p.st.room)) return p.st.room; const h = homeLot(p.st); return h ? h.id : null; } // a sawmill you're standing in, or home
+  if (J.room === 'SHOWER') return p.st.shower ? p.st.shower.room : null; // the shower you stepped into
   if (J.room === 'ROAD') return require('./roads').projectFrom(p.st.room) ? p.st.room : null; // next to survey stakes
   if (J.room === 'HELP') return p.st.helping ? D.NPCS[p.st.helping.id].room : null; // a favor someone asked for
   if (J.room !== 'SITE') return J.room;
@@ -84,7 +90,9 @@ function blocker(p, a) {
   if (J.boots && !wearingBoots(st)) return 'Sal won\'t let you in the garage without work boots. (Finch\'s General Store)';
   if (a === 'build') { const r = jobRoom(p, a); if (!r) return 'You don\'t have anything under construction. (buy a lot at Town Hall, then build there)'; }
   if (J.room === 'HOME' && !homeLot(st)) return 'You need a place of your own for that. (build a cabin or house, then movein)';
-  if (J.use) for (const [k, n] of Object.entries(J.use)) if ((st.inv[k] || 0) < n) return `You need ${n} ${k} for that. You have ${st.inv[k] || 0}.${k === 'blackberries' ? ' (forage at Willow Creek)' : k === 'trout' ? ' (fish at Willow Creek)' : ''}`;
+  if (J.room === 'MILL' && !homeLot(st) && !millAt(st.room)) return 'Saw logs at a place of your own, or on the bandsaw at a sawmill. (build a log cabin, then movein)';
+  if (J.room === 'MILL') { const m = millAt(st.room); if (m && m.building.owner !== p.name && st.cash < MILL_FEE) return `The sawmill charges ${money(MILL_FEE)} a log. You have ${money(st.cash)}.`; }
+  if (J.use) for (const [k, n] of Object.entries(J.use)) if ((st.inv[k] || 0) < n) return `You need ${n} ${k} for that. You have ${st.inv[k] || 0}.${k === 'blackberries' ? ' (forage at Willow Creek)' : k === 'trout' ? ' (fish at Willow Creek)' : k === 'logs' ? ' (chop at Willow Creek, or buy logs at Finch\'s)' : ''}`;
   if (J.pay && hoursLeft(st, a) <= 0) return `${HOME_TIME[J.room] || 'That\'s all the work there is today.'} (NPC jobs: ${D.NPC_HOURS / 3600} hours a day at each place, ${D.NPC_HOURS_TOTAL / 3600} in all; resets at midnight)`;
   if (a === 'roadwork' && !require('./roads').projectFrom(st.room)) { const h = require('./roads').standHint(); return h ? `There's no road being built from here. Volunteers work at ${h.text}, next to the survey stakes.` : 'No new roads are being built right now. (roads)'; }
   if (a === 'helpout' && !st.helping) return 'Nobody needs your help right now. (ask someone: Need a hand with anything?)';
@@ -92,7 +100,7 @@ function blocker(p, a) {
   if (a === 'work') { const r = jobRoom(p, a); if (!r) return 'You don\'t have a job at a player business, or a business of your own. (board shows open jobs)'; }
   return null;
 }
-const shiftTime = (st, a) => a === 'helpout' ? (st.helping ? st.helping.secs : 60) : D.JOBS[a].time / ((1 + .03 * (lvl(st, D.JOBS[a].skill) - 1)) * (1 + .01 * (lvl(st, 'fitness') - 1)));
+const shiftTime = (st, a) => a === 'helpout' ? (st.helping ? st.helping.secs : 60) : a === 'shower' ? D.JOBS.shower.time : D.JOBS[a].time / (a === 'saw' && millAt(st.room) ? MILL_SPEED : 1) / ((1 + .03 * (lvl(st, D.JOBS[a].skill) - 1)) * (1 + .01 * (lvl(st, 'fitness') - 1)));
 // Promotion rank at an NPC workplace multiplies the pay of every job there.
 const rankAt = (st, room) => (st.careers && st.careers[room] && st.careers[room].r) || 0;
 const rankMult = (st, a) => (D.CAREER_ROOMS.includes(D.JOBS[a].room) ? D.RANK_MULT[rankAt(st, D.JOBS[a].room)] : 1) * (D.JOBS[a].room === 'diner' && R.perk(st, 'rosie', R.FRIEND) ? 1.1 : 1);
@@ -150,6 +158,14 @@ function finishShift(p) {
     return;
   }
   if (a === 'helpout') { require('./favors').finishHelp(p); return; }
+  if (a === 'shower') { // ten seconds under the water: clean, and pay for it now (nothing if you got out early)
+    const sh = st.shower; st.shower = null;
+    if (!sh) { stopAct(p); return; }
+    if (sh.cost && st.cash < sh.cost) { stopAct(p, C('y', `Dale wants ${money(sh.cost)} for the hot water, and you don't have it.`)); return; }
+    st.cash -= sh.cost || 0; st.clean = now() + sh.dur;
+    stopAct(p, `${sh.msg} ${C('d', `(clean for ${require('./util').fmtT(sh.dur)})`)}`);
+    return;
+  }
   if (a === 'roadwork') { // volunteer work on a new road: construction XP and the mayor's thanks, no pay
     const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
     const res = require('./roads').work(p, (1 + .06 * (L - 1)) * gloves);
@@ -167,10 +183,21 @@ function finishShift(p) {
     return;
   }
   if (J.make) { // crafts at home: use something up, make something
+    let made = J.makeN || 1, extra = '';
+    const mill = a === 'saw' && millAt(st.room);
+    if (mill) { // the bandsaw: more boards from a log, and the owner's fee
+      made = MILL_BOARDS; msg = pick(['The bandsaw screams through a log. Three clean boards.', 'You feed a log to the headrig and stack the boards it spits out.', 'Sawdust in your hair, three boards on the cart.']);
+      if (mill.building.owner !== p.name) {
+        const o = G.players.get(mill.building.owner);
+        st.cash -= MILL_FEE; if (o) { o.st.cash += MILL_FEE; o.st.stats.earned += MILL_FEE; o.dirty = true; }
+        const b = mill.building; b.day = b.day || { rev: 0, cogs: 0, wages: 0, rent: 0 }; b.day.rev += MILL_FEE;
+        extra = C('d', ` (-${money(MILL_FEE)} to ${esc(mill.building.name)})`);
+      }
+    }
     for (const [k, n] of Object.entries(J.use)) { st.inv[k] -= n; if (st.inv[k] <= 0) delete st.inv[k]; }
-    st.inv[J.make] = (st.inv[J.make] || 0) + 1;
+    st.inv[J.make] = (st.inv[J.make] || 0) + made;
     gainXp(p, J.skill, 8 + L);
-    out(p, `${msg} ${C('d', `(${st.inv[J.make]} ${J.make})`)}`);
+    out(p, `${msg}${extra} ${C('d', `(${st.inv[J.make]} ${J.make}${a === 'saw' ? `, ${st.inv.logs || 0} logs left` : ''})`)}`);
     return;
   }
   if (a === 'work') {
@@ -305,7 +332,7 @@ function tickPlayer(p, dt) {
       let guard = 0;
       while (st.act && st.prog >= shiftTime(st, st.act) && guard++ < 500) {
         st.prog -= shiftTime(st, st.act);
-        const b = blocker(p, st.act) || (jobRoom(p, st.act) !== st.room ? 'You\'re not at work anymore.' : null);
+        const b = blocker(p, st.act) || (jobRoom(p, st.act) !== st.room ? (st.act === 'shower' ? 'You left with shampoo in your hair.' : 'You\'re not at work anymore.') : null);
         if (b) {
           const a = st.act, capped = D.JOBS[a].pay && hoursLeft(st, a) <= 0 && jobRoom(p, a) === st.room;
           stopAct(p, C('y', `You stop ${D.JOBS[a].ing}. ${b}`));
@@ -347,4 +374,4 @@ function netWorth(p) {
   return st.cash + lots.reduce((a, l) => a + propertyValue(l), 0) - st.taxOwed + require('./bank').netOf(st);
 }
 
-module.exports = { TANK, GAS_PRICE, GAL_BLOCK, gasFor, canDrive, drivingNow, propertyValue, buildingValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
+module.exports = { millAt, MILL_FEE, MILL_BOARDS, MILL_SPEED, TANK, GAS_PRICE, GAL_BLOCK, gasFor, canDrive, drivingNow, propertyValue, buildingValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };

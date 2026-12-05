@@ -78,7 +78,7 @@ function economy() {
 // ---------- Old Pete ----------
 const TIPS = [
   'Every boss has a favorite pitch. Sal likes skill, Rosie likes a good record, Mabel likes friends, and the mayor likes nerve.',
-  'Mabel pays more for lumber when her shelf is low. Chop wood when the town is building.',
+  'Mabel pays more for lumber when her shelf is low. Saw boards when the town is building: two a log by hand, three on a sawmill\'s bandsaw.',
   'Folks who drive out of town for work will quit the commute if you pay them more than they make out there.',
   'Rosie\'s tips go up with every family that moves to town. Grow the town, get a raise.',
   'Repairs at Town Hall teach you building twice as fast as anything else.',
@@ -114,7 +114,7 @@ function next(p) {
   if (Pl.hoursLeft && st.act && D.JOBS[st.act] && D.JOBS[st.act].pay && Pl.hoursLeft(st, st.act) < 3600) return 'You\'re about out of hours with the boss today. Forage, fish, chop wood, or work on something of your own.';
   if (!lots.length) return st.cash >= price ? `You've got ${money(st.cash)}. A lot costs ${money(price)} at Town Hall. Buy one before the price goes up again.` : `Save up for a lot. They're ${money(price)} at Town Hall and only getting pricier. That's ${money(price - st.cash)} to go.`;
   const empty = lots.find(l => !l.building && !l.site);
-  if (empty) return lvl('construction') < 3 ? 'You\'ve got a lot. Start with a cabin: eighty boards and eight boxes of nails. Chop what you can at the creek. Do repairs at Town Hall to learn the trade.' : 'You\'ve got an empty lot. Look at the blueprints and build something the town needs.';
+  if (empty) return lvl('construction') < 3 ? 'You\'ve got a lot. Start with a log cabin: sixty logs and eight boxes of nails. Chop the logs yourself at the creek. Do repairs at Town Hall to learn the trade.' : 'You\'ve got an empty lot. Look at the blueprints and build something the town needs.';
   const site = lots.find(l => l.site);
   if (site) return site.site.contract ? 'Your contractor is building. Keep your cash up so they don\'t stop.' : 'Keep building. Wear gloves, and if you\'re in a hurry, hire a Contractor\'s Yard.';
   if (!home && mine.some(l => bp(l).kind === 'home')) return 'You built a home. Type movein and stop paying Dale.';

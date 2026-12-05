@@ -29,6 +29,9 @@ const TASTES = {
   mabel: { love: ['crossword', 'cannery bottle'], like: ['flowers', 'wildflowers', 'trout', 'carved bird', 'arrowhead'], hate: ['donuts'],
     hint: 'Crosswords, in pen. And the old cannery bottles that wash up in the creek. My husband worked the line there.',
     say: { love: 'Oh. You\'ve been paying attention.', like: 'That\'s very kind of you.', meh: 'Thank you, dear.', hate: 'Rosie\'s donuts? I\'m watching my figure, dear.' } },
+  doris: { love: ['crossword', 'berry pie'], like: ['coffee', 'flowers', 'wildflowers', 'carved bird', 'cannery bottle'], hate: ['trout'],
+    hint: 'A crossword between customers keeps me sharp. And a homemade pie, hon. Store-bought doesn\'t count.',
+    say: { love: 'Well, now. Thirty-one years and nobody\'s done that.', like: 'Aren\'t you thoughtful.', meh: 'Thank you, hon. I\'ll put it by the register.', hate: 'A fish? In a bank? Take that outside before it gets on the deposit slips.' } },
   dale: { love: ['donuts', 'smoked trout'], like: ['coffee', 'crossword', 'pie', 'berry pie', 'blackberries', 'six-pack'], hate: ['flowers', 'wildflowers'],
     hint: 'Donuts. Glazed. Or smoked trout, if anybody in this town ever learns to smoke trout.',
     say: { love: 'Oh, you beautiful person.', like: 'Hey, thanks. Seriously.', meh: 'Oh. Cool. Thanks.', hate: 'I\'m allergic to those. I\'m going to sneeze on the guest book now.' } },
@@ -52,9 +55,12 @@ const FAVORS = {
   hattie: [{ item: 'glass', n: 1, ask: 'Somebody\'s baseball went through the records room window. One pane of glass, please!' },
     { item: 'lumber', n: 10, ask: 'We\'re building a stage for the Founders\' Day picnic. Could you bring ten boards of lumber?' },
     { task: 'deliver', thing: 'letter', to: 'dale', ask: 'Run this letter over to Dale at the motel? It\'s about his business license. Don\'t read it.' }],
-  mabel: [{ item: 'lumber', n: 8, ask: 'The mill\'s delivery is late again. Chop me eight boards and I\'ll pay above the usual.' },
+  mabel: [{ item: 'lumber', n: 8, ask: 'The mill\'s delivery is late again. Saw me eight boards and I\'ll pay above the usual.' },
     { item: 'wildflowers', n: 1, ask: 'Would you pick some wildflowers for my husband\'s grave behind the church? The creek has the nicest ones.' },
     { task: 'deliver', thing: 'package', to: 'resident', ask: 'Somebody new in town ordered this. Would you carry it over to them?' }],
+  doris: [{ item: 'coffee', n: 1, ask: 'I can\'t leave the window, hon. Would you bring me a coffee from Rosie\'s?' },
+    { task: 'deliver', thing: 'letter', to: 'hattie', ask: 'The treasury statement has to get to the mayor today. Walk it next door for me?' },
+    { task: 'stay', secs: 900, ing: 'rolling coins in the back room for Doris', ask: 'Somebody paid off a loan in quarters. All of it. Help me roll them for fifteen minutes?' }],
   dale: [{ item: 'glass', n: 1, ask: 'Room six has a cracked window. Again. I need one pane of glass.' },
     { item: 'coffee', n: 2, ask: 'Double shift tonight. Bring me two of Rosie\'s coffees and you\'re my favorite person.' },
     { task: 'stay', secs: 3600, ing: 'watching the motel desk while Dale naps', ask: 'Watch the desk for an hour while I nap? Nobody ever comes. Probably.' }],
@@ -134,6 +140,10 @@ function options(p, id, back) {
   // Conversation built from what's going on in town (chat.js).
   const CH = require('./chat'), talk = lines => { say(p, id, lines.join(' ')); if (back) back(); };
   if (['rosie', 'mabel', 'sal', 'dale'].includes(id)) opts.push(['How\'s business?', () => talk(CH.business(p, id))]);
+  if (id === 'doris') { // the teller: banking from the conversation
+    const run = c => () => require('./commands').run(p, c);
+    opts.push(['How\'s my account?', run('bank')]); opts.push(['What are your rates?', run('rates')]);
+  }
   if (id === 'hattie') { opts.push(['What\'s going on in town?', () => talk(CH.townNews())]); opts.push(['How\'s the economy?', () => talk(CH.economy())]); }
   if (id === 'pete') { opts.push(['What should I do next?', () => talk([CH.next(p)])]); opts.push(['Got any tips?', () => talk([CH.tip()])]); }
   if (TASTES[id]) opts.push(['What do you like?', () => { say(p, id, TASTES[id].hint); if (back) back(); }]);
