@@ -218,7 +218,7 @@ function startJob(p, a) {
   out(p, C('G', `You start ${J.ing}.`) + C('d', ' (it keeps going on its own, even after you close the page; stop to quit)'));
   const rate = P.rateFor(st, a);
   out(p, C('d', `Each shift takes about ${fmtT(P.shiftTime(st, a))}.${rate ? ` At your level it pays about ${money(rate)}/hr.` : ''}`));
-  if (a === 'work' && M.lot(r) && M.lot(r).building && M.lot(r).building.owner === p.name) out(p, C('d', 'It\'s your place, so there\'s no wage: being on duty brings customers in, and every sale is yours. (biz shows how it\'s doing)'));
+  if (a === 'work' && M.lot(r) && M.lot(r).building && M.lot(r).building.owner === p.name) { const bp = D.BLUEPRINTS[M.lot(r).building.bp]; out(p, C('d', bp.cat === 'producer' ? `It's your place, so there's no wage: you count as crew, and everything you make (${bp.makes}) is yours. (biz shows how it's doing)` : bp.cat === 'industry' ? 'It\'s your place, so there\'s no wage: you count as crew, and the export money is yours. (biz shows how it\'s doing)' : 'It\'s your place, so there\'s no wage: being on duty brings customers in, and every sale is yours. (biz shows how it\'s doing)')); }
   if (J.pay) { const left = P.hoursLeft(st, a); if (left < D.NPC_HOURS) out(p, C('d', `You have ${fmtT(left)} of work left here today.`)); }
 }
 function cmdStop(p) {

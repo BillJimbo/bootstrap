@@ -202,8 +202,9 @@ function finishShift(p) {
   }
   if (a === 'work') {
     const l = G.world.lots[jobRoom(p, a)], b = l.building;
+    if (D.WORK_LINES[b.bp]) msg = pick(D.WORK_LINES[b.bp]); // logging, milling: not serving customers
     gainXp(p, 'service', 9 + L);
-    if (b.owner === p.name) { out(p, `${msg} ${C('d', '(your own place: no wage, but every sale is yours)')}`); return; }
+    if (b.owner === p.name) { const cat = D.BLUEPRINTS[b.bp].cat; out(p, `${msg} ${C('d', cat === 'producer' ? `(your own place: no wage, but the ${D.BLUEPRINTS[b.bp].makes} are yours)` : cat === 'industry' ? '(your own place: no wage, but the export money is yours)' : '(your own place: no wage, but every sale is yours)')}`); return; }
     const owner = G.players.get(b.owner), pay = st.job.wage * shiftTime(st, a) / 3600;
     if (!owner || owner.st.cash < pay) {
       stopAct(p, C('R', `${esc(b.name)} can't pay you for that shift.`) + C('d', ' You stop working. (resign to quit for good)'));

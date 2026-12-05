@@ -353,6 +353,7 @@ const T3=(()=>{
   }
   // One frame of a person: walking (arms and legs swing), working (the job's pose), or standing still.
   function animate(g,moving,ph,act,t){
+    if(act==='work'&&inside){const sid=inside.userData.sid;if(sid==='loggingcamp')act='chop';else if(sid==='sawmill')act='saw';}
     const b=g.userData.body;if(!b)return;const[lL,lR,aL,aR]=b.userData.limbs,type=act?(JOB_ANIM[act]||'busy'):null;
     setTool(g,type);
     for(const x of[lL,lR,aL,aR])x.rotation.set(0,0,0);b.rotation.set(0,0,0);
@@ -489,6 +490,30 @@ const T3=(()=>{
     if(D==='home'){box(g,4,1,6,0xe8e8f0,-9,0,-6);box(g,4,.5,1.2,0x6a8ac0,-9,1,-8.4);box(g,3,1.2,2,0x8a5a32,6,0,2);box(g,2.2,1.6,1.4,0x6b4a2a,10,0,-8);}
     if(D==='machines'){for(const x of[-7,0,7]){box(g,4,2.6,3,0x5a6066,x,0,-2);cyl(g,.8,1.2,0x8a8f96,x,2.6,-2);}}
     if(D==='creek'){box(g,60,.12,8,0x3f7fbf,0,0,-12,true);for(let i=0;i<10;i++)box(g,1,.5,1,0x888888,-12+i*2.7,0,-7.5+(i%2));const t=new THREE.Mesh(new THREE.ConeGeometry(2,2.6,4),mat(0xd9822b));t.position.set(-8,1.3,4);t.rotation.y=Math.PI/4;g.add(t);for(let i=0;i<6;i++)cyl(g,.25,.6,0x666666,-3+Math.cos(i)*.9,0,7.5+Math.sin(i)*.9,6);}
+    if(st.id==='loggingcamp'){ // a working landing: log decks, a loaded truck, the crew's trailer, stumps and slash, firs all around
+      const lg=(o,x,y,z,len,r,ry)=>{const q=new THREE.Group(),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10),mat(0x6b4423));m.rotation.z=Math.PI/2;q.add(m);for(const e of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r*.9,.05,10),mat(0xd9b77e));c.rotation.z=Math.PI/2;c.position.x=e*len/2;q.add(c);}q.position.set(x,y,z);q.rotation.y=ry||0;o.add(q);};
+      const deck=(x,z,ry,rows,len,r)=>{const o=new THREE.Group();rows.forEach((n,k)=>{for(let j=0;j<n;j++)lg(o,0,r+k*r*1.72,(j-(n-1)/2)*r*2.02,len,r);});o.position.set(x,0,z);o.rotation.y=ry;g.add(o);};
+      const stump=(x,z,r)=>{cyl(g,r,.6,0x7a5230,x,0,z,10);cyl(g,r*.96,.03,0xd9b77e,x,.6,z,10);};
+      box(g,46,.02,30,0x7d6a4f,0,0,-8); // the dirt landing
+      deck(-13,-11,0,[5,4,3,2],9,.6);deck(13,-13,Math.PI/2,[4,3,2,1],8,.55);
+      // a log truck, loaded and ready to go down the hill
+      {const t=new THREE.Group();box(t,2.8,2.4,2.6,0xb03020,0,.7,4);box(t,2.6,.9,1.6,0xb03020,0,.7,5.9);box(t,2.5,.9,.05,0x223344,0,2.1,2.69);box(t,3,.4,7.4,0x333333,0,.7,-1.4);
+        for(const[wx,wz]of[[-1.45,5],[1.45,5],[-1.45,-.5],[1.45,-.5],[-1.45,-3.2],[1.45,-3.2]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.5,12),mat(0x1a1a1a));w.rotation.z=Math.PI/2;w.position.set(wx,.7,wz);t.add(w);}
+        for(const[lx,ly]of[[-.85,1.6],[0,1.6],[.85,1.6],[-.43,2.45],[.43,2.45]])lg(t,lx,ly,-1.4,7.2,.45,Math.PI/2);
+        box(t,.15,2,.15,0x444444,-1.4,1.1,1.9);box(t,.15,2,.15,0x444444,1.4,1.1,1.9);box(t,.15,2,.15,0x444444,-1.4,1.1,-4.8);box(t,.15,2,.15,0x444444,1.4,1.1,-4.8);
+        t.position.set(16,0,1);t.rotation.y=.25;g.add(t);}
+      // the crew's bunkhouse trailer
+      box(g,3.2,3,8,0xd8d0b8,-17.5,.5,3);box(g,3.4,.15,8.2,0x8a8a8a,-17.5,3.5,3);box(g,.05,.8,1.3,0x334455,-15.88,2,1);box(g,.05,.8,1.3,0x334455,-15.88,2,5.6);box(g,.05,2.1,1,0x7a5a3a,-15.88,.5,3.3);box(g,1,.5,1.2,0x777777,-15.4,0,3.3);
+      for(const[px,pz]of[[-18.8,-.6],[-16.2,-.6],[-18.8,6.6],[-16.2,6.6]])box(g,.3,.5,.3,0x555555,px,0,pz);
+      // a chopping block with the axe stuck in it, and a chainsaw resting on a stump by the gas cans
+      stump(-5,-9,.75);{const ax=new THREE.Group();box(ax,.1,1.5,.1,0x8a5a32,0,0,0);box(ax,.6,.28,.1,0x9aa0a6,.18,1.35,0);ax.position.set(-5,.62,-9);ax.rotation.z=.45;g.add(ax);}
+      stump(2.5,-10,.8);box(g,.5,.45,1,0xe8701a,2.5,.62,-10);box(g,.12,.08,1.4,0x9aa0a6,2.5,.78,-11.15);box(g,.5,.7,.35,0xc0392b,3.8,0,-9.5);box(g,.5,.7,.35,0xc0392b,4.4,0,-9.8);
+      for(const[x,z,r]of[[-9,-17,.9],[-2,-16,.7],[6,-17,1],[9.5,-7,.8],[-11.5,-3,.7],[19,-9,.9],[-21,-12,.8],[0,-21,.9]])stump(x,z,r);
+      for(const[x,z]of[[-7,-21],[11,-20],[-19,-18]]){const sl=new THREE.Mesh(new THREE.ConeGeometry(2.2,1.3,7),mat(0x4a5a2a));sl.position.set(x,.65,z);sl.scale.z=.7;g.add(sl);lg(g,x+.6,.3,z+.4,3,.18,.7);lg(g,x-.5,.4,z-.2,2.6,.15,-.5);}
+      for(let i=0;i<22;i++){const x=-30+((i*13)%60),z=-24-((i*7)%10);tree(g,x,z,1.3+(i%4)*.25);}
+      box(g,.25,2.6,.25,0x6b4a2a,7,0,6);box(g,.25,2.6,.25,0x6b4a2a,10,0,6);box(g,3.6,1.4,.15,0xf2c037,8.5,1.6,6.05);
+      const wl=label([['⚠ FALLING TREES','#ffcc33'],['hard hats past this sign','#ffffff']],3.2);wl.position.set(8.5,2.35,6.2);g.add(wl);
+    }
     if(st.id==='site'){for(const x of[-5,0,5])for(const z of[-6,0])box(g,.3,7,.3,0xd4a017,x,0,z);box(g,10.3,.25,.25,0xd4a017,0,4,-6);box(g,10.3,.25,.25,0xd4a017,0,4,0);}
     if(st.id==='forsale'||st.id==='sold'){box(g,.3,2.6,.3,0x6b4a2a,0,0,-3);box(g,3,1.8,.2,st.id==='sold'?0x8a1f1f:0x2e7d32,0,1.8,-2.9);}
     // a counter, if anyone works behind it or anything is sold over it
@@ -533,7 +558,7 @@ const T3=(()=>{
     }
     // what you can do here: the room's desk, sign or board
     if(h.acts.length){const x=outd?5:8.5,z=outd?-3:-8.6,o=new THREE.Group();box(o,1.6,1.3,1,0x2a4a8a);box(o,1.4,.8,.1,0xf0f0f0,0,1.4,.45,true);o.position.set(x,0,z);g.add(o);const lb=label([['📋 '+st.l,'#66ccff']],4.6);lb.position.set(x,2.9,z);g.add(lb);addInter(g,'room',x,z,st.l,s.insideName,h.acts,o,2.8);}
-    inside.userData={counter:!!counter,bg:scene.background,fog:scene.fog,water:g.userData.water||null};$view.dataset.out=outd?'1':'0';
+    inside.userData={counter:!!counter,bg:scene.background,fog:scene.fog,water:g.userData.water||null,sid:st.id};$view.dataset.out=outd?'1':'0';
     scene.add(inside);
   }
   // people standing on the street (Old Pete on his bench, townsfolk, other players)

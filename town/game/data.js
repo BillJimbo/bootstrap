@@ -49,6 +49,16 @@ const JOBS = {
   build: { room: 'SITE', skill: 'construction', time: 180, ing: 'building',
     lines: ['You frame another wall.', 'You hammer nails until your arm goes numb.', 'You square up a corner and check it twice.', 'A breeze knocks your hat off. The wall stays up. Progress.'] },
 };
+// What a shift of work sounds like at businesses where serving customers makes no sense (the generic lines are in JOBS.work).
+const WORK_LINES = {
+  loggingcamp: ['You notch a big fir, yell "Timber!" and step back. It comes down right where you aimed.', 'You buck a downed tree into logs. The chainsaw chews through it in a cloud of chips.',
+    'You set chokers on three logs and the skidder drags them up to the landing.', 'You limb a fallen fir, working from the stump to the top. Your arms are buzzing.',
+    'You roll logs onto the deck with a peavey. The pile is taller than you now.', 'You sharpen the chain on a stump during your break. It cuts like butter after.',
+    'You help load a log truck. The driver honks twice and heads down the hill.', 'A widowmaker cracks loose overhead. You hear it in time. Everybody checks their hard hats.'],
+  sawmill: ['You feed a log to the headrig. The bandsaw screams and a clean board drops off the carriage.', 'You pull boards off the green chain and stack them with stickers between.',
+    'You run boards through the edger, squaring off the bark edges.', 'You sweep a mountain of sawdust off the deck. It\'s back in ten minutes.',
+    'You tally a load of boards for a truck headed out of state.', 'You swap a dull blade for a sharp one. The whole mill sounds happier.'],
+};
 const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', logs: 'chop', saw: 'saw', sawing: 'saw', mill: 'saw', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs', whittle: 'carve', foraging: 'forage', berries: 'forage', smoking: 'smoke', baking: 'bake' };
 
 // Goods at Finch's. sell = what Mabel pays you for one.
@@ -209,5 +219,5 @@ function qtyOf(n, k) {
   return `${U.plural(n, g.unit)} of ${g.of || k}`;
 }
 module.exports = { qtyOf, LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
-  SKILLS, SKILL_INFO, xpNeed, JOBS, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
+  SKILLS, SKILL_INFO, xpNeed, JOBS, WORK_LINES, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };
