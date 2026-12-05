@@ -31,10 +31,11 @@ function buildingInfo(p, l) {
     else if (bp.cat === 'contract') lines.push(w > 0 ? C('G', 'The crew is ready to work.') : C('y', 'No crew yet.') + (own ? C('d', ' (post job <wage> to hire builders)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     else lines.push(bp.supply && b.stock <= 0 ? C('R', 'Closed: out of ' + bp.supply + '.') : w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     if (bp.cat === 'contract') lines.push(...require('./contract').yardLines(l));
-    else if (bp.cat === 'producer') lines.push(require('./supply').producerLine(l) + (own ? C('d', ' (wholesale <price>, take <n>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''));
+    if (bp.makes) lines.push(require('./supply').producerLine(l) + C('d', (own ? ' (wholesale <price>, take <n>)' : ` (buy <n> ${bp.makes === 'lumber' ? 'boards' : bp.makes})`).replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+    if (bp.cat === 'contract' || bp.cat === 'producer') { /* listed above */ }
     else if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));
     if (bp.supply && own) lines.push(C('d', 'Stockroom: ') + require('./supply').stockLine(l).split(': ').slice(1).join(': ') + C('d', ' (stock, order <n>)'.replace('<n>', '&lt;n&gt;')));
-    if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty.`));
+    if (own && bp.cat === 'industry') lines.push(C('d', `Industry: sells out of state, about ${money(bp.export)}/hr per worker on duty${bp.makes ? ` (a third less while the yard stacks up to ${require('./supply').MILL_KEEP} boards for local buyers)` : ''}.`));
     if (own) { const d = b.day, y = b.yday; lines.push(C('d', `Today: ${money(d.rev)} in sales, ${money(d.cogs)} supplies, ${money(d.wages)} wages.`) + (y ? C('d', `  Yesterday: ${money(y.rev - y.cogs - y.wages)} profit.`) : '')); }
   }
   return lines;

@@ -67,6 +67,12 @@ function room(p) {
     if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell lumber…', 'sell {} lumber', `Sell how many boards? (you have ${st.inv.lumber})`]);
     if (atStore && (st.inv.logs || 0) > 0) acts.push(['Sell logs…', 'sell {} logs', `Sell how many logs? (you have ${st.inv.logs})`]);
   }
+  const S = require('./supply');
+  if (S.isSeller(l)) { // a logging camp, sawmill or producer: its pile, at the wholesale price
+    const b = l.building, mk = D.BLUEPRINTS[b.bp].makes, nm = mk === 'lumber' ? 'boards' : mk, ready = Math.floor(b.out || 0), each = b.sell || D.BLUEPRINTS[b.bp].price;
+    if (b.owner === p.name) { items.push({ name: nm, sec: 'your stock', price: each, note: `${ready} ready`, acts: [['Take some…', 'take {}', `Take how many ${nm}? (${ready} ready)`], ['Take all', 'take'], ['Set the wholesale price…', 'wholesale {}', `Price per ${S.SUPPLY[mk].unit}?`]] }); }
+    else items.push({ name: nm, sec: 'for sale', price: each, note: ready ? `${ready} ready` : 'none ready', acts: ready ? [[`Buy 1 (${money(each)})`, `buy 1 ${nm}`], ['Buy 10', `buy 10 ${nm}`], ['Buy some…', `buy {} ${nm}`, `How many ${nm}? (${ready} ready, ${money(each)} each)`]] : [['Look', 'look']] });
+  }
   const kind = PT.kindOf(l);
   if (kind) {
     for (const it of PT.menuOf(l)) { const nm = PT.itemName(it); items.push({ name: nm, sec: it.eat ? 'served here' : 'to go', price: it.p, note: it.eat ? (it.eat === 'fed' ? 'well fed' : 'relaxed') : '', acts: [[`Buy (${money(it.p)})`, `buy ${nm}`], ...(it.g ? [['Buy some…', `buy {} ${nm}`, `How many ${nm}?`]] : [])] }); }

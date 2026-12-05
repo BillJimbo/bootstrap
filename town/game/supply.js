@@ -26,8 +26,10 @@ const pending = b => (b.orders || []).reduce((a, o) => a + o.n, 0);
 
 // ---------- producers: farms, workshops, breweries ----------
 const isProducer = l => !!(l && l.building && D.BLUEPRINTS[l.building.bp].cat === 'producer');
+// Anything with a pile of goods to sell at a wholesale price: the producers, and the sawmill's board yard.
+const isSeller = l => !!(l && l.building && D.BLUEPRINTS[l.building.bp].makes);
 const priceOf = l => l.building.sell || D.BLUEPRINTS[l.building.bp].price;
-const producersOf = s => H().allBuildings().filter(l => isProducer(l) && D.BLUEPRINTS[l.building.bp].makes === s);
+const producersOf = s => H().allBuildings().filter(l => isSeller(l) && D.BLUEPRINTS[l.building.bp].makes === s);
 // Where an order of n units of s should come from: the cheapest producer in town with enough in stock,
 // if it beats the phone price; otherwise the phone. Never buys from yourself.
 function bestSource(s, n, buyer) {
@@ -52,6 +54,41 @@ function produce(dt) {
     if (bp.supply) { made = Math.min(made, b.stock / bp.per); b.stock -= made * bp.per; if (b.stock <= 1e-6) { b.stock = 0; if (!b.outNote && made <= 0) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + bp.supply + '.')} It can't make ${bp.makes} until you restock.`); } } }
     b.out = (b.out || 0) + made;
   }
+}
+
+// The sawmill, each game minute (people.js): its crew saws logs into boards at the pace their exports call for.
+// Boards pile up in the yard for local buyers up to MILL_KEEP; past that, trucks haul them out of state at what
+// the log was worth ($25 a log, so about $8.33 a board). While the yard is filling, a third of what's sawn stacks
+// and the rest still ships, so an owner's export money never stops. Returns the export dollars.
+const MILL_KEEP = 100, MILL_STACK = 1 / 3;
+function millStep(l, sw, hours) {
+  const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp], logs = consume(l, sw * bp.export * hours) / SUPPLY.logs.value;
+  const made = logs / bp.per, stack = Math.max(0, Math.min(made * MILL_STACK, MILL_KEEP - (b.out || 0))), ship = made - stack;
+  b.out = (b.out || 0) + stack;
+  return ship * SUPPLY.logs.value * bp.per;
+}
+// buy <n> [logs|boards|...] standing in a logging camp, sawmill or other producer: straight off the pile at the
+// owner's wholesale price, money to the owner. Returns false if this isn't such a place (so other buys run).
+const ALIAS = { board: 'lumber', boards: 'lumber', plank: 'lumber', planks: 'lumber', log: 'logs', crate: 'groceries', crates: 'groceries', keg: 'beer', kegs: 'beer', box: 'merchandise', boxes: 'merchandise' };
+function cmdYardBuy(p, args) {
+  const l = M.lot(p.st.room); if (!isSeller(l)) return false;
+  const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp], s = bp.makes, words = String(args).toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let n = 1, all = false;
+  if (/^\d+$/.test(words[0] || '')) n = parseInt(words.shift(), 10); else if (/^\d+$/.test(words[words.length - 1] || '')) n = parseInt(words.pop(), 10); else if (/^(all|max)$/.test(words[0] || '')) { all = true; words.shift(); }
+  const w = words.join(' '), item = ALIAS[w] || w;
+  if (w && item !== s && !s.startsWith(item.replace(/s$/, ''))) { out(p, `${esc(b.name)} only sells ${s}. ${C('d', `(buy <n> ${s === 'lumber' ? 'boards' : s})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return true; }
+  if (b.owner === p.name) { out(p, `It's your ${bp.n.toLowerCase()}: carry goods out with ${C('w', 'take <n>'.replace('<n>', '&lt;n&gt;'))}. ${C('d', `(${qty(b.out || 0, s)} ready)`)}`); return true; }
+  const have = Math.floor(b.out || 0), each = priceOf(l);
+  if (all) n = Math.min(have, Math.floor(p.st.cash / each));
+  if (have < 1) { out(p, C('y', `${esc(b.name)} has no ${s} ready right now.`) + C('d', bp.cat === 'industry' ? ' (the crew saws more while they\'re on duty)' : ' (it makes more while the crew works)')); return true; }
+  if (n > have) { out(p, C('y', `${esc(b.name)} only has ${qty(have, s)} ready.`)); return true; }
+  if (n > MAX_ORDER) { out(p, `That's more than you can haul at once (${MAX_ORDER}).`); return true; }
+  const cost = Math.round(n * each * 100) / 100;
+  if (n < 1 || p.st.cash < cost) { out(p, C('y', `${qty(Math.max(1, n), s)} costs ${money(Math.max(1, n) * each)} here (${money(each)} each). You have ${money(p.st.cash)}.`)); return true; }
+  buyFrom(l, n, p.name); p.st.cash -= cost; p.st.inv[s] = (p.st.inv[s] || 0) + n; p.dirty = true;
+  H().notice(b.owner, `${esc(p.display)} bought ${qty(n, s)} at ${esc(b.name)}: ${money(cost)}.`);
+  out(p, `You load ${qty(n, s)} from ${C('w', esc(b.name))} at ${money(each)} each. ${$$(cost)} ${C('d', `(you have ${qty(p.st.inv[s], s)})`)}`);
+  return true;
 }
 
 // Use up stock for a sale of this many dollars (at normal prices). Returns the dollars actually covered.
@@ -104,7 +141,8 @@ function hereBiz(p) {
 }
 function producerLine(l) {
   const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp];
-  return `${C('w', esc(b.name))} makes ${bp.makes}: ${C((b.out || 0) >= 1 ? 'G' : 'y', qty(b.out || 0, bp.makes))} ready to sell at ${C('Y', money(priceOf(l)))} each${bp.supply ? C('d', `; uses ${bp.per === 1 ? 'one' : bp.per} ${SUPPLY[bp.supply].unit} of ${bp.supply} per ${SUPPLY[bp.makes].unit} (${qty(b.stock, bp.supply)} on hand)`) : ''}`;
+  const uses = !bp.supply ? '' : bp.per < 1 ? `one ${SUPPLY[bp.supply].unit} makes ${Math.round(1 / bp.per)} ${SUPPLY[bp.makes].unit}s` : `uses ${bp.per === 1 ? 'one' : bp.per} ${SUPPLY[bp.supply].unit} of ${bp.supply} per ${SUPPLY[bp.makes].unit}`;
+  return `${C('w', esc(b.name))} ${bp.cat === 'industry' ? 'saws' : 'makes'} ${bp.makes}: ${C((b.out || 0) >= 1 ? 'G' : 'y', qty(b.out || 0, bp.makes))} ready to sell at ${C('Y', money(priceOf(l)))} each${bp.supply ? C('d', `; ${uses} (${qty(b.stock, bp.supply)} on hand)`) : ''}${bp.cat === 'industry' ? C('d', `; past ${MILL_KEEP} in the yard, boards ship out of state`) : ''}`;
 }
 function cmdStock(p) {
   const pl = M.lot(p.st.room);
@@ -112,7 +150,7 @@ function cmdStock(p) {
   const l = hereBiz(p);
   if (l && Math.floor(p.st.inv[supplyOf(l)] || 0) >= 1) unload(p, l); // carrying supplies in? they go straight into the stockroom
   if (!l) { const mine = H().allBuildings().filter(x => x.building.owner === p.name && supplyOf(x)); if (!mine.length) { out(p, 'You don\'t own a business that needs supplies.'); return; } out(p, C('C', 'Your stockrooms')); for (const x of mine) out(p, '  ' + stockLine(x)); return; }
-  if (isProducer(l)) out(p, producerLine(l));
+  if (isSeller(l)) out(p, producerLine(l));
   out(p, stockLine(l));
   const s = supplyOf(l), S = SUPPLY[s];
   out(p, C('d', `  Each ${S.unit} covers about ${money(S.value)} of sales. ${S.local ? `Finch's sells ${s} at ${money(require('./finch').price(s))} (${require('./finch').left(s)} left today); buy it there and bring it here, then type stock. ` : ''}${producersOf(s).length ? `Made in town by ${producersOf(s).map(x => esc(x.building.name) + ' (' + money(priceOf(x)) + ')').join(', ')}. ` : S.local ? '' : `Nobody in town makes ${s} yet. `}By phone: ${money(S.phone)} each, delivered in about ${fmtT(DELIVERY)} (order <n>).`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
@@ -150,7 +188,7 @@ function cmdOrder(p, args) {
 }
 // suppliers: everyone in town who makes supplies, their price and what's ready
 function cmdSuppliers(p) {
-  const list = H().allBuildings().filter(isProducer);
+  const list = H().allBuildings().filter(isSeller);
   out(p, C('C', 'Suppliers in town') + C('d', '   (order <n> buys from the cheapest; order <n> from <name> picks one)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   if (!list.length) out(p, C('d', '  Nobody makes anything yet. A farm makes groceries; a workshop, merchandise; a brewery, beer. (blueprints)'));
   for (const l of list) { const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp]; out(p, `  ${C('w', esc(b.name).padEnd(24))} ${bp.makes.padEnd(12)} ${C('Y', (money(priceOf(l)) + ' each').padEnd(12))} ${qty(b.out || 0, bp.makes)} ready   ${C('d', 'owner ' + esc(require('./state').displayOf(b.owner)))}`); }
@@ -159,7 +197,7 @@ function cmdSuppliers(p) {
 // wholesale <price>: what your producer charges
 function cmdWholesale(p, args) {
   const l = M.lot(p.st.room);
-  if (!isProducer(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop, brewery or logging camp you own.'); return; }
+  if (!isSeller(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop, brewery, logging camp or sawmill you own.'); return; }
   const bp = D.BLUEPRINTS[l.building.bp], n = parseFloat(String(args).replace(/[$,]/g, ''));
   if (!(n > 0 && n <= 100)) { out(p, `${esc(l.building.name)} sells ${bp.makes} at ${money(priceOf(l))}. ${C('d', `(wholesale <price>; the phone charges ${money(SUPPLY[bp.makes].phone)}, so beat that to get orders${SUPPLY[bp.makes].local ? `, and Finch's sells it for ${money(SUPPLY[bp.makes].local)}` : ''})`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
   l.building.sell = n; p.dirty = true;
@@ -168,7 +206,7 @@ function cmdWholesale(p, args) {
 // take <n>: carry your own goods out of your producer (to restock your own businesses)
 function cmdTake(p, args) {
   const l = M.lot(p.st.room);
-  if (!isProducer(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop, brewery or logging camp you own.'); return; }
+  if (!isSeller(l) || l.building.owner !== p.name) { out(p, 'Stand in a farm, workshop, brewery, logging camp or sawmill you own.'); return; }
   const bp = D.BLUEPRINTS[l.building.bp], b = H().bdata(l), have = Math.floor(b.out || 0), n = Math.min(have, parseInt(String(args).replace(/[^\d]/g, ''), 10) || have);
   if (n < 1) { out(p, `There's no ${bp.makes} ready yet.`); return; }
   b.out -= n; p.st.inv[bp.makes] = (p.st.inv[bp.makes] || 0) + n; p.dirty = true;
@@ -184,4 +222,4 @@ function unload(p, l) {
 // restock is just another name for stock now.
 const cmdRestock = p => cmdStock(p);
 
-module.exports = { SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };
+module.exports = { MILL_KEEP, millStep, cmdYardBuy, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };

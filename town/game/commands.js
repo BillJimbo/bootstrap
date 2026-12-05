@@ -331,6 +331,7 @@ function cmdBuy(p, args) {
   if (/^lot\b/i.test(args.trim())) return cmdBuyLot(p, args.trim().replace(/^lot\s*/i, ''));
   if (/^(the )?bank$/i.test(args.trim())) return require('./bank').cmdBuyBank(p);
   if (PT.cmdBuy(p, args)) return;
+  if (require('./supply').cmdYardBuy(p, args)) return; // off the pile at a logging camp, sawmill or other producer
   if (/^(a |the |sal'?s |used |old )*(pickup|pick-up|truck|pickup truck)$/i.test(args.trim())) return buyPickup(p);
   if (/^(some )?(gas|gasoline|fuel)$/i.test(args.trim())) return cmdFill(p);
   const st = p.st;

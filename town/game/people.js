@@ -264,7 +264,7 @@ function econStep(dt) {
     if (bp.cat === 'industry') { // exports: paid by the outside world for every worker on duty
       if (sw <= 0) continue;
       if (b.stock <= 0) continue; // nothing to mill or can
-      const rev = require('./supply').consume(l, sw * bp.export * hours), cogs = 0, owner = ownerOf(l);
+      const S = require('./supply'), rev = bp.makes ? S.millStep(l, sw, hours) : S.consume(l, sw * bp.export * hours), cogs = 0, owner = ownerOf(l); // the sawmill stacks boards first, then ships
       payCommission(l, rev, sw);
       b.day.rev += rev; b.day.cogs += cogs;
       if (owner) { owner.st.cash += rev - cogs; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + rev - cogs; }
