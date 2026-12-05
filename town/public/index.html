@@ -132,7 +132,7 @@ $cmd.addEventListener('keydown',e=>{
       return;
     }
     send({t:'cmd',v});
-    if(T3.on()){e.stopPropagation();$cmd.blur();} // in 3D, back to walking after each command
+    if(T3.on())e.stopPropagation(); // in 3D the box stays focused for the next command, until you click the view or press Esc
   }
   else if(e.key==='Escape'&&T3.on()){$cmd.blur();}
   else if(e.key==='ArrowUp'){if(hi>0){hi--;$cmd.value=hist[hi];}e.preventDefault();}
