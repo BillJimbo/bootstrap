@@ -23,6 +23,77 @@ function placeInfo(id) {
   return { ...base, model: 'forsale', name: `Lot ${l.n}`, note: `for sale, $${Math.round(require('./world').lotPriceAt(l)).toLocaleString('en-US')}` };
 }
 
+// ---- what's in the room you're in: people, things for sale, jobs, things to look at, and what you can do ----
+// Every action is [label, command] or [label, command with {} for what the player types, the question to ask].
+// The browser shows them as buttons, so anything here is playable from the 3D view without typing.
+const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '');
+const SHOP_AT = { diner: 'diner', sals: 'sals', store: 'store' };
+function giftActs(st, target) { // give a gift you're carrying
+  return Object.entries(st.inv || {}).filter(([k, n]) => n > 0 && D.GOODS[k] && D.GOODS[k].gift).slice(0, 6).map(([k]) => [`Give ${k}`, `give ${k} to ${target}`]);
+}
+function room(p) {
+  const st = p.st, r = st.room, l = M.lot(r), street = M.isStreet(r);
+  const P = require('./player'), X = require('./cmd2'), H = require('./people'), R = require('./rel'), FN = require('./finch'), PT = require('./patrons'), { inRoom } = require('./state');
+  const people = [], items = [], jobs = [], things = [], acts = [];
+  // people
+  for (const [id, n] of Object.entries(D.NPCS)) if (n.room === r) people.push({ name: n.n, who: 'npc', role: id === 'pete' ? 'bench' : 'counter', acts: [['Talk', `talk ${id}`], ['Look', `look ${n.n.split(' ').pop().toLowerCase()}`], ...giftActs(st, id)] });
+  for (const x of X.residentsHere(r)) { const first = x.first.toLowerCase(); people.push({ name: `${x.first} ${x.last}`, who: 'folk', role: l && l.building && (l.building.staff || []).includes(x.id) ? 'counter' : 'guest', acts: [['Talk', `talk ${first}`], ...giftActs(st, first)] }); }
+  for (const x of inRoom(r, p)) people.push({ name: x.display, who: 'player', role: 'guest', acts: [['Look', `look ${x.name}`], ['Wave', `emote waves at ${x.display}`], ['Say…', 'say {}', 'Say what?'], ['Send cash…', `send ${x.name} {}`, `How much to hand ${x.display}?`]] });
+  // things to look at
+  const th = M.PLACES[r] && M.PLACES[r].things;
+  if (th) for (const k of Object.keys(th)) things.push({ name: k, acts: [['Look', `look ${k}`]] });
+  // jobs here
+  for (const a of Object.keys(D.JOBS)) {
+    const J = D.JOBS[a];
+    const ok = J.room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (J.room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r);
+    if (!ok || !P.rankOk(st, a)) continue;
+    const pay = J.pay ? `${money(J.pay[0])}–${money(J.pay[1])} a shift` : J.make ? `makes ${J.make}` : '';
+    jobs.push({ name: a, note: [pay, J.skill].filter(Boolean).join(', '), on: st.act === a, acts: st.act === a ? [['Stop working', 'stop']] : [[`Start: ${a}`, a], ['About this job', 'jobs']] });
+  }
+  // things for sale
+  if (SHOP_AT[r]) {
+    const atStore = r === 'store', m = atStore ? R.shopMult(st) : 1;
+    for (const [k, g] of Object.entries(D.GOODS)) {
+      if (!g.p || (g.at || 'store') !== r || g.task) continue;
+      const left = atStore ? FN.left(k) : Infinity, price = atStore ? FN.price(k) * m : g.p;
+      const sec = g.sup ? 'business supplies' : g.gift ? 'gifts' : 'building supplies';
+      items.push({ name: k, sec, price, note: left < 1 ? 'sold out' : left !== Infinity ? `${left} left` : `per ${g.unit}`, have: st.inv[k] || 0,
+        acts: left < 1 ? [['Look', `look ${k}`]] : [[`Buy 1 (${money(price)})`, `buy 1 ${k}`], ['Buy 10', `buy 10 ${k}`], ['Buy some…', `buy {} ${k}`, `How many ${k}?`], ['Look', `look ${k}`]] });
+    }
+    if (atStore) for (const [k, c] of Object.entries(D.CLOTHES)) if (c.p) items.push({ name: k, sec: 'clothes', price: c.p * m, note: c.slot, have: st.wardrobe.includes(k) ? 1 : 0, acts: st.wardrobe.includes(k) ? [['Wear', `wear ${k}`], ['Look', `look ${k}`]] : [[`Buy (${money(c.p * m)})`, `buy ${k}`], ['Look', `look ${k}`]] });
+    if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? 'yours' : 'Highway 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [] : [['Buy the pickup ($2,500)', 'buy pickup']] });
+    if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell lumber…', 'sell {} lumber', `Sell how many boards? (you have ${st.inv.lumber})`]);
+  }
+  const kind = PT.kindOf(l);
+  if (kind) {
+    for (const it of PT.menuOf(l)) { const nm = PT.itemName(it); items.push({ name: nm, sec: it.eat ? 'served here' : 'to go', price: it.p, note: it.eat ? (it.eat === 'fed' ? 'well fed' : 'relaxed') : '', acts: [[`Buy (${money(it.p)})`, `buy ${nm}`], ...(it.g ? [['Buy some…', `buy {} ${nm}`, `How many ${nm}?`]] : [])] }); }
+    acts.push(['Menu', 'menu']);
+    if (kind === 'bar' || kind === 'food') acts.push(['Buy a round', 'buy a round']);
+  }
+  // what you can do in this room
+  const A = (...a) => acts.push(a);
+  if (r === 'motel') { A(st.motel ? 'Check out' : 'Rent a room', st.motel ? 'checkout' : 'rent room'); A('Shower', 'shower'); }
+  if (r === 'bank') { A('My account', 'bank'); A('Deposit…', 'deposit {}', 'Deposit how much?'); A('Withdraw…', 'withdraw {}', 'Withdraw how much?'); A('Borrow…', 'borrow {}', 'Borrow how much?'); A('Repay…', 'repay {}', 'Repay how much?'); A('Rates', 'rates'); }
+  if (r === 'townhall') { A('Plat map (lots)', 'lots'); A('Buy lot…', 'buy lot {}', 'Which lot number?'); A('Buy lot with a mortgage…', 'buy lot {} mortgage', 'Which lot number?'); A('Bulletin board', 'bulletin'); A('Pin a card…', 'pin {}', 'What does your card say?'); A('Town report', 'town'); A('Roads', 'roads'); }
+  if (l && !l.building) {
+    if (!l.owner) { A('Walk to Town Hall to buy it', 'goto townhall'); A('Look', 'look'); } // lots are sold at Town Hall
+    else if (l.owner === p.name && !l.site) {
+      A('Blueprints', 'blueprints');
+      const lv = G.world.level || 0;
+      for (const [k, B] of Object.entries(D.BLUEPRINTS)) if ((B.lvl || 0) <= lv && (!B.zone || B.zone.includes(l.street))) items.push({ name: B.n, sec: 'blueprints', price: 0, note: Object.entries(B.mat).map(([g, n]) => `${n} ${g}`).join(', '), model: k, acts: [[`Build a ${B.n.toLowerCase()} here`, `build ${k}`], ['All blueprints', 'blueprints']] });
+    }
+    if (l.site) { A('Contractors', 'contractors'); if (l.owner === p.name) A('Let a friend help…', 'allow {}', 'Which player?'); }
+  }
+  if (l && l.building && l.building.owner === p.name) {
+    const B = D.BLUEPRINTS[l.building.bp];
+    if (B.kind === 'home') { A('Rent out a room…', 'list room {}', 'Rent per day?'); A('Tenants', 'tenants'); A('Applications', 'apps'); A('Invite a player…', 'invite {}', 'Which player?'); if (st.home !== l.id) A('Move in', 'movein'); }
+    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); A('Upgrade', 'upgrade'); }
+    A('Rename…', 'rename {}', 'New name?');
+  }
+  if (street) { const roads = require('./roads'); if (roads.lookLine && roads.lookLine(r)) A('Roads', 'roads'); }
+  return { people, items, jobs, things, acts };
+}
+
 // The map the player is on: open blocks with their grid spots and links, the places on each, and where the player is.
 function scene(p) {
   const st = p.st, area = M.areaOf(st.room), here = M.streetOf(st.room);
@@ -36,7 +107,9 @@ function scene(p) {
     const tr = st.travel, next = tr.path[tr.i];
     if (M.isStreet(st.room) && next && M.isStreet(next)) travel = { from: st.room, to: next, left: Math.max(0, tr.left), step: require('./player').stepCost(st.room, next, st), dest: M.roomName(tr.to) };
   }
-  return { area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
+  let info = null; try { info = room(p); } catch (e) { console.error('[3d] room', e); }
+  const dlg = p.dlg && p.dlg.room === st.room ? { who: p.dlg.who || (Object.values(D.NPCS).filter(n => n.room === st.room).length === 1 ? Object.values(D.NPCS).find(n => n.room === st.room).n : null), opts: p.dlg.opts.map(o => String(o[0])) } : null;
+  return { here: info, dlg, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
 }
 
 // Called after every command and every tick: send the scene if anything in it changed (travel time aside).
@@ -59,4 +132,4 @@ function cmd(p, args) {
   push(p);
 }
 
-module.exports = { cmd, push, scene };
+module.exports = { cmd, push, scene, room };

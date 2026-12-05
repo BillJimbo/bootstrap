@@ -19,7 +19,13 @@ body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-
 #view{display:none;position:relative;flex:1;min-height:0;overflow:hidden;background:#9cc3e4}#view canvas{display:block;touch-action:none}
 body.td #view{display:block}body.td #out{flex:none;height:32vh}
 #hud{position:absolute;left:10px;top:8px;color:#fff;font-size:12px;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;white-space:pre}
-#banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#ff5;padding:4px 12px;border-radius:4px;display:none;pointer-events:none;white-space:pre}
+#near{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;padding:4px 12px;border-radius:4px;display:none;pointer-events:none;white-space:pre;font-size:13px}
+#menuBtn{position:absolute;right:10px;top:8px;background:rgba(0,0,0,.6);color:#fff;border:1px solid #666;border-radius:4px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+#panel{position:absolute;right:10px;top:38px;width:290px;max-height:calc(100% - 48px);overflow:auto;background:rgba(12,12,22,.9);border:1px solid #446;border-radius:6px;padding:8px 10px;display:none;color:#ddd;font-size:13px}
+#panel h3{margin:0 0 4px;color:#ff5;font-size:14px}#panel .sub{color:#aaa;margin-bottom:6px;white-space:normal}
+#panel button{display:block;width:100%;text-align:left;background:#223;color:#fff;border:1px solid #446;border-radius:4px;padding:5px 8px;margin:3px 0;font:inherit;font-size:13px;cursor:pointer}#panel button:hover{background:#335}#panel .k{color:#5ff;display:inline-block;width:2.2em}
+#panel input{width:100%;background:#000;color:#fff;border:1px solid #668;border-radius:4px;padding:5px;font:inherit;margin-bottom:4px}
+#banner{position:absolute;left:50%;top:44px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#ff5;padding:4px 12px;border-radius:4px;display:none;pointer-events:none;white-space:pre}
 @media (max-width:600px){body{font-size:13px}#cmd,#pw{font-size:16px}}
 .r{color:#c33}.R{color:#f55}.g{color:#3a3}.G{color:#5f5}.y{color:#aa0}.Y{color:#ff5}
 .b{color:#55c}.B{color:#77f}.m{color:#a3a}.M{color:#f5f}.c{color:#3aa}.C{color:#5ff}
@@ -28,7 +34,7 @@ body.td #view{display:block}body.td #out{flex:none;height:32vh}
 </head>
 <body>
 <div id="status"> BOOTSTRAP</div>
-<div id="view"><div id="hud"></div><div id="banner"></div></div>
+<div id="view"><div id="hud"></div><div id="banner"></div><div id="near"></div><button id="menuBtn" type="button">☰ Actions (Tab)</button><div id="panel"></div></div>
 <div id="out"></div>
 <div id="line"><span id="prompt"></span><input id="cmd" type="text" name="game-command" autocomplete="off" aria-autocomplete="none" role="textbox" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Command" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" autofocus></div>
 <script>
@@ -222,11 +228,16 @@ const T3=(()=>{
   }
   const roadColor=k=>k==='rural'?0x8a7458:k==='industrial'?0x6e6a60:0x3c3c3c;
   function dispose(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.userData.label){m.material.map.dispose();m.material.dispose();}});}
+  function sky(){const county=sc.area==='county';scene.background=new THREE.Color(county?0xa9cde8:0x9cc3e4);scene.fog=new THREE.Fog(scene.background,90,330);}
+  function vis(){ // inside a building only the room shows; outside, the town
+    const s=sc;if(world)world.visible=!s.inside;for(const[a,g]of Object.entries(trees))g.visible=!s.inside;
+    if(s.inside&&inside){scene.background=inside.userData.bg;scene.fog=inside.userData.fog;}else if(!s.inside)sky();
+  }
   function build(){
     if(world){scene.remove(world);dispose(world);}
     world=new THREE.Group();places=[];
     const county=sc.area==='county';
-    scene.background=new THREE.Color(county?0xa9cde8:0x9cc3e4);scene.fog=new THREE.Fog(scene.background,90,330);
+    sky();
     const xs=sc.blocks.map(b=>b.x),ys=sc.blocks.map(b=>b.y),mx=(Math.min(...xs)+Math.max(...xs))/2*S,mz=(Math.min(...ys)+Math.max(...ys))/2*S;
     box(world,1400,.1,1400,county?0x7f9a4f:0x6a8a4e,mx,-.12,mz);
     for(const b of sc.blocks){
@@ -270,6 +281,149 @@ const T3=(()=>{
     box(g,1.6,.15,1.6,0x6b4a2a,0,3.15,0);box(g,.9,.5,.9,0x6b4a2a,0,3.3,0);box(g,.9,.15,.5,0x6b4a2a,0,3.15,-1); // hat, brim forward
     return g;
   }
+  // ---- interiors: every building has a room you walk around in, with the people, things for sale, jobs and
+  // things to look at that the server listed. Walk up to anything (or click it) and press E for what you can do. ----
+  const RW=13,RD=10; // half the room's width and depth
+  let inside=null,inKey='',inters=[],near=null,panel=null; // panel: {key, title, sub, acts, ask}
+  const OUTDOOR=new Set(['creek','forsale','sold','site','farm','loggingcamp','yard','lot']);
+  // floor, walls and what fills the room, by kind of place
+  const STY={
+    diner:{f:0xe8e8e8,w:0xa83232,deco:'booths',l:'Rosie\'s counter'},store:{f:0x8a6a45,w:0xc8b48a,deco:'shelves',l:'Mabel\'s counter'},sals:{f:0x6e6e6e,w:0xd8d0c0,deco:'garage',l:'Sal\'s counter'},
+    bank:{f:0xe8e4da,w:0xcfc8b8,deco:'teller',l:'Teller window'},townhall:{f:0x6b4a2a,w:0xe8dcc0,deco:'hall',l:'Clerk\'s desk'},motel:{f:0x4f6262,w:0xd8b98a,deco:'lobby',l:'Front desk'},
+    food:{f:0xd8cbb0,w:0xe8d8b8,deco:'tables',l:'Menu board'},bar:{f:0x3a2a20,w:0x5a2a22,deco:'bar',l:'Menu board'},theater:{f:0x3a1a3a,w:0x4a2a5a,deco:'screen',l:'Ticket stand'},goods:{f:0xb8a888,w:0xd0c8b8,deco:'shelves',l:'Menu board'},
+    home:{f:0x8a6a45,w:0xe0d0b0,deco:'home',l:'Your place'},work:{f:0x777777,w:0x9a9a9a,deco:'machines',l:'Office'},out:{f:0x6a8a4e,w:0,deco:'',l:'Lot sign'},creek:{f:0x6a8a4e,w:0,deco:'creek',l:'Campsite'},
+  };
+  function styleOf(s){
+    const id=s.inside,b=blocks[s.block],p=b&&b.places.find(q=>q.id===id),m=p&&p.model;
+    if(STY[id])return Object.assign({id},STY[id]);
+    if(m==='site'||m==='forsale'||m==='sold')return Object.assign({id:m,out:1},STY.out);
+    const cat=p&&p.cat;
+    if(cat==='home')return Object.assign({id:m},STY.home);
+    if(m==='bar')return Object.assign({id:m},STY.bar);if(m==='theater')return Object.assign({id:m},STY.theater);
+    if(cat==='food')return Object.assign({id:m},STY.food);if(cat==='goods')return Object.assign({id:m},STY.goods);
+    if(m==='farm'||m==='loggingcamp'||m==='yard')return Object.assign({id:m,out:1},STY.out,{l:'Office'});
+    return Object.assign({id:m},STY.work);
+  }
+  function figure(g,shirt,x,z,face){ // a person
+    const f=new THREE.Group();cyl(f,.7,2.1,shirt);const h=new THREE.Mesh(new THREE.SphereGeometry(.55,12,10),mat(0xe0b894));h.position.y=2.6;f.add(h);
+    f.position.set(x,0,z);f.rotation.y=face||0;g.add(f);return f;
+  }
+  const hashCol=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return new THREE.Color().setHSL((h%360)/360,.55,.55).getHex();};
+  const money2=n=>'$'+(Math.round(n*100)/100).toFixed(2).replace(/\.00$/,'');
+  function addInter(g,key,x,z,title,sub,acts,obj,r){if(!acts||!acts.length)return;inters.push({key,x,z,title,sub,acts,obj,r:r||2.6});if(obj)obj.traverse(m=>{m.userData.key=key;});}
+  function buildInterior(s){
+    if(inside){scene.remove(inside);dispose(inside);}
+    inside=new THREE.Group();inters=[];
+    const st=styleOf(s),h=s.here||{people:[],items:[],jobs:[],things:[],acts:[]},g=inside,outd=!!st.out||st.deco==='creek';
+    scene.background=new THREE.Color(outd?0x9cc3e4:0x1d1d24);scene.fog=outd?new THREE.Fog(scene.background,40,120):null;
+    box(g,outd?200:RW*2,.1,outd?200:RD*2,st.f,0,-.1,0);
+    if(!outd){ // walls face inward, so the camera can see in from outside them
+      const wall=(w,x,z,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,5),new THREE.MeshLambertMaterial({color:st.w}));m.position.set(x,2.5,z);m.rotation.y=ry;g.add(m);};
+      wall(RW*2,0,-RD,0);wall(RD*2,-RW,0,Math.PI/2);wall(RD*2,RW,0,-Math.PI/2);wall(RW-1.6,-(RW+1.6)/2,RD,Math.PI);wall(RW-1.6,(RW+1.6)/2,RD,Math.PI);
+      box(g,3,.05,1.4,0x553322,0,0,RD-.6); // the doormat (no frame overhead: it would block the camera)
+    }else{for(let i=0;i<30;i++){const a=i*2.4,rr=22+(i*7)%18;tree(g,Math.cos(a)*rr,Math.sin(a)*rr-6,.8+(i%3)*.2);}box(g,3,.05,6,0x8a7458,0,0,RD-1);}
+    const exit=label([[outd?'↓ to the street':'EXIT','#ffffff']],outd?4:3);exit.position.set(outd?0:2.6,.7,RD-.4);g.add(exit);
+    // decoration by kind
+    const D=st.deco;
+    if(D==='booths'||D==='tables')for(const[x,z]of[[-6,1],[6,1],[-6,5],[6,5]]){box(g,2.4,1.1,2.4,D==='booths'?0xcccccc:0x8a5a32,x,0,z);if(D==='booths'){box(g,2.6,1.6,.7,0xb02a2a,x,0,z-1.7);box(g,2.6,1.6,.7,0xb02a2a,x,0,z+1.7);}}
+    if(D==='bar'){for(let i=0;i<5;i++)cyl(g,.4,1.1,0x222222,-5+i*2.5,0,-3.3);box(g,12,2.6,.6,0x6b4a2a,0,1.4,-9.6);for(let i=0;i<9;i++)cyl(g,.15,.7,[0x3a7a3a,0x7a3a1a,0xccbb88][i%3],-5+i*1.25,2.6,-9.4,6);}
+    if(D==='screen'){box(g,18,6,.2,0xf5f5f5,0,1.5,-9.8,true);for(let r2=0;r2<3;r2++)for(let i=0;i<6;i++)box(g,1.4,1,1.2,0x8a1f1f,-6.5+i*2.6,0,1+r2*2.6);}
+    if(D==='garage'){box(g,6,.3,10,0x444444,-8,0,2);}
+    if(D==='teller'){for(let i=0;i<5;i++)box(g,.12,2.2,.12,0xc9a227,-6+i*3,1.1,-5);box(g,3,4,.6,0x777777,9,0,-9.4);cyl(g,1.2,.3,0x999999,9,1.6,-9);}
+    if(D==='hall'){box(g,8,4,.15,0xf0ead8,-4,1,-9.85);for(let i=0;i<12;i++)box(g,1.2,.9,.05,i%3?0x7aa06a:0xcc8844,-7.2+(i%4)*2,1.6+Math.floor(i/4)*1.1,-9.75);box(g,.3,3,.3,0x777777,9,0,-8);box(g,2,1.3,.1,0x2a4a8a,9,3,-8);}
+    if(D==='lobby'){box(g,1.4,2.4,1.2,0xcfcfcf,-10,0,-6);box(g,2.6,1.2,1.2,0x7a5a3a,-9,0,4);}
+    if(D==='home'){box(g,4,1,6,0xe8e8f0,-9,0,-6);box(g,4,.5,1.2,0x6a8ac0,-9,1,-8.4);box(g,3,1.2,2,0x8a5a32,6,0,2);box(g,2.2,1.6,1.4,0x6b4a2a,10,0,-8);}
+    if(D==='machines'){for(const x of[-7,0,7]){box(g,4,2.6,3,0x5a6066,x,0,-2);cyl(g,.8,1.2,0x8a8f96,x,2.6,-2);}}
+    if(D==='creek'){box(g,60,.12,8,0x3f7fbf,0,0,-12,true);for(let i=0;i<10;i++)box(g,1,.5,1,0x888888,-12+i*2.7,0,-7.5+(i%2));const t=new THREE.Mesh(new THREE.ConeGeometry(2,2.6,4),mat(0xd9822b));t.position.set(-8,1.3,4);t.rotation.y=Math.PI/4;g.add(t);for(let i=0;i<6;i++)cyl(g,.25,.6,0x666666,6+Math.cos(i)*.9,0,4+Math.sin(i)*.9,6);}
+    if(st.id==='site'){for(const x of[-5,0,5])for(const z of[-6,0])box(g,.3,7,.3,0xd4a017,x,0,z);box(g,10.3,.25,.25,0xd4a017,0,4,-6);box(g,10.3,.25,.25,0xd4a017,0,4,0);}
+    if(st.id==='forsale'||st.id==='sold'){box(g,.3,2.6,.3,0x6b4a2a,0,0,-3);box(g,3,1.8,.2,st.id==='sold'?0x8a1f1f:0x2e7d32,0,1.8,-2.9);}
+    // a counter, if anyone works behind it or anything is sold over it
+    const counterFolk=h.people.filter(x=>x.role==='counter'),guests=h.people.filter(x=>x.role!=='counter');
+    const counter=!outd&&(counterFolk.length||h.items.length||st.id==='bank');
+    if(counter)box(g,15,1.15,1.4,D==='bar'?0x4a2a1a:0x9a7650,0,0,-5);
+    counterFolk.forEach((x,i)=>{const fx=(i-(counterFolk.length-1)/2)*4,f=figure(g,x.who==='npc'?0xc8a040:0x3aa0a0,fx,counter?-7:-3,0);const lb=label([[x.name,'#ffff66']],5);lb.position.set(fx,3.8,counter?-7:-3);g.add(lb);addInter(g,'p:'+x.name,fx,counter?-7:-3,x.name,x.who==='npc'?'':'works here',x.acts,f,counter?3.9:2.6);});
+    const spots=[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]];
+    guests.forEach((x,i)=>{const[sx,sz]=spots[i%spots.length],f=figure(g,x.who==='player'?0x3a9a3a:x.who==='npc'?0xc8a040:0x3a8aa0,sx,sz,Math.PI);const lb=label([[x.name,x.who==='player'?'#66ff66':'#ffffff']],5);lb.position.set(sx,3.8,sz);g.add(lb);addInter(g,'p:'+x.name,sx,sz,x.name,x.who==='player'?'player':'',x.acts,f);});
+    // things for sale: along the left wall, then the right wall, then on tables in the middle
+    const slots=[];for(let z=-7.5;z<=7.5;z+=2.5)slots.push([-RW+1.5,z,Math.PI/2]);for(let z=-7.5;z<=2.5;z+=2.5)slots.push([RW-1.5,z,-Math.PI/2]);for(const z of[-1.5,1.5])for(let x=-6;x<=6;x+=3)slots.push([x,z,0]);
+    if(outd)for(let i=0;i<slots.length;i++)slots[i]=[-9+(i%7)*3,-4+Math.floor(i/7)*4,0];
+    let si=0;
+    h.items.forEach(it=>{
+      if(it.model==='pickup'){const t=new THREE.Group();box(t,3.4,1.4,6,0x3f6b3f,0,.6,0);box(t,3.2,1.3,2.4,0x3f6b3f,0,2,1.2);box(t,3,.9,.1,0x99bbcc,0,2.2,0);for(const[x,z]of[[-1.7,-2],[1.7,-2],[-1.7,2],[1.7,2]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.4,12),mat(0x222222));w.rotation.z=Math.PI/2;w.position.set(x,.6,z);t.add(w);}t.position.set(-8,0,2);g.add(t);const lb=label([['used pickup','#ffffff'],[it.note==='yours'?'yours':'$2,500','#ffff66']],5);lb.position.set(-8,4.4,2);g.add(lb);addInter(g,'i:'+it.name,-8,2,'Used pickup',it.note,it.acts.length?it.acts:[['Look','look pickup']],t,4.5);return;}
+      const[x,z,ry]=slots[si++%slots.length],o=new THREE.Group();
+      box(o,1.6,.9,1.2,0x6b4a2a);
+      if(it.model&&MODELS[it.model]){const mg=new THREE.Group();MODELS[it.model](mg,{});mg.scale.set(.16,.16,.16);mg.position.y=.9;o.add(mg);}
+      else if(it.sec==='clothes'){cyl(o,.35,1.4,hashCol(it.name),0,.9,0);}
+      else for(let k=0;k<3;k++)box(o,.45,.45,.45,hashCol(it.name),-.5+k*.5,.9,0);
+      o.position.set(x,0,z);o.rotation.y=ry;g.add(o);
+      const lb=label([[it.name,it.have?'#66ff66':'#ffffff'],[(it.price?money2(it.price)+'  ':'')+(it.note||''),'#ffff66']],4.2);lb.position.set(x,2.6,z);g.add(lb);
+      addInter(g,'i:'+it.name,x,z,it.name,[(it.price?money2(it.price):''),it.note,it.have?`you have ${it.have}`:''].filter(Boolean).join(' · '),it.acts,o,2.2);
+    });
+    // jobs: glowing spots along the right wall's front, or in the open outdoors
+    h.jobs.forEach((j,i)=>{const x=outd?-6+i*6:RW-3,z=outd?3:5+(i%2)*2.5-Math.floor(i/2)*0,o=new THREE.Group();
+      const ring=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.08,24),mat(j.on?0x66ff66:0xaa44ff,true));ring.position.y=.05;o.add(ring);o.position.set(x,0,z);g.add(o);
+      const lb=label([[(j.on?'▶ ':'')+j.name,j.on?'#66ff66':'#ff88ff'],[j.note||'','#bbbbbb']],4.6);lb.position.set(x,2.2,z);g.add(lb);
+      addInter(g,'j:'+j.name,x,z,j.on?`${j.name} (working)`:j.name,j.note,j.acts,o,2.2);});
+    // things to look at: in the corners
+    const corners=[[-RW+1.5,RD-1.5],[RW-1.5,RD-1.5],[-RW+1.5,-RD+1.5],[RW-1.5,-RD+1.5]];
+    h.things.forEach((t,i)=>{const[x,z]=corners[i%4],o=new THREE.Group();box(o,.8,1.2,.8,0x777777);o.position.set(x,0,z);g.add(o);const lb=label([[t.name,'#cccccc']],3.4);lb.position.set(x,2,z);g.add(lb);addInter(g,'t:'+t.name,x,z,t.name,'',t.acts,o,2.2);});
+    // what you can do here: the room's desk, sign or board
+    if(h.acts.length){const x=outd?5:8.5,z=outd?-3:-8.6,o=new THREE.Group();box(o,1.6,1.3,1,0x2a4a8a);box(o,1.4,.8,.1,0xf0f0f0,0,1.4,.45,true);o.position.set(x,0,z);g.add(o);const lb=label([['📋 '+st.l,'#66ccff']],4.6);lb.position.set(x,2.9,z);g.add(lb);addInter(g,'room',x,z,st.l,s.insideName,h.acts,o,2.8);}
+    inside.userData={counter:!!counter,bg:scene.background,fog:scene.fog};$view.dataset.out=outd?'1':'0';
+    scene.add(inside);
+  }
+  // people standing on the street (Old Pete on his bench, townsfolk, other players)
+  let streetFolk=null;
+  function buildStreetFolk(s){
+    if(streetFolk){scene.remove(streetFolk);dispose(streetFolk);streetFolk=null;}
+    if(s.inside||!s.here||!s.here.people.length)return;
+    const b=blocks[s.block];if(!b)return;const[cx,cz]=center(b),o=orient(b),g=new THREE.Group();
+    s.here.people.forEach((x,i)=>{const ox=o==='h'?-HALF+15+i*3:5.5,oz=o==='h'?5.5:HALF-15-i*3,px=cx+ox,pz=cz+oz;
+      if(x.role==='bench')box(g,3,.8,1,0x6b4a2a,px,0,pz+.9*(o==='h'?1:0));
+      const f=figure(g,x.who==='player'?0x3a9a3a:x.who==='npc'?0xc8a040:0x3a8aa0,px,pz,o==='h'?Math.PI:-Math.PI/2);const lb=label([[x.name,x.who==='player'?'#66ff66':'#ffff66']],5);lb.position.set(px,3.8,pz);g.add(lb);
+      inters.push({key:'p:'+x.name,x:px,z:pz,title:x.name,sub:'',acts:x.acts,obj:f,r:2.8,street:1});f.traverse(m=>{m.userData.key='p:'+x.name;});});
+    streetFolk=g;scene.add(g);
+  }
+  // ---- the action panel ----
+  const $panel=document.getElementById('panel'),$near=document.getElementById('near');
+  const GLOBAL=[['Look around','look'],['Stats','stats'],['Backpack','inventory'],['Jobs in town','jobs'],['Goals','goals'],['Map','map'],['This street','street'],['Who\'s online','who'],['Friends','friends'],['Skills','skills'],['Wardrobe','wardrobe'],['Notices','notices'],['My businesses','biz'],['Go home','home'],['Go to…','goto {}','Where to? (a place, an address or a person)'],['Say…','say {}','Say what?'],['Shout…','shout {}','Shout what to the whole town?'],['Ask Old Pete…','ask {}','What do you want to ask Old Pete?'],['Stop what I\'m doing','stop'],['Help','help'],['Back to the text view','threedee']];
+  const escH=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  function openPanel(p){panel=p;renderPanel();}
+  function closePanel(){panel=null;$panel.style.display='none';$panel.innerHTML='';}
+  function renderPanel(){
+    if(!panel)return;const p=panel;
+    let h=`<h3>${escH(p.title)}</h3>`+(p.sub?`<div class="sub">${escH(p.sub)}</div>`:'');
+    if(p.ask){h+=`<div class="sub">${escH(p.ask[2])}</div><input id="ask3" type="text" autocomplete="off" data-1p-ignore data-lpignore="true"><button data-i="ok"><span class="k">↵</span>OK</button><button data-i="cancel"><span class="k">Esc</span>Cancel</button>`;}
+    else h+=p.acts.map((a,i)=>`<button data-i="${i}"><span class="k">${i<9?i+1:'·'}</span>${escH(a[0])}</button>`).join('')+`<button data-i="close"><span class="k">Esc</span>Close</button>`;
+    $panel.innerHTML=h;$panel.style.display='block';
+    if(p.ask){const i=document.getElementById('ask3');i.focus();i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){submitAsk(i.value);}else if(e.key==='Escape'){p.ask=null;renderPanel();}});}
+  }
+  function submitAsk(v){const p=panel;if(!p||!p.ask)return;v=String(v||'').trim();const a=p.ask;p.ask=null;if(v)runCmd(a[1].replace('{}',v));renderPanel();}
+  function runCmd(c){cmd(c);if(/^(threedee|goto|home|out)\b/.test(c))closePanel();}
+  function choose(i){const p=panel;if(!p)return;const a=p.acts[i];if(!a)return;if(a[2]){p.ask=a;renderPanel();return;}runCmd(a[1]);if(p.key==='dlg'&&/^(goodbye|never mind)/i.test(a[0]))closePanel();}
+  $panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;if(i==='close')closePanel();else if(i==='cancel'){panel.ask=null;renderPanel();}else if(i==='ok')submitAsk((document.getElementById('ask3')||{}).value);else choose(+i);});
+  function toggleGlobal(){if(panel&&panel.key==='global'){closePanel();return;}openPanel({key:'global',title:'Actions',sub:sc?`${money2(sc.cash)} cash`+(sc.act?` · working: ${sc.act}`:''):'',acts:GLOBAL});}
+  document.getElementById('menuBtn').addEventListener('click',e=>{e.stopPropagation();toggleGlobal();});
+  function interact(it){if(it)openPanel({key:it.key,title:it.title,sub:it.sub,acts:it.acts,at:[it.x,it.z]});}
+  function refreshPanel(){ // the room changed (bought something, started a job): show the object's new choices
+    if(!panel||panel.key==='global'||panel.key==='dlg'||panel.ask)return;const it=inters.find(q=>q.key===panel.key);
+    if(!it){closePanel();return;}panel.sub=it.sub;panel.acts=it.acts;panel.title=it.title;renderPanel();
+  }
+  function nearest(){
+    const a=avatar.position;let best=null,bd=1e9;
+    for(const it of inters){if(!!it.street===!!sc.inside)continue;const d=Math.hypot(it.x-a.x,it.z-a.z);if(d<it.r&&d<bd){bd=d;best=it;}}
+    if(!sc.inside&&!best){ // a building's front door
+      for(const p of places){if(p.block!==sc.block)continue;const d=Math.hypot(p.door[0]-a.x,p.door[1]-a.z);if(d<3.2&&d<bd){bd=d;const pl=(blocks[sc.block].places||[]).find(q=>q.id===p.id)||{};best={key:'b:'+p.id,x:p.door[0],z:p.door[1],r:3.2,title:pl.name||p.id,sub:pl.note||'',acts:[['Go in',p.go],['Look',`look ${pl.name||p.id}`]]};}}
+    }
+    return best;
+  }
+  function moveInside(nx,nz){
+    const outd=$view.dataset.out==='1',lim=outd?[RW+6,RD]:[RW-.8,RD-.8];
+    if(nz>RD-1.1&&Math.abs(nx)<(outd?3:1.8)){if(!pend){cmd('out');pend={k:'out',t:performance.now()};}return;} // the door
+    nx=Math.max(-lim[0],Math.min(lim[0],nx));nz=Math.max(outd?-RD-6:-lim[1],Math.min(lim[1],nz));
+    if(!outd&&inside.userData.counter&&nz<-4&&nz>-6&&Math.abs(nx)<7.8)nz=-4; // can't climb over the counter
+    setPos(nx,nz);
+  }
   // ---- setup ----
   // Some browsers (often Chrome on Windows with graphics acceleration off, or a blocked graphics driver) give the
   // page no WebGL. Try the plain settings before giving up, and say exactly what to do.
@@ -295,9 +449,13 @@ const T3=(()=>{
     avatar=makeAvatar();scene.add(avatar);
     const el=R.domElement;
     el.addEventListener('webglcontextlost',e=>{e.preventDefault();const x=new Error('the graphics card stopped the 3D view (context lost)');x.nogl=1;fail(x,'lost');});
-    el.addEventListener('pointerdown',e=>{drag={x:e.clientX};el.setPointerCapture(e.pointerId);$cmd.blur();});
+    el.addEventListener('pointerdown',e=>{drag={x:e.clientX,x0:e.clientX,y0:e.clientY};el.setPointerCapture(e.pointerId);$cmd.blur();});
     el.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*.006;drag.x=e.clientX;});
-    el.addEventListener('pointerup',()=>{drag=null;});
+    el.addEventListener('pointerup',e=>{ // a click (not a drag) on a person or thing: what you can do with it
+      const d=drag;drag=null;if(!d||Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>5)return;
+      const r=el.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
+      for(const h of ray.intersectObjects(scene.children,true)){if(!h.object.visible)continue;const key=h.object.userData.key;if(!key)continue;const it=inters.find(q=>q.key===key);if(it&&Math.hypot(it.x-avatar.position.x,it.z-avatar.position.z)<14){interact(it);}break;}
+    });
     el.addEventListener('wheel',e=>{camDist=Math.max(6,Math.min(60,camDist+e.deltaY*.02));e.preventDefault();},{passive:false});
     new ResizeObserver(resize).observe($view);resize();ready=true;
   }
@@ -314,8 +472,15 @@ const T3=(()=>{
       walk=null;
     }
     if(pend&&((pend.k==='move'&&s.travel)||(pend.k==='enter'&&s.inside)||(pend.k==='out'&&!s.inside)))pend=null;
-    if(s.inside){const p=places.find(q=>q.id===s.inside);if(!prev||prev.inside!==s.inside){held=true;if(p){setPos(p.door[0],p.door[1]);yaw=p.face;}}} // keys still down from walking in don't walk you straight back out
-    else if(prev&&prev.inside){disarm.add(prev.inside);held=true;}
+    const ik=JSON.stringify([s.inside,s.block,s.here,s.insideName]);
+    if(s.inside){
+      if(!prev||prev.inside!==s.inside){buildInterior(s);inKey=ik;setPos(0,RD-2.5);yaw=0;closePanel();if(streetFolk){scene.remove(streetFolk);dispose(streetFolk);streetFolk=null;}}
+      else if(ik!==inKey){const px=avatar.position.x,pz=avatar.position.z;buildInterior(s);inKey=ik;setPos(px,pz);refreshPanel();}
+    }else{
+      if(prev&&prev.inside){if(inside){scene.remove(inside);dispose(inside);inside=null;}const p=places.find(q=>q.id===prev.inside);if(p){setPos(p.door[0],p.door[1]);yaw=p.face+Math.PI;}disarm.add(prev.inside);held=true;closePanel();}
+      if(ik!==inKey){inters=[];buildStreetFolk(s);inKey=ik;refreshPanel();}
+    }
+    vis();
     if(s.travel){
       const key=s.travel.from+'>'+s.travel.to;
       if(!walk||walk.key!==key){
@@ -323,14 +488,16 @@ const T3=(()=>{
         if(n)to=center(n);else{const d=Object.keys(b.away).find(k=>b.away[k].id===s.travel.to)||'n';to=[cx+DIRV[d][0]*S*2.1,cz+DIRV[d][1]*S*2.1];}
         walk={key,from:[avatar.position.x,avatar.position.z],to,t0:performance.now(),dur:Math.max(.3,s.travel.left)*1000};
       }
-    }else if(walk){walk=null;clampCell();}
+    }else if(walk){walk=null;if(!s.inside)clampCell();}
+    const dk=JSON.stringify(s.dlg||null);if(dk!==dlgKey){dlgKey=dk;if(s.dlg)openPanel({key:'dlg',title:s.dlg.who||'Conversation',sub:'',acts:s.dlg.opts.map((o,i)=>[o,String(i+1)])});else if(panel&&panel.key==='dlg')closePanel();}
     hud();
   }
+  let dlgKey='null';
   function clampCell(){const b=blockAt(sc.block);if(!b)return;const[cx,cz]=center(b);setPos(Math.max(cx-HALF+1,Math.min(cx+HALF-1,avatar.position.x)),Math.max(cz-HALF+1,Math.min(cz+HALF-1,avatar.position.z)));}
   function hud(){
     const s=sc;if(!s)return;
-    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}\n`+(document.activeElement===$cmd?'Typing: Esc to walk':'W/S walk  A/D turn  drag to look  Enter to type');
-    let msg='';if(s.inside)msg=`Inside ${s.insideName}. Walk to step out.`;else if(s.travel)msg=`${s.travel.step>60&&s.pickup?'Driving':'Walking'} to ${s.travel.dest}…`;
+    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}\n`+(document.activeElement===$cmd?'Typing: Esc to walk':'W/S walk  A/D turn  E use  Tab actions  Enter to type');
+    let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.travel.step>60&&s.pickup?'Driving':'Walking'} to ${s.travel.dest}…`;
     $banner.textContent=msg;$banner.style.display=msg?'block':'none';
   }
   function cmd(v){send({t:'cmd',v});}
@@ -363,12 +530,14 @@ const T3=(()=>{
     if(walk){
       const f=Math.min(1,(t-walk.t0)/walk.dur),x=walk.from[0]+(walk.to[0]-walk.from[0])*f,z=walk.from[1]+(walk.to[1]-walk.from[1])*f;
       if(f<1){yaw=Math.atan2(-(walk.to[0]-walk.from[0]),-(walk.to[1]-walk.from[1]));moving=true;}setPos(x,z);
-    }else if(sc.inside){if(!fwd&&!turn)held=false;else if(!held&&!pend){cmd('out');pend={k:'out',t};}}
+    }else if(sc.inside){yaw+=turn*2.4*dt;if(fwd&&inside){const sp=(fwd>0?8:5)*dt;moveInside(avatar.position.x-Math.sin(yaw)*fwd*sp,avatar.position.z-Math.cos(yaw)*fwd*sp);moving=true;}}
     else if(held){if(!fwd&&!turn)held=false;}
     else{yaw+=turn*2.4*dt;if(fwd){const sp=(fwd>0?13:7)*dt;tryMove(avatar.position.x-Math.sin(yaw)*fwd*sp,avatar.position.z-Math.cos(yaw)*fwd*sp);moving=true;}}
+    const nb=walk?null:nearest(),nk=nb?nb.key+JSON.stringify(nb.acts):'';if(nk!==(near?near.sig:'')){near=nb;if(nb)nb.sig=nk;$near.textContent=nb?`E   ${nb.title}: ${nb.acts.slice(0,3).map(a=>a[0]).join(', ')}${nb.acts.length>3?'…':''}`:'';$near.style.display=nb?'block':'none';}
+    if(panel&&panel.at&&Math.hypot(panel.at[0]-avatar.position.x,panel.at[1]-avatar.position.z)>5)closePanel();
     bob=moving?bob+dt*10:0;avatar.position.y=Math.abs(Math.sin(bob))*.25;avatar.rotation.y=yaw;
-    const a=avatar.position,ty=Math.max(4,camDist*.42);
-    cam.position.lerp(new THREE.Vector3(a.x+Math.sin(yaw)*camDist,ty,a.z+Math.cos(yaw)*camDist),.15);cam.lookAt(a.x,2.2,a.z);
+    const a=avatar.position,cd=sc.inside?Math.min(camDist,9):camDist,ty=Math.max(4,cd*(sc.inside?.6:.5));
+    cam.position.lerp(new THREE.Vector3(a.x+Math.sin(yaw)*cd,ty,a.z+Math.cos(yaw)*cd),.15);cam.lookAt(a.x,2.2,a.z);
     R.render(scene,cam);
   }
   function onScene(s){
@@ -386,8 +555,12 @@ const T3=(()=>{
     last=0;requestAnimationFrame(frame);
   }
   document.addEventListener('keydown',e=>{
-    if(!on||masked||document.activeElement===$cmd)return;const k=e.key.toLowerCase();
+    if(!on||masked||document.activeElement===$cmd||(document.activeElement&&document.activeElement.tagName==='INPUT'))return;const k=e.key.toLowerCase();
     if(k==='enter'){e.preventDefault();for(const n in keys)keys[n]=false;$cmd.focus();hud();return;}
+    if(k==='escape'&&panel){e.preventDefault();closePanel();return;}
+    if(k==='e'){e.preventDefault();if(near)interact(near);return;}
+    if(k==='tab'){e.preventDefault();toggleGlobal();return;}
+    if(panel&&!panel.ask&&/^[1-9]$/.test(k)){e.preventDefault();choose(+k-1);return;}
     if(MOVE.has(k)){keys[k]=true;e.preventDefault();}
   });
   document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});

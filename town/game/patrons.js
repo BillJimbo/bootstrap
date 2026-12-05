@@ -223,4 +223,4 @@ function cmdTip(p, args) {
   }
 }
 
-module.exports = { kindOf, here, cmdMenu, cmdBuy, cmdEat, cmdRound, cmdTip, payMult, xpMult, perkLines, PERKS };
+module.exports = { kindOf, here, menuOf, itemName, serving, cmdMenu, cmdBuy, cmdEat, cmdRound, cmdTip, payMult, xpMult, perkLines, PERKS };
