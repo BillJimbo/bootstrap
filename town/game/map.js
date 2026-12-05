@@ -31,7 +31,7 @@ const AREAS = {
   county: { n: 'Pine County', short: 'county', d: 'rural: land half price, rent half, few shoppers, industry runs full' },
 };
 const HIGHWAY_LEG = 120, PICKUP_LEG = 20; // seconds for the drive between the two maps: on foot, and in Sal's pickup
-const DRIVE_BLOCK = 2; // seconds per block in Sal's pickup (on foot it's D.WALK)
+const DRIVE_BLOCK = 5; // seconds per block in Sal's pickup (on foot it's D.WALK)
 const B = (st, no, x, y, d, lvl) => ({ st, no, x, y, lvl: lvl || 0, d, n: STREET_INFO[st].n, ab: STREET_INFO[st].ab, kind: STREET_INFO[st].kind, area: STREET_INFO[st].area || 'town', lab: STREET_INFO[st].mile ? `mile ${no / 100}` : null });
 const STREETS = {
   route9:   B('route9', 100, 0, 2, 'Two lanes of cracked asphalt cut through the pines. Trucks blow past without slowing down. A faded sign reads WELCOME TO BOOTSTRAP, POP. {pop}.'),
