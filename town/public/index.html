@@ -118,6 +118,7 @@ let colTimer=null;const sendCols=()=>send({t:'cols',v:cols()});
 window.addEventListener('resize',()=>{clearTimeout(colTimer);colTimer=setTimeout(sendCols,300);});
 const hist=[];let hi=0;
 $cmd.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.shiftKey&&T3.on()){e.preventDefault();e.stopPropagation();$cmd.blur();return;} // Shift+Enter: back to walking in 3D (and from 3D, back here)
   if(e.key==='Enter'){
     const v=$cmd.value;$cmd.value='';
     if(v.trim()){hist.push(v);if(hist.length>100)hist.shift();}
@@ -687,9 +688,10 @@ const T3=(()=>{
   }
   let dlgKey='null';
   function clampCell(){const b=blockAt(sc.block);if(!b)return;const[cx,cz]=center(b);setPos(Math.max(cx-HALF+1,Math.min(cx+HALF-1,avatar.position.x)),Math.max(cz-HALF+1,Math.min(cz+HALF-1,avatar.position.z)));}
+  $cmd.addEventListener('focus',()=>{if(on&&sc)hud();});$cmd.addEventListener('blur',()=>{if(on&&sc)hud();}); // the HUD says whether keys walk or type
   function hud(){
     const s=sc;if(!s)return;
-    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}${s.gas!=null?`  ·  ${s.parked?'pickup off':'gas '+s.gas+'%'}`:''}\n`+(document.activeElement===$cmd?'Typing: Esc to walk':'W/S walk  A/D turn  E use  Tab actions  Enter to type');
+    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}${s.gas!=null?`  ·  ${s.parked?'pickup off':'gas '+s.gas+'%'}`:''}\n`+(document.activeElement===$cmd?'Typing: Esc or Shift+Enter to walk':'W/S walk  A/D turn  E use  Tab actions  Enter or Shift+Enter to type');
     let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.driving?'Driving':'Walking'} to ${s.travel.dest}…`;
     $banner.textContent=msg;$banner.style.display=msg?'block':'none';
   }
