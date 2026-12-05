@@ -325,6 +325,52 @@ const T3=(()=>{
     const b=body(worn);g.add(b);g.userData.body=b;
     if(g.userData.okey)b.traverse(m=>{m.userData.key=g.userData.okey;});
   }
+  // ---- working: every job has a pose that loops, and a tool in the right hand ----
+  const JOB_ANIM={build:'hammer',repairs:'hammer',oddjobs:'sweep',fish:'fish',chop:'chop',roadwork:'dig',dishwash:'scrub',cook:'flip',pumpgas:'pump',wrench:'wrench',forage:'forage',carve:'carve',smoke:'stir',bake:'stir',work:'busy',helpout:'busy'};
+  function tool(type){ // built in the hand's frame: the arm hangs down -y, so -z is "forward" from the fist
+    const t=new THREE.Group(),W=0x8a5a32,M=0x9aa0a6;
+    const B=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);t.add(m);};
+    if(type==='hammer'){B(.09,.09,.8,W,0,0,-.35);B(.36,.2,.2,M,0,0,-.75);}
+    else if(type==='chop'){B(.1,.1,1.5,W,0,0,-.65);B(.07,.45,.4,M,0,.18,-1.3);}
+    else if(type==='sweep'){B(.07,2.1,.07,W,0,-.9,0);B(.5,.45,.18,0xc9a227,0,-2.0,0);}
+    else if(type==='dig'){B(.07,2.0,.07,W,0,-.85,0);B(.42,.5,.06,M,0,-1.95,-.05);}
+    else if(type==='fish'){B(.05,.05,3.4,0x5a3a1e,0,0,-1.6);B(.02,1.6,.02,0xdddddd,0,-.8,-3.3);B(.14,.14,.14,0xd33,0,-1.6,-3.3);}
+    else if(type==='scrub'){B(.3,.18,.3,0xe8d040,0,-.05,-.12);}
+    else if(type==='flip'){B(.06,.06,.5,0x222222,0,0,-.25);B(.32,.03,.3,M,0,0,-.62);}
+    else if(type==='pump'){B(.16,.16,.45,0x222222,0,0,-.22);B(.06,.06,.3,M,0,.05,-.55);}
+    else if(type==='wrench'){B(.08,.08,.65,M,0,0,-.3);B(.22,.08,.12,M,0,0,-.65);}
+    else if(type==='carve'){B(.04,.04,.35,M,0,0,-.18);}
+    else if(type==='stir'){B(.05,.05,.7,W,0,0,-.32);}
+    return t;
+  }
+  function setTool(g,type){
+    const b=g.userData.body;if(!b||b.userData.toolType===type)return;b.userData.toolType=type;
+    const arm=b.userData.limbs[3];if(b.userData.tool){arm.remove(b.userData.tool);dispose(b.userData.tool);b.userData.tool=null;}
+    if(type&&type!=='busy'&&type!=='forage'){const t=tool(type);t.position.y=-1.12;if(type==='fish')t.rotation.x=-.65;arm.add(t);b.userData.tool=t;} // the rod reaches out over the water
+  }
+  // One frame of a person: walking (arms and legs swing), working (the job's pose), or standing still.
+  function animate(g,moving,ph,act,t){
+    const b=g.userData.body;if(!b)return;const[lL,lR,aL,aR]=b.userData.limbs,type=act?(JOB_ANIM[act]||'busy'):null;
+    setTool(g,type);
+    for(const x of[lL,lR,aL,aR])x.rotation.set(0,0,0);b.rotation.set(0,0,0);
+    if(moving||!type){swing(g,ph);return;}
+    const S=Math.sin,C=Math.cos;
+    switch(type){ // positive rotation.x on an arm lifts it forward
+      case 'hammer':aR.rotation.x=1.2+S(t*7)*.7;aL.rotation.x=.8;b.rotation.x=-.1;break;
+      case 'chop':{const k=(S(t*3.5)+1)/2;aR.rotation.x=aL.rotation.x=.6+k*2.2;aL.rotation.z=-.25;aR.rotation.z=.25;b.rotation.x=-.18*(1-k);break;}
+      case 'sweep':aR.rotation.x=.5;aL.rotation.x=.75;aL.rotation.z=-.3;b.rotation.y=S(t*3)*.35;break;
+      case 'dig':{const k=(S(t*2.5)+1)/2;aR.rotation.x=aL.rotation.x=.35+k*.8;b.rotation.x=-.35*k;break;}
+      case 'fish':aR.rotation.x=.9+S(t*1.2)*.08;aL.rotation.x=.8;break;
+      case 'scrub':aR.rotation.x=1.15+C(t*9)*.15;aR.rotation.z=S(t*9)*.25;aL.rotation.x=1.05;b.rotation.x=-.12;break;
+      case 'flip':aR.rotation.x=1+Math.max(0,S(t*4))*.8;aL.rotation.x=.9;break;
+      case 'pump':aR.rotation.x=1;aL.rotation.x=.15+S(t*1.5)*.1;break;
+      case 'wrench':aR.rotation.x=1.3;aR.rotation.y=S(t*6)*.5;aL.rotation.x=1.2;b.rotation.x=-.3;break;
+      case 'forage':{const k=Math.max(0,S(t*1.6));b.rotation.x=-.6*k;aR.rotation.x=aL.rotation.x=.3+k*.9;break;}
+      case 'carve':aR.rotation.x=1+S(t*10)*.12;aL.rotation.x=1;break;
+      case 'stir':aR.rotation.x=1+C(t*5)*.15;aR.rotation.z=S(t*5)*.2;aL.rotation.x=.9;break;
+      default:aR.rotation.x=.9+S(t*5)*.3;aL.rotation.x=.9+S(t*5+2)*.3; // busy hands
+    }
+  }
   function swing(g,ph){const L=g.userData.body&&g.userData.body.userData.limbs;if(!L)return;const a=Math.sin(ph)*.6;L[0].rotation.x=a;L[1].rotation.x=-a;L[2].rotation.x=-a*.8;L[3].rotation.x=a*.8;}
   // ---- other players, live: the server sends who else is on this map (or in this room) a few times a second.
   // Players in 3D come with where they really stand; players walking a block come part way along the road;
@@ -334,6 +380,7 @@ const T3=(()=>{
   const hashN=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return h;};
   function spotFor(e){ // where to stand someone whose browser isn't reporting a position
     const h=hashN(e.n);
+    if(sc.inside&&e.a){const j=inters.find(q=>q.key==='j:'+e.a);if(j)return[j.x+((h%3)-1)*1.4,j.z+.8,$view.dataset.out==='1'?0:Math.atan2(j.x,j.z)];}
     if(sc.inside){const sp=[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]][h%9];return[sp[0],sp[1]];}
     const b=blocks[e.room];if(!b)return null;const[cx,cz]=center(b);
     if(e.to&&blocks[e.to]){const[tx,tz]=center(blocks[e.to]);return[cx+(tx-cx)*e.f,cz+(tz-cz)*e.f,Math.atan2(-(tx-cx),-(tz-cz))];}
@@ -374,7 +421,7 @@ const T3=(()=>{
       if(o.tyaw!=null){let dy=o.tyaw-o.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));o.yaw+=dy*k;}
       const pk=!!(o.e&&o.e.pk);if(pk&&!o.truck){o.truck=makeTruck();o.truck.traverse(m=>{m.userData.key='o:'+o.e.n;});o.g.add(o.truck);}
       if(o.truck)o.truck.visible=pk;if(o.g.userData.body)o.g.userData.body.visible=!pk;
-      o.bob=far>.08&&!pk?o.bob+dt*10:0;o.g.position.set(o.x,Math.abs(Math.sin(o.bob))*.12,o.z);o.g.rotation.y=o.yaw;swing(o.g,o.bob);
+      o.bob=far>.08&&!pk?o.bob+dt*10:0;o.g.position.set(o.x,Math.abs(Math.sin(o.bob))*.12,o.z);o.g.rotation.y=o.yaw;animate(o.g,far>.08,o.bob,o.e&&o.e.a,performance.now()/1000+hashN(o.e?o.e.n:'')%7);
     }
   }
   function otherInter(n){const o=others[n];if(!o)return null;const e=o.e,d=e.d;return{key:'o:'+n,x:o.x,z:o.z,r:2.8,title:d,sub:e.act||(e.x!=null?'':'(not in 3D)'),acts:[['Look',`look ${n}`],['Wave',`emote waves at ${d}`],['Say…','say {}','Say what?'],['Tell…',`tell ${n} {}`,`Tell ${d} what?`],['Send cash…',`send ${n} {}`,`How much to hand ${d}?`]]};}
@@ -435,7 +482,7 @@ const T3=(()=>{
     if(D==='lobby'){box(g,1.4,2.4,1.2,0xcfcfcf,-10,0,-6);box(g,2.6,1.2,1.2,0x7a5a3a,-9,0,4);}
     if(D==='home'){box(g,4,1,6,0xe8e8f0,-9,0,-6);box(g,4,.5,1.2,0x6a8ac0,-9,1,-8.4);box(g,3,1.2,2,0x8a5a32,6,0,2);box(g,2.2,1.6,1.4,0x6b4a2a,10,0,-8);}
     if(D==='machines'){for(const x of[-7,0,7]){box(g,4,2.6,3,0x5a6066,x,0,-2);cyl(g,.8,1.2,0x8a8f96,x,2.6,-2);}}
-    if(D==='creek'){box(g,60,.12,8,0x3f7fbf,0,0,-12,true);for(let i=0;i<10;i++)box(g,1,.5,1,0x888888,-12+i*2.7,0,-7.5+(i%2));const t=new THREE.Mesh(new THREE.ConeGeometry(2,2.6,4),mat(0xd9822b));t.position.set(-8,1.3,4);t.rotation.y=Math.PI/4;g.add(t);for(let i=0;i<6;i++)cyl(g,.25,.6,0x666666,6+Math.cos(i)*.9,0,4+Math.sin(i)*.9,6);}
+    if(D==='creek'){box(g,60,.12,8,0x3f7fbf,0,0,-12,true);for(let i=0;i<10;i++)box(g,1,.5,1,0x888888,-12+i*2.7,0,-7.5+(i%2));const t=new THREE.Mesh(new THREE.ConeGeometry(2,2.6,4),mat(0xd9822b));t.position.set(-8,1.3,4);t.rotation.y=Math.PI/4;g.add(t);for(let i=0;i<6;i++)cyl(g,.25,.6,0x666666,-3+Math.cos(i)*.9,0,7.5+Math.sin(i)*.9,6);}
     if(st.id==='site'){for(const x of[-5,0,5])for(const z of[-6,0])box(g,.3,7,.3,0xd4a017,x,0,z);box(g,10.3,.25,.25,0xd4a017,0,4,-6);box(g,10.3,.25,.25,0xd4a017,0,4,0);}
     if(st.id==='forsale'||st.id==='sold'){box(g,.3,2.6,.3,0x6b4a2a,0,0,-3);box(g,3,1.8,.2,st.id==='sold'?0x8a1f1f:0x2e7d32,0,1.8,-2.9);}
     // a counter, if anyone works behind it or anything is sold over it
@@ -583,6 +630,7 @@ const T3=(()=>{
       if(ik!==inKey){inters=[];buildStreetFolk(s);inKey=ik;refreshPanel();}
     }
     vis();
+    if(s.act&&s.inside&&(!prev||prev.act!==s.act||prev.inside!==s.inside)){const j=inters.find(q=>q.key==='j:'+s.act);if(j){setPos(j.x,j.z);yaw=$view.dataset.out==='1'?0:Math.atan2(j.x,j.z);}}
     if(!prev||prev.area!==s.area||prev.inside!==s.inside||prev.room!==s.room)onOthers(othersList);
     if(s.travel){
       const key=s.travel.from+'>'+s.travel.to;
@@ -639,7 +687,7 @@ const T3=(()=>{
     const nb=walk?null:nearest(),nk=nb?nb.key+JSON.stringify(nb.acts):'';if(nk!==(near?near.sig:'')){near=nb;if(nb)nb.sig=nk;$near.textContent=nb?`E   ${nb.title}: ${nb.acts.slice(0,3).map(a=>a[0]).join(', ')}${nb.acts.length>3?'…':''}`:'';$near.style.display=nb?'block':'none';}
     if(panel&&panel.at&&Math.hypot(panel.at[0]-avatar.position.x,panel.at[1]-avatar.position.z)>5)closePanel();
     moveOthers(dt);myTruck();sendPos(t);
-    bob=moving?bob+dt*10:0;avatar.position.y=Math.abs(Math.sin(bob))*.12;swing(avatar,bob);avatar.rotation.y=yaw;
+    bob=moving?bob+dt*10:0;avatar.position.y=Math.abs(Math.sin(bob))*.12;animate(avatar,moving,bob,sc.act,t/1000);avatar.rotation.y=yaw;
     const a=avatar.position,cd=sc.inside?Math.min(camDist,9):camDist,ty=Math.max(4,cd*(sc.inside?.6:.5));
     cam.position.lerp(new THREE.Vector3(a.x+Math.sin(yaw)*cd,ty,a.z+Math.cos(yaw)*cd),.15);cam.lookAt(a.x,2.2,a.z);
     R.render(scene,cam);

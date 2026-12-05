@@ -150,7 +150,7 @@ function others(p) {
     if (o === p || !o.conn || o.conn.stage !== 'play') continue;
     const os = o.st;
     if (inside ? os.room !== st.room : !(M.isStreet(os.room) && M.areaOf(os.room) === area)) continue;
-    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, pk: !!(os.pickup && os.travel) }; // pk: driving their pickup right now // w: their outfit, drawn on their avatar
+    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, a: os.act || null, pk: !!(os.pickup && os.travel) }; // a: the job they're doing, animated // pk: driving their pickup right now // w: their outfit, drawn on their avatar
     if (o.threed && o.pos3d && o.pos3d.room === os.room && now - o.pos3d.t < 10000) Object.assign(e, { x: r1(o.pos3d.x), z: r1(o.pos3d.z), yaw: Math.round(o.pos3d.yaw * 100) / 100 });
     else if (!inside && os.travel) {
       const next = os.travel.path[os.travel.i];
