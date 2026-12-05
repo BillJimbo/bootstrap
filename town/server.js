@@ -199,6 +199,7 @@ async function onMessage(conn, raw) {
   if (typeof m.v !== 'string') return;
   if (conn.stage !== 'play') { if (m.t === 'cmd') return onLogin(conn, m.v); return; }
   const p = conn.player; if (!p || p.conn !== conn) return;
+  if (m.t === 't3err') { console.error(`[3d] ${p.name}: ${m.v.slice(0, 600)}`); p.threed = false; p.lastScene = null; return; } // the 3D view failed in their browser
   if (m.t === 'cmd') {
     if (/^\s*logout\s*$/i.test(m.v)) { out(p, 'You head off for the night. See you soon.'); send(p, { t: 'token', v: null }); p.tok = null; p.dirty = true; return setTimeout(() => conn.close(), 100); }
     if (/^\s*admin\b/i.test(m.v)) {

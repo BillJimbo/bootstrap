@@ -271,12 +271,30 @@ const T3=(()=>{
     return g;
   }
   // ---- setup ----
+  // Some browsers (often Chrome on Windows with graphics acceleration off, or a blocked graphics driver) give the
+  // page no WebGL. Try the plain settings before giving up, and say exactly what to do.
+  const NOGL='Your browser isn\'t letting the page use 3D graphics (WebGL). In Chrome: Settings → System → turn on "Use graphics acceleration when available", relaunch Chrome, and try threedee again. (chrome://gpu shows whether WebGL is on.)';
+  function renderer(){
+    const c=document.createElement('canvas');
+    if(!(c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl'))){const e=new Error('no WebGL context');e.nogl=1;throw e;}
+    try{return new THREE.WebGLRenderer({antialias:true});}
+    catch(e){try{return new THREE.WebGLRenderer({antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false});}catch(e2){e2.nogl=1;throw e2;}}
+  }
+  let failed=false;
+  function fail(e,where){ // tell the player what happened, tell the server (it logs it), and go back to text
+    if(failed)return;failed=true;
+    const msg=String((e&&e.message)||e).slice(0,300);
+    line('<span class="R">The 3D view couldn\'t start.</span> '+(e&&e.nogl?NOGL:'Something went wrong drawing it ('+msg.replace(/</g,'&lt;')+'). It has been logged.'));
+    try{send({t:'t3err',v:`${where}: ${msg} | ${navigator.userAgent}`});}catch(x){}
+    on=false;document.body.classList.remove('td');$cmd.focus();
+  }
   function init(){
-    R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));$view.appendChild(R.domElement);
+    R=renderer();R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));$view.appendChild(R.domElement);
     scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(60,1,.1,800);
     scene.add(new THREE.HemisphereLight(0xdfefff,0x556b2f,.85));const sun=new THREE.DirectionalLight(0xffffff,.65);sun.position.set(60,120,40);scene.add(sun);
     avatar=makeAvatar();scene.add(avatar);
     const el=R.domElement;
+    el.addEventListener('webglcontextlost',e=>{e.preventDefault();const x=new Error('the graphics card stopped the 3D view (context lost)');x.nogl=1;fail(x,'lost');});
     el.addEventListener('pointerdown',e=>{drag={x:e.clientX};el.setPointerCapture(e.pointerId);$cmd.blur();});
     el.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*.006;drag.x=e.clientX;});
     el.addEventListener('pointerup',()=>{drag=null;});
@@ -335,6 +353,9 @@ const T3=(()=>{
   }
   function frame(t){
     if(!on)return;requestAnimationFrame(frame);
+    try{step(t);}catch(e){fail(e,'frame');}
+  }
+  function step(t){
     const dt=Math.min(.05,(t-(last||t))/1000);last=t;if(!sc||!world)return R.render(scene,cam);
     if(pend&&t-pend.t>2500)pend=null;
     const k=n=>keys[n],fwd=(k('w')||k('arrowup')?1:0)-(k('s')||k('arrowdown')?1:0),turn=(k('a')||k('arrowleft')?1:0)-(k('d')||k('arrowright')?1:0);
@@ -353,16 +374,15 @@ const T3=(()=>{
   function onScene(s){
     const prev=sc;sc=s;blocks=Object.fromEntries(s.blocks.map(b=>[b.id,b]));
     if(!ready)return;
-    const key=JSON.stringify([s.area,s.blocks]);if(key!==builtKey){builtKey=key;build();}
-    apply(prev);
+    try{const key=JSON.stringify([s.area,s.blocks]);if(key!==builtKey){builtKey=key;build();}apply(prev);}catch(e){fail(e,'scene');}
   }
   async function setOn(v){
     on=v;document.body.classList.toggle('td',v);
     const bottom=()=>{$out.scrollTop=$out.scrollHeight;};
     if(!v){bottom();$cmd.focus();return;}
     try{await load();}catch(e){line('<span class="R">Couldn\'t load the 3D engine. Check your connection and try threedee again.</span>');on=false;document.body.classList.remove('td');return;}
-    if(!ready)init();resize();bottom();$cmd.blur();
-    if(sc){const s=sc;sc=null;builtKey='';onScene(s);}
+    failed=false;
+    try{if(!ready)init();resize();bottom();$cmd.blur();if(sc){const s=sc;sc=null;builtKey='';onScene(s);}}catch(e){return fail(e,'start');}
     last=0;requestAnimationFrame(frame);
   }
   document.addEventListener('keydown',e=>{
