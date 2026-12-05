@@ -19,6 +19,7 @@ function fixState(st) { // fill in anything an older save is missing
   st.stats = Object.assign(f.stats, st.stats);
   if (!M.roomName(st.room) || (!M.STREETS[st.room] && !M.PLACES[st.room] && !G.world.lots[st.room])) st.room = 'route9';
   if (st.act && !D.JOBS[st.act]) st.act = null;
+  if (st.pickup && st.gas === undefined) st.gas = TANK; // pickups bought before gas existed start with a full tank
   if (!st.promoFix) { // jobs became rank-based: anyone who could already wrench or cook keeps that job
     st.promoFix = 1;
     const up = (room, ok) => { const c = st.careers[room] || (st.careers[room] = { sh: 0, r: 0, ask: 0 }); if (ok && !c.r) { c.r = 1; c.sh = Math.max(c.sh, D.RANK_SHIFTS[1]); } };
@@ -240,9 +241,24 @@ function completeBuilding(p, l) {
   }
 }
 
+// Sal's pickup runs on gas: a 10-gallon tank, a little per block and more for the Highway 9 drive. Fill up at Sal's.
+// With an empty tank you walk. A full tank (about $25) is roughly 500 blocks around town.
+const TANK = 10, GAS_PRICE = 2.5, GAL_BLOCK = .02, GAL_HWY = .3;
+const gasFor = (from, to) => M.crossArea(from, to) ? GAL_HWY : GAL_BLOCK;
+const canDrive = (st, from, to) => !!(st && st.pickup && (st.gas || 0) >= gasFor(from, to) - 1e-9);
+// Is this player driving the step they're on right now?
+const drivingNow = st => { const tr = st.travel, next = tr && tr.path[tr.i]; return !!(next && M.isStreet(st.room) && M.isStreet(next) && canDrive(st, st.room, next)); };
+function burnGas(p, gal) {
+  const st = p.st, before = st.gas || 0;
+  st.gas = Math.max(0, Math.round((before - gal) * 1000) / 1000);
+  if (before >= TANK * .2 && st.gas < TANK * .2 && st.gas >= GAL_BLOCK) out(p, C('y', `The gas gauge on your pickup is getting low: ${st.gas.toFixed(1)} gallons left.`) + C('d', ' (fill up at Sal\'s on Route 9)'));
+  if (before >= GAL_BLOCK && st.gas < GAL_BLOCK) out(p, C('y', 'Your pickup sputters, coughs and rolls to a stop: out of gas. You\'ll have to walk until you fill up at Sal\'s.') + C('d', ' (fill up)'));
+}
+
 // Walking between streets takes time; stepping into or out of a place is instant. The highway between town
-// and Pine County is one long leg. Sal's pickup makes both quick: a block in a couple of seconds, the highway in 20.
-const stepCost = (from, to, st) => !(M.isStreet(from) && M.isStreet(to)) ? 0 : M.crossArea(from, to) ? (st && st.pickup ? M.PICKUP_LEG : M.HIGHWAY_LEG) : (st && st.pickup ? M.DRIVE_BLOCK : D.WALK);
+// and Pine County is one long leg. Sal's pickup makes both quick (a block in a couple of seconds, the highway in 20)
+// as long as there's gas in it.
+const stepCost = (from, to, st) => !(M.isStreet(from) && M.isStreet(to)) ? 0 : M.crossArea(from, to) ? (canDrive(st, from, to) ? M.PICKUP_LEG : M.HIGHWAY_LEG) : (canDrive(st, from, to) ? M.DRIVE_BLOCK : D.WALK);
 function routeTo(from, to) { // list of rooms to pass through, ending at `to`
   const a = M.streetOf(from), b = M.streetOf(to), mid = M.streetPath(a, b);
   if (mid === null) return null;
@@ -263,6 +279,7 @@ function tickPlayer(p, dt) {
     while (st.travel && tr.left <= 0) {
       const next = tr.path[tr.i++];
       const from = st.room;
+      if (M.isStreet(from) && M.isStreet(next) && canDrive(st, from, next)) burnGas(p, gasFor(from, next)); // that leg was driven
       st.room = next;
       if (!G.catchup) { toRoom(from, p, C('d', `${esc(p.display)} leaves.`)); toRoom(next, p, C('d', `${esc(p.display)} arrives.`)); }
       if (tr.i >= tr.path.length) { st.travel = null; out(p, `You arrive at ${C('w', M.roomName(st.room))}.`); require('./commands').look(p); if (tr.then) require('./commands').startJob(p, tr.then); }
@@ -329,4 +346,4 @@ function netWorth(p) {
   return st.cash + lots.reduce((a, l) => a + propertyValue(l), 0) - st.taxOwed + require('./bank').netOf(st);
 }
 
-module.exports = { propertyValue, buildingValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };
+module.exports = { TANK, GAS_PRICE, GAL_BLOCK, gasFor, canDrive, drivingNow, propertyValue, buildingValue, taxPerDay, hoursLeft, hoursToday, completeBuilding, stepCost, routeTo, freshState, fixState, lvl, gainXp, earn, isClean, wearing, wearingBoots, homeLot, jobRoom, blocker, shiftTime, rateFor, rankAt, rankOk, payFor, stopAct, tickPlayer, netWorth };

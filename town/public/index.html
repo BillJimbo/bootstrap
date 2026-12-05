@@ -403,7 +403,7 @@ const T3=(()=>{
   function myTruck(){
     if(!sc.pickup){if(truck)truck.visible=false;avatar.visible=true;return;}
     if(!truck){truck=makeTruck();scene.add(truck);}
-    const driving=!!(sc.travel&&!sc.inside);
+    const driving=!!(sc.driving&&!sc.inside); // only with gas in the tank
     if(driving){truck.visible=true;truck.position.set(avatar.position.x,0,avatar.position.z);truck.rotation.y=yaw;avatar.visible=false;wasDriving=true;return;}
     avatar.visible=true;
     if(wasDriving){ // just pulled up: park here (outside the door, if the trip ended inside a building) and step out beside it
@@ -647,8 +647,8 @@ const T3=(()=>{
   function clampCell(){const b=blockAt(sc.block);if(!b)return;const[cx,cz]=center(b);setPos(Math.max(cx-HALF+1,Math.min(cx+HALF-1,avatar.position.x)),Math.max(cz-HALF+1,Math.min(cz+HALF-1,avatar.position.z)));}
   function hud(){
     const s=sc;if(!s)return;
-    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}\n`+(document.activeElement===$cmd?'Typing: Esc to walk':'W/S walk  A/D turn  E use  Tab actions  Enter to type');
-    let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.pickup?'Driving':'Walking'} to ${s.travel.dest}…`;
+    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}${s.gas!=null?`  ·  gas ${s.gas}%`:''}\n`+(document.activeElement===$cmd?'Typing: Esc to walk':'W/S walk  A/D turn  E use  Tab actions  Enter to type');
+    let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.driving?'Driving':'Walking'} to ${s.travel.dest}…`;
     $banner.textContent=msg;$banner.style.display=msg?'block':'none';
   }
   function cmd(v){send({t:'cmd',v});}

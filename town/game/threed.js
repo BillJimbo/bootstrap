@@ -61,7 +61,8 @@ function room(p) {
         acts: left < 1 ? [['Look', `look ${k}`]] : [[`Buy 1 (${money(price)})`, `buy 1 ${k}`], ['Buy 10', `buy 10 ${k}`], ['Buy some…', `buy {} ${k}`, `How many ${k}?`], ['Look', `look ${k}`]] });
     }
     if (atStore) for (const [k, c] of Object.entries(D.CLOTHES)) if (c.p) items.push({ name: k, sec: 'clothes', price: c.p * m, note: c.slot, have: st.wardrobe.includes(k) ? 1 : 0, acts: st.wardrobe.includes(k) ? [['Wear', `wear ${k}`], ['Look', `look ${k}`]] : [[`Buy (${money(c.p * m)})`, `buy ${k}`], ['Look', `look ${k}`]] });
-    if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? 'yours' : '2s a block, Hwy 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [] : [['Buy the pickup ($2,500)', 'buy pickup']] });
+    if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? `yours · gas ${(st.gas || 0).toFixed(1)}/${P.TANK} gal` : '2s a block, Hwy 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [[`Fill up the tank ($${P.GAS_PRICE.toFixed(2)}/gal)`, 'fill up'], ['Check the gauge', 'gauge']] : [['Buy the pickup ($2,500)', 'buy pickup']] });
+    if (r === 'sals' && st.pickup) acts.push(['Fill up the tank', 'fill up']);
     if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell lumber…', 'sell {} lumber', `Sell how many boards? (you have ${st.inv.lumber})`]);
   }
   const kind = PT.kindOf(l);
@@ -109,7 +110,8 @@ function scene(p) {
   }
   let info = null; try { info = room(p); } catch (e) { console.error('[3d] room', e); }
   const dlg = p.dlg && p.dlg.room === st.room ? { who: p.dlg.who || (Object.values(D.NPCS).filter(n => n.room === st.room).length === 1 ? Object.values(D.NPCS).find(n => n.room === st.room).n : null), opts: p.dlg.opts.map(o => String(o[0])) } : null;
-  return { here: info, dlg, worn: { ...st.worn }, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
+  const P = require('./player');
+  return { here: info, dlg, worn: { ...st.worn }, driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
 }
 
 // Called after every command and every tick: send the scene if anything in it changed (travel time aside).
@@ -150,7 +152,7 @@ function others(p) {
     if (o === p || !o.conn || o.conn.stage !== 'play') continue;
     const os = o.st;
     if (inside ? os.room !== st.room : !(M.isStreet(os.room) && M.areaOf(os.room) === area)) continue;
-    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, a: os.act || null, pk: !!(os.pickup && os.travel) }; // a: the job they're doing, animated // pk: driving their pickup right now // w: their outfit, drawn on their avatar
+    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, a: os.act || null, pk: !!(os.pickup && os.travel && P.drivingNow(os)) }; // a: the job they're doing, animated // pk: driving their pickup right now // w: their outfit, drawn on their avatar
     if (o.threed && o.pos3d && o.pos3d.room === os.room && now - o.pos3d.t < 10000) Object.assign(e, { x: r1(o.pos3d.x), z: r1(o.pos3d.z), yaw: Math.round(o.pos3d.yaw * 100) / 100 });
     else if (!inside && os.travel) {
       const next = os.travel.path[os.travel.i];
