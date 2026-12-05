@@ -89,14 +89,14 @@ function setMask(on){
 function send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));}
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
-  ws.onopen=()=>{retry=1000;if(dropped){line('<span class="G">Reconnected.</span>');dropped=false;}send({t:'hello',tok:getTok()});sendCols();};
+  ws.onopen=()=>{retry=1000;T3.connected();if(dropped){line('<span class="G">Reconnected.</span>');dropped=false;}send({t:'hello',tok:getTok()});sendCols();};
   ws.onmessage=e=>{
     let m;try{m=JSON.parse(e.data);}catch(err){return;}
     switch(m.t){
       case 'out':line(m.h,m.c);break;
       case 'clear':$out.innerHTML='';break;
       case 'prompt':$prompt.textContent=m.v;break;
-      case 'status':$status.textContent=m.v||' BOOTSTRAP';break;
+      case 'status':$status.textContent=m.v||' BOOTSTRAP';T3.playing();break;
       case 'mask':setMask(!!m.on);break;
       case 'token':setTok(m.v);break;
       case 'tab':$cmd.value=m.v;break;
@@ -311,6 +311,13 @@ const T3=(()=>{
     box(g,.22,.08,.05,0x222222,0,2.72,-.43); // eyes, so you can tell which way they face
     g.userData.limbs=[legL,legR,armL,armR];return g;
   }
+  function makeTruck(){ // Sal's faded green pickup: cab in front (-z), bed behind
+    const t=new THREE.Group(),G=0x3f6b3f;
+    box(t,2.6,1.1,5.6,G,0,.55,0);box(t,2.5,1.2,2.2,G,0,1.65,-1.0);box(t,2.3,.8,.08,0x99bbcc,0,1.9,-2.12);box(t,.08,.7,1.6,0x99bbcc,1.26,1.95,-1.0);box(t,.08,.7,1.6,0x99bbcc,-1.26,1.95,-1.0);
+    box(t,2.4,.35,2.9,0x2a3a2a,0,1.4,1.2);box(t,2.7,.3,.2,0xbbbbbb,0,.5,-2.85);box(t,.5,.3,.1,0xffffcc,-.9,1.05,-2.82,true);box(t,.5,.3,.1,0xffffcc,.9,1.05,-2.82,true);
+    for(const[x,z]of[[-1.3,-1.8],[1.3,-1.8],[-1.3,1.8],[1.3,1.8]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.4,12),mat(0x1a1a1a));w.rotation.z=Math.PI/2;w.position.set(x,.55,z);t.add(w);}
+    return t;
+  }
   function makeAvatar(worn){const g=new THREE.Group();dress(g,worn);return g;}
   function dress(g,worn){ // swap the body for one in this outfit (only if it changed)
     const k=JSON.stringify(worn||{});if(g.userData.wornKey===k)return;g.userData.wornKey=k;
@@ -345,13 +352,29 @@ const T3=(()=>{
     }
     for(const n of Object.keys(others))if(!seen.has(n)){scene.remove(others[n].g);dispose(others[n].g);delete others[n];}
   }
+  let truck=null,park=null,wasDriving=false;
+  function myTruck(){
+    if(!sc.pickup){if(truck)truck.visible=false;avatar.visible=true;return;}
+    if(!truck){truck=makeTruck();scene.add(truck);}
+    const driving=!!(sc.travel&&!sc.inside);
+    if(driving){truck.visible=true;truck.position.set(avatar.position.x,0,avatar.position.z);truck.rotation.y=yaw;avatar.visible=false;wasDriving=true;return;}
+    avatar.visible=true;
+    if(wasDriving){ // just pulled up: park here (outside the door, if the trip ended inside a building) and step out beside it
+      wasDriving=false;
+      if(sc.inside){const p=places.find(q=>q.id===sc.inside);if(p){const sx=Math.cos(p.face),sz=-Math.sin(p.face);park={x:p.door[0]+sx*4+Math.sin(p.face)*3,z:p.door[1]+sz*4+Math.cos(p.face)*3,yaw:p.face+Math.PI/2,area:sc.area};}}
+      else{park={x:avatar.position.x,z:avatar.position.z,yaw,area:sc.area};const sx=Math.cos(yaw),sz=-Math.sin(yaw);setPos(avatar.position.x+sx*2.6,avatar.position.z+sz*2.6);}
+    }
+    if(park&&park.area===sc.area&&!sc.inside){truck.visible=true;truck.position.set(park.x,0,park.z);truck.rotation.y=park.yaw;}else truck.visible=false;
+  }
   function moveOthers(dt){
     const k=1-Math.exp(-dt*8);
     for(const o of Object.values(others)){
       const dx=o.tx-o.x,dz=o.tz-o.z,far=Math.hypot(dx,dz);
       if(far>40){o.x=o.tx;o.z=o.tz;}else{o.x+=dx*k;o.z+=dz*k;}
       if(o.tyaw!=null){let dy=o.tyaw-o.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));o.yaw+=dy*k;}
-      o.bob=far>.08?o.bob+dt*10:0;o.g.position.set(o.x,Math.abs(Math.sin(o.bob))*.12,o.z);o.g.rotation.y=o.yaw;swing(o.g,o.bob);
+      const pk=!!(o.e&&o.e.pk);if(pk&&!o.truck){o.truck=makeTruck();o.truck.traverse(m=>{m.userData.key='o:'+o.e.n;});o.g.add(o.truck);}
+      if(o.truck)o.truck.visible=pk;if(o.g.userData.body)o.g.userData.body.visible=!pk;
+      o.bob=far>.08&&!pk?o.bob+dt*10:0;o.g.position.set(o.x,Math.abs(Math.sin(o.bob))*.12,o.z);o.g.rotation.y=o.yaw;swing(o.g,o.bob);
     }
   }
   function otherInter(n){const o=others[n];if(!o)return null;const e=o.e,d=e.d;return{key:'o:'+n,x:o.x,z:o.z,r:2.8,title:d,sub:e.act||(e.x!=null?'':'(not in 3D)'),acts:[['Look',`look ${n}`],['Wave',`emote waves at ${d}`],['Say…','say {}','Say what?'],['Tell…',`tell ${n} {}`,`Tell ${d} what?`],['Send cash…',`send ${n} {}`,`How much to hand ${d}?`]]};}
@@ -427,7 +450,7 @@ const T3=(()=>{
     if(outd)for(let i=0;i<slots.length;i++)slots[i]=[-9+(i%7)*3,-4+Math.floor(i/7)*4,0];
     let si=0;
     h.items.forEach(it=>{
-      if(it.model==='pickup'){const t=new THREE.Group();box(t,3.4,1.4,6,0x3f6b3f,0,.6,0);box(t,3.2,1.3,2.4,0x3f6b3f,0,2,1.2);box(t,3,.9,.1,0x99bbcc,0,2.2,0);for(const[x,z]of[[-1.7,-2],[1.7,-2],[-1.7,2],[1.7,2]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.4,12),mat(0x222222));w.rotation.z=Math.PI/2;w.position.set(x,.6,z);t.add(w);}t.position.set(-8,0,2);g.add(t);const lb=label([['used pickup','#ffffff'],[it.note==='yours'?'yours':'$2,500','#ffff66']],5);lb.position.set(-8,4.4,2);g.add(lb);addInter(g,'i:'+it.name,-8,2,'Used pickup',it.note,it.acts.length?it.acts:[['Look','look pickup']],t,4.5);return;}
+      if(it.model==='pickup'){const t=makeTruck();t.position.set(-8,0,2);g.add(t);const lb=label([['used pickup','#ffffff'],[it.note==='yours'?'yours':'$2,500','#ffff66']],5);lb.position.set(-8,4.4,2);g.add(lb);addInter(g,'i:'+it.name,-8,2,'Used pickup',it.note,it.acts.length?it.acts:[['Look','look pickup']],t,4.5);return;}
       const[x,z,ry]=slots[si++%slots.length],o=new THREE.Group();
       box(o,1.6,.9,1.2,0x6b4a2a);
       if(it.model&&MODELS[it.model]){const mg=new THREE.Group();MODELS[it.model](mg,{});mg.scale.set(.16,.16,.16);mg.position.y=.9;o.add(mg);}
@@ -577,7 +600,7 @@ const T3=(()=>{
   function hud(){
     const s=sc;if(!s)return;
     $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}\n`+(document.activeElement===$cmd?'Typing: Esc to walk':'W/S walk  A/D turn  E use  Tab actions  Enter to type');
-    let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.travel.step>60&&s.pickup?'Driving':'Walking'} to ${s.travel.dest}…`;
+    let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.pickup?'Driving':'Walking'} to ${s.travel.dest}…`;
     $banner.textContent=msg;$banner.style.display=msg?'block':'none';
   }
   function cmd(v){send({t:'cmd',v});}
@@ -615,7 +638,7 @@ const T3=(()=>{
     else{yaw+=turn*2.4*dt;if(fwd){const sp=(fwd>0?13:7)*dt;tryMove(avatar.position.x-Math.sin(yaw)*fwd*sp,avatar.position.z-Math.cos(yaw)*fwd*sp);moving=true;}}
     const nb=walk?null:nearest(),nk=nb?nb.key+JSON.stringify(nb.acts):'';if(nk!==(near?near.sig:'')){near=nb;if(nb)nb.sig=nk;$near.textContent=nb?`E   ${nb.title}: ${nb.acts.slice(0,3).map(a=>a[0]).join(', ')}${nb.acts.length>3?'…':''}`:'';$near.style.display=nb?'block':'none';}
     if(panel&&panel.at&&Math.hypot(panel.at[0]-avatar.position.x,panel.at[1]-avatar.position.z)>5)closePanel();
-    moveOthers(dt);sendPos(t);
+    moveOthers(dt);myTruck();sendPos(t);
     bob=moving?bob+dt*10:0;avatar.position.y=Math.abs(Math.sin(bob))*.12;swing(avatar,bob);avatar.rotation.y=yaw;
     const a=avatar.position,cd=sc.inside?Math.min(camDist,9):camDist,ty=Math.max(4,cd*(sc.inside?.6:.5));
     cam.position.lerp(new THREE.Vector3(a.x+Math.sin(yaw)*cd,ty,a.z+Math.cos(yaw)*cd),.15);cam.lookAt(a.x,2.2,a.z);
@@ -648,7 +671,11 @@ const T3=(()=>{
   document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
   window.addEventListener('blur',()=>{for(const n in keys)keys[n]=false;});
   $cmd.addEventListener('focus',()=>{for(const n in keys)keys[n]=false;hud();});$cmd.addEventListener('blur',hud);
-  return{setOn,onScene,onOthers,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend})};
+  // after a reconnect (a server restart or deploy) the server has forgotten we're in 3D: once we're logged back in, say so
+  let rearm=false;
+  function connected(){if(on)rearm=true;}
+  function playing(){if(rearm&&on){rearm=false;send({t:'t3on',v:'1'});}}
+  return{setOn,onScene,onOthers,connected,playing,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend})};
 })();
 connect();
 </script>

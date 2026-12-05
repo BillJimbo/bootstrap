@@ -61,7 +61,7 @@ function room(p) {
         acts: left < 1 ? [['Look', `look ${k}`]] : [[`Buy 1 (${money(price)})`, `buy 1 ${k}`], ['Buy 10', `buy 10 ${k}`], ['Buy some…', `buy {} ${k}`, `How many ${k}?`], ['Look', `look ${k}`]] });
     }
     if (atStore) for (const [k, c] of Object.entries(D.CLOTHES)) if (c.p) items.push({ name: k, sec: 'clothes', price: c.p * m, note: c.slot, have: st.wardrobe.includes(k) ? 1 : 0, acts: st.wardrobe.includes(k) ? [['Wear', `wear ${k}`], ['Look', `look ${k}`]] : [[`Buy (${money(c.p * m)})`, `buy ${k}`], ['Look', `look ${k}`]] });
-    if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? 'yours' : 'Highway 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [] : [['Buy the pickup ($2,500)', 'buy pickup']] });
+    if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? 'yours' : '2s a block, Hwy 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [] : [['Buy the pickup ($2,500)', 'buy pickup']] });
     if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell lumber…', 'sell {} lumber', `Sell how many boards? (you have ${st.inv.lumber})`]);
   }
   const kind = PT.kindOf(l);
@@ -150,7 +150,7 @@ function others(p) {
     if (o === p || !o.conn || o.conn.stage !== 'play') continue;
     const os = o.st;
     if (inside ? os.room !== st.room : !(M.isStreet(os.room) && M.areaOf(os.room) === area)) continue;
-    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn }; // w: their outfit, drawn on their avatar
+    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, pk: !!(os.pickup && os.travel) }; // pk: driving their pickup right now // w: their outfit, drawn on their avatar
     if (o.threed && o.pos3d && o.pos3d.room === os.room && now - o.pos3d.t < 10000) Object.assign(e, { x: r1(o.pos3d.x), z: r1(o.pos3d.z), yaw: Math.round(o.pos3d.yaw * 100) / 100 });
     else if (!inside && os.travel) {
       const next = os.travel.path[os.travel.i];

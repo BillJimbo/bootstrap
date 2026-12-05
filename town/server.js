@@ -199,6 +199,7 @@ async function onMessage(conn, raw) {
   if (typeof m.v !== 'string') return;
   if (conn.stage !== 'play') { if (m.t === 'cmd') return onLogin(conn, m.v); return; }
   const p = conn.player; if (!p || p.conn !== conn) return;
+  if (m.t === 't3on') { if (!p.threed) { p.threed = true; p.lastScene = p.lastOthers = null; } return THREED.push(p); } // still in 3D after a reconnect
   if (m.t === 'pos') return THREED.onPos(p, m.v); // where their 3D avatar is standing
   if (m.t === 't3err') { console.error(`[3d] ${p.name}: ${m.v.slice(0, 600)}`); p.threed = false; p.lastScene = null; return; } // the 3D view failed in their browser
   if (m.t === 'cmd') {

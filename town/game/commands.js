@@ -99,7 +99,7 @@ function startTravel(p, to) {
   st.travel = { path, i: 0, left: P.stepCost(st.room, path[0], st), to };
   p.dirty = true;
   const hwy = [st.room, ...path].some((r, i, a) => i && M.crossArea(a[i - 1], r));
-  out(p, `${hwy && st.pickup ? 'You climb into your pickup and drive' : 'You set off on foot'} toward ${C('w', rn(to))}: about ${fmtT(total)}.${hwy && !st.pickup ? C('d', ' (It\'s a long walk up Highway 9. Sal sells a used pickup.)') : ''} ${C('d', '(stop halts you)')}`);
+  out(p, `${st.pickup ? 'You climb into your pickup and drive' : 'You set off on foot'} toward ${C('w', rn(to))}: about ${fmtT(total)}.${hwy && !st.pickup ? C('d', ' (It\'s a long walk up Highway 9. Sal sells a used pickup.)') : ''} ${C('d', '(stop halts you)')}`);
 }
 function move(p, d) {
   const nb = M.neighbors(M.streetOf(p.st.room))[d];
@@ -260,7 +260,7 @@ const findCloth = w => { w = norm(w); return Object.keys(D.CLOTHES).find(k => k 
 const SHOPS = { diner: 'Rosie\'s counter', sals: 'Sal\'s shelf' };
 // Sal's used pickup: the drive up Highway 9 to Pine County takes M.PICKUP_LEG seconds instead of M.HIGHWAY_LEG on foot.
 const PICKUP = 2500;
-const pickupLine = st => `    ${'used pickup'.padEnd(14)} ${C('Y', money(PICKUP).padEnd(8))} ${C('d', `Highway 9 to Pine County in ${fmtT(M.PICKUP_LEG)} instead of ${fmtT(M.HIGHWAY_LEG)} on foot`)}${st.pickup ? C('G', '   yours') : ''}`;
+const pickupLine = st => `    ${'used pickup'.padEnd(14)} ${C('Y', money(PICKUP).padEnd(8))} ${C('d', `around town in ${fmtT(M.DRIVE_BLOCK)} a block instead of ${fmtT(D.WALK)}, and Highway 9 to Pine County in ${fmtT(M.PICKUP_LEG)} instead of ${fmtT(M.HIGHWAY_LEG)}`)}${st.pickup ? C('G', '   yours') : ''}`;
 function buyPickup(p) {
   const st = p.st;
   if (st.room !== 'sals') { out(p, `Sal has a used pickup for sale at ${C('w', 'Sal\'s Gas & Garage')} on Route 9.`); return; }
@@ -268,7 +268,7 @@ function buyPickup(p) {
   if (st.cash < PICKUP) { out(p, C('y', `Sal pats the hood. "${money(PICKUP)}, cash. She's got 212,000 miles on her and she'll do 212,000 more." You have ${money(st.cash)}.`)); return; }
   st.cash -= PICKUP; st.pickup = true; p.dirty = true;
   out(p, C('G', 'Sal tosses you the keys to a faded green pickup with a cracked windshield and a new set of tires.') + ` ${$$(PICKUP)}`);
-  out(p, `Sal says, "Starts every time if you pump it twice. Highway 9's all yours." ${C('d', `(the drive to Pine County now takes ${fmtT(M.PICKUP_LEG)}; goto county)`)}`);
+  out(p, `Sal says, "Starts every time if you pump it twice. Highway 9's all yours." ${C('d', `(you drive everywhere now: ${fmtT(M.DRIVE_BLOCK)} a block around town, ${fmtT(M.PICKUP_LEG)} up Highway 9 to Pine County)`)}`);
   W.townLog(`${p.display} bought Sal's old pickup.`);
 }
 const soldAt = g => D.GOODS[g].at || 'store';
@@ -673,7 +673,7 @@ function cmdStats(p) {
   out(p, C('C', esc(p.display)) + C('d', `   in Bootstrap for ${fmtT(now() - st.born)}`));
   out(p, `  Cash        ${$$(st.cash)}     Net worth ${$$(P.netWorth(p))}${st.taxOwed > .01 ? C('R', `     Taxes owed ${money(st.taxOwed)}`) : ''}`);
   out(p, `  Home        ${home ? C('w', rn(home.id)) : st.motel ? 'Route 9 Motel, room 4 ' + C('R', `($${R.motelRate(st)}/day)`) : C('d', 'nowhere (Willow Creek is free)')}`);
-  out(p, `  Location    ${C('w', rn(st.room))}${M.areaOf(st.room) === 'county' ? C('d', ' (Pine County)') : ''}     Doing: ${C('w', st.travel ? (st.pickup && st.travel.path.some((r, i, a) => i && M.crossArea(a[i - 1], r)) ? 'driving' : 'walking') : st.act ? D.JOBS[st.act].ing : 'nothing')}${st.pickup ? C('d', '     Vehicle: Sal\'s old pickup') : ''}`);
+  out(p, `  Location    ${C('w', rn(st.room))}${M.areaOf(st.room) === 'county' ? C('d', ' (Pine County)') : ''}     Doing: ${C('w', st.travel ? (st.pickup ? 'driving' : 'walking') : st.act ? D.JOBS[st.act].ing : 'nothing')}${st.pickup ? C('d', '     Vehicle: Sal\'s old pickup') : ''}`);
   out(p, `  Clean       ${P.isClean(st) ? C('G', `yes, for ${fmtT(st.clean - now())}`) : C('d', 'no')}`);
   { const pk = PT.perkLines(st); if (pk.length) out(p, `  Feeling     ${pk.join('; ')}`); }
   const lots = Object.values(G.world.lots).filter(l => l.owner === p.name);
@@ -738,7 +738,7 @@ function cmdHelp(p, args) {
   out(p, C('Y', '=== Bootstrap: ' + HELP_TOPICS[topic].toLowerCase() + ' ==='));
   head('Getting around');
   L('look (l)', 'describe where you are'); L('look <thing>', 'look closer at something or someone'); L('n s e w', 'walk along the streets');
-  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('street [name]', 'a close-up of the block you\'re on, drawn building by building (street main: the whole street)'); L('buy pickup', 'at Sal\'s: the drive to Pine County in 20 seconds instead of 2 minutes');
+  L('enter <place> / out', 'go into a building or lot, or back outside'); L('goto <place>', 'walk anywhere, even to a person'); L('map', 'the map you\'re on; map county or map town shows the other one'); L('street [name]', 'a close-up of the block you\'re on, drawn building by building (street main: the whole street)'); L('buy pickup', 'at Sal\'s: drive everywhere, 2 seconds a block instead of 10, and Pine County in 20 seconds instead of 2 minutes');
   head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('menu / buy <item>', 'what a player\'s café, bar, shop or theater sells'); L('eat / drink', 'a meal (well fed: +10% pay for 4h) or a drink or show (relaxed: +10% XP)'); L('buy a round', 'drinks for everyone in the room, the staff and the regulars'); L('tip <name> <$>', 'tip whoever\'s working'); L('forage', 'look for wildflowers, berries and old finds at the creek');
@@ -978,7 +978,7 @@ function ui(p) {
   const rate = st.act && !st.travel && D.JOBS[st.act].pay ? P.rateFor(st, st.act) : 0;
   const prompt = `[${money(st.cash)}${rate ? ' +' + money(rate) + '/hr' : ''}]: `;
   let status = ` ${p.display} | ${M.roomName(st.room)} | `;
-  if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i], st); from = tr.path[i]; } status += `walking to ${M.roomName(tr.to)} ${fmtT(left)}`; }
+  if (st.travel) { const tr = st.travel; let left = tr.left, from = tr.path[tr.i]; for (let i = tr.i + 1; i < tr.path.length; i++) { left += P.stepCost(from, tr.path[i], st); from = tr.path[i]; } status += `${st.pickup ? 'driving' : 'walking'} to ${M.roomName(tr.to)} ${fmtT(left)}`; }
   else if (st.act) { const T = P.shiftTime(st, st.act); status += `${D.JOBS[st.act].ing} [${bar(st.prog / T)}] ${fmtT(T - st.prog)}`; }
   else status += st.resume ? `idle (back to ${D.JOBS[st.resume.act].ing} after midnight)` : 'idle';
   status += ` | ${W.clock()}`;

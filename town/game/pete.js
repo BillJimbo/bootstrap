@@ -119,7 +119,7 @@ function situation(p, q = '') {
   const T = require('./tourism').today(); L.push(`Tourists today: about ${T.visitors}${T.weekend ? ' (weekend)' : ''}.`);
   L.push(...playersLine(p));
   L.push('');
-  const act = st.travel ? `walking to ${M.roomName(st.travel.to)}` : st.act ? D.JOBS[st.act].ing : 'nothing';
+  const act = st.travel ? `${st.pickup ? 'driving' : 'walking'} to ${M.roomName(st.travel.to)}` : st.act ? D.JOBS[st.act].ing : 'nothing';
   L.push(`The player asking: ${p.display}. In town for ${fmtT(now() - (st.born || 0))}. Cash ${money(st.cash)}, net worth ${money(P.netWorth(p))}. At ${M.roomName(st.room)}, doing ${act}. ${P.isClean(st) ? 'Clean' : 'Needs a shower'}. Home: ${P.homeLot(st) ? M.roomName(P.homeLot(st).id) : st.motel ? 'motel room' : 'none'}.`);
   L.push(`Skills: ${D.SKILLS.map(s => `${s} ${P.lvl(st, s)}`).join(', ')}. NPC work left today: ${fmtT(P.hoursLeft(st, 'pumpgas'))}.`);
   const car = D.CAREER_ROOMS.map(r => { const j = (st.careers || {})[r]; return j && j.sh ? `${K.titleOf(r, j.r)} at ${D.NPCS[D.CAREER_BOSS[r]].n}'s (${j.sh} shifts)` : null; }).filter(Boolean);
@@ -151,7 +151,7 @@ function playersLine(p) {
   const M = require('./map'), P = require('./player'), H = require('./people'), { displayOf } = require('./state'), L = [];
   const all = [...G.players.values()].filter(x => x.name !== p.name && !x.name.startsWith('_'));
   const online = all.filter(x => x.conn && x.conn.readyState === 1);
-  const doing = x => x.st.travel ? `walking to ${M.roomName(x.st.travel.to)}` : x.st.act ? D.JOBS[x.st.act].ing : 'idle';
+  const doing = x => x.st.travel ? `${x.st.pickup ? 'driving' : 'walking'} to ${M.roomName(x.st.travel.to)}` : x.st.act ? D.JOBS[x.st.act].ing : 'idle';
   L.push(`Other players online now: ${online.map(x => `${x.display} (at ${M.roomName(x.st.room)}, ${doing(x)})`).join('; ') || 'nobody'}.`);
   const rich = all.map(x => [x, P.netWorth(x)]).sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (rich.length) L.push(`Richest players: ${rich.map(([x, n]) => `${x.display} ${money(n)}`).join(', ')}. ${p.display} is worth ${money(P.netWorth(p))}.`);

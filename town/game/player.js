@@ -241,8 +241,8 @@ function completeBuilding(p, l) {
 }
 
 // Walking between streets takes time; stepping into or out of a place is instant. The highway between town
-// and Pine County is one long leg, much shorter in Sal's pickup.
-const stepCost = (from, to, st) => !(M.isStreet(from) && M.isStreet(to)) ? 0 : M.crossArea(from, to) ? (st && st.pickup ? M.PICKUP_LEG : M.HIGHWAY_LEG) : D.WALK;
+// and Pine County is one long leg. Sal's pickup makes both quick: a block in a couple of seconds, the highway in 20.
+const stepCost = (from, to, st) => !(M.isStreet(from) && M.isStreet(to)) ? 0 : M.crossArea(from, to) ? (st && st.pickup ? M.PICKUP_LEG : M.HIGHWAY_LEG) : (st && st.pickup ? M.DRIVE_BLOCK : D.WALK);
 function routeTo(from, to) { // list of rooms to pass through, ending at `to`
   const a = M.streetOf(from), b = M.streetOf(to), mid = M.streetPath(a, b);
   if (mid === null) return null;
