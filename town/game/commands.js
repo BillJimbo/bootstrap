@@ -828,6 +828,7 @@ function run(p, line) {
     case 'help': case '?': case 'commands': return cmdHelp(p, args);
     case 'map': if (/^(street|here|block)$/i.test(String(args).trim())) return require('./street').cmdStreet(p, ''); return cmdMap(p, args);
     case 'street': case 'streetview': case 'view': case 'block': return require('./street').cmdStreet(p, args);
+    case 'threedee': return require('./threed').cmd(p, args); // secret: the 3D view (not in help or tab completion)
     case 'goto': case 'go': case 'walk': case 'travel': case 'visit': return cmdGoto(p, args);
     case 'enter': case 'in': case 'inside': return cmdEnter(p, args);
     case 'out': case 'leave': case 'exit': case 'outside': return cmdOut(p);
