@@ -61,6 +61,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/state.js` | the shared state: the town and all players; sending messages |
 | `game/map.js` | streets, places and lots on both maps (Bootstrap and Pine County); finding routes |
 | `game/street.js` | street views: each block drawn building by building in ASCII art |
+| `game/looks.js` | how players look: hair, skin and shirt color, asked at signup and changed at a mirror (`appearance`) |
 | `game/threed.js` | the secret 3D view (`threedee`): describes the map you're on, and what's in the room you're in (people, things for sale, jobs, actions) for the browser to draw as clickable things |
 | `game/data.js` | content: jobs, goods, clothes, blueprints, townspeople, prices |
 | `game/world.js` | the town: lots, treasury, population, level |

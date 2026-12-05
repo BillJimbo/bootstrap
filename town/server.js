@@ -17,6 +17,7 @@ const ADMIN = require('./admin');
 const PETE = require('./game/pete');
 const GOALS = require('./game/goals');
 const THREED = require('./game/threed');
+const LOOKS = require('./game/looks');
 
 const PORT = Number(process.env.PORT) || 3000;
 const FLUSH_MS = 30 * 1000;
@@ -177,7 +178,20 @@ async function onLogin(conn, line) {
       G.players.set(p.name, p);
       console.log(`[${p.name}] new player`);
       W.townLog(`${p.display} arrived in town.`);
-      conn.stage = 'play'; prompt('', false); return attach(conn, p, true);
+      // before you arrive: what you look like (game/looks.js), one question at a time
+      conn.newp = p; conn.stage = 'look0'; p.st.look = { ...LOOKS.DEFAULT };
+      o(''); o(`${C('w', 'One more thing: what do you look like?')} ${C('d', 'Type a number or a name. (You can change it later at the motel, or in a home of your own: appearance.)')}`);
+      o(LOOKS.question(0)); return prompt(LOOKS.PARTS[0][1] + ': ', false);
+    }
+    case 'look0': case 'look1': case 'look2': case 'look3': {
+      const i = +conn.stage.slice(4), [k, q, opts] = LOOKS.PARTS[i], p = conn.newp;
+      if (!p) { conn.stage = 'name'; return prompt('Name: ', false); }
+      const pick = LOOKS.pick(opts, v);
+      if (!pick) { o(C('y', `Pick one of these (a number or the name):`)); o(LOOKS.question(i)); return prompt(q + ': ', false); }
+      o(C('echo', `> ${q}: ${esc(pick)}`)); p.st.look[k] = pick; p.dirty = true;
+      if (i + 1 < LOOKS.PARTS.length) { conn.stage = 'look' + (i + 1); o(LOOKS.question(i + 1)); return prompt(LOOKS.PARTS[i + 1][1] + ': ', false); }
+      o(C('G', `${esc(p.display)}: ${LOOKS.describe(p.st)}, in a ${p.st.look.cloth} shirt.`));
+      conn.newp = null; conn.stage = 'play'; prompt('', false); return attach(conn, p, true);
     }
   }
 }

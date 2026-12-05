@@ -83,6 +83,7 @@ function room(p) {
   // what you can do in this room
   const A = (...a) => acts.push(a);
   if (r === 'motel') { A(st.motel ? 'Check out' : 'Rent a room', st.motel ? 'checkout' : 'rent room'); A('Shower', 'shower'); }
+  if (require('./looks').canChange(p)) A('Look in the mirror (change your look)', 'appearance');
   if (r === 'bank') { A('My account', 'bank'); A('Deposit…', 'deposit {}', 'Deposit how much?'); A('Withdraw…', 'withdraw {}', 'Withdraw how much?'); A('Borrow…', 'borrow {}', 'Borrow how much?'); A('Repay…', 'repay {}', 'Repay how much?'); A('Rates', 'rates'); }
   if (r === 'townhall') { A('Plat map (lots)', 'lots'); A('Buy lot…', 'buy lot {}', 'Which lot number?'); A('Buy lot with a mortgage…', 'buy lot {} mortgage', 'Which lot number?'); A('Bulletin board', 'bulletin'); A('Pin a card…', 'pin {}', 'What does your card say?'); A('Town report', 'town'); A('Roads', 'roads'); }
   if (l && !l.building) {
@@ -126,7 +127,7 @@ function scene(p) {
   let info = null; try { info = room(p); } catch (e) { console.error('[3d] room', e); }
   const dlg = p.dlg && p.dlg.room === st.room ? { who: p.dlg.who || (Object.values(D.NPCS).filter(n => n.room === st.room).length === 1 ? Object.values(D.NPCS).find(n => n.room === st.room).n : null), opts: p.dlg.opts.map(o => String(o[0])) } : null;
   const P = require('./player');
-  return { here: info, dlg, worn: { ...st.worn }, driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, parked: !!st.parked, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
+  return { here: info, dlg, worn: { ...st.worn }, look: require('./looks').look3d(st), driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, parked: !!st.parked, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
 }
 
 // Called after every command and every tick: send the scene if anything in it changed (travel time aside).
@@ -167,7 +168,7 @@ function others(p) {
     if (o === p || !o.conn || o.conn.stage !== 'play') continue;
     const os = o.st;
     if (inside ? os.room !== st.room : !(M.isStreet(os.room) && M.areaOf(os.room) === area)) continue;
-    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, a: os.act || null, pk: !!(os.pickup && os.travel && P.drivingNow(os)) }; // a: the job they're doing, animated // pk: driving their pickup right now // w: their outfit, drawn on their avatar
+    const e = { n: o.name, d: o.display, room: os.room, act: os.act ? D.JOBS[os.act].ing : null, w: os.worn, lk: require('./looks').look3d(os), a: os.act || null, pk: !!(os.pickup && os.travel && P.drivingNow(os)) }; // a: the job they're doing, animated // pk: driving their pickup right now // w: their outfit, drawn on their avatar
     if (o.threed && o.pos3d && o.pos3d.room === os.room && now - o.pos3d.t < 10000) Object.assign(e, { x: r1(o.pos3d.x), z: r1(o.pos3d.z), yaw: Math.round(o.pos3d.yaw * 100) / 100 });
     else if (!inside && os.travel) {
       const next = os.travel.path[os.travel.i];

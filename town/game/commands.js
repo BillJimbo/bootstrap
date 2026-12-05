@@ -68,7 +68,7 @@ function lookAt(p, w) {
   const npc = Object.values(D.NPCS).find(n => n.room === st.room && norm(n.n).includes(t));
   if (npc) return out(p, npc.d);
   const pl = inRoom(st.room, p).find(x => x.name.startsWith(t));
-  if (pl) return out(p, `${C('G', esc(pl.display))} is wearing ${outfitText(pl.st)}. ${C('d', P.wearingBoots(pl.st) ? 'They look ready to work.' : '')}`);
+  if (pl) return out(p, `${C('G', esc(pl.display))} has ${require('./looks').describe(pl.st)}, and is wearing ${outfitText(pl.st)}. ${C('d', P.wearingBoots(pl.st) ? 'They look ready to work.' : '')}`);
   const g = D.GOODS[t] || D.GOODS[t.replace(/s$/, '')];
   if (g) return out(p, g.d);
   const cl = Object.keys(D.CLOTHES).find(k => k === t || (st.wardrobe.includes(k) && k.includes(t)));
@@ -426,7 +426,7 @@ function outfitText(st) {
   if (w.legs) parts.push(a(w.legs)); if (w.feet) parts.push(a(w.feet)); if (w.extra) parts.push(a(w.extra));
   return parts.slice(0, -1).join(', ') + (parts.length > 1 ? ' and ' : '') + parts[parts.length - 1];
 }
-function describeOutfit(p) { out(p, `You're wearing ${outfitText(p.st)}.${P.isClean(p.st) ? ' You\'re clean.' : C('d', ' You could use a shower.')}`); }
+function describeOutfit(p) { out(p, `You have ${require('./looks').describe(p.st)}. You're wearing ${outfitText(p.st)}.${P.isClean(p.st) ? ' You\'re clean.' : C('d', ' You could use a shower.')}`); }
 function wear(p, k, quiet) {
   const st = p.st, c = D.CLOTHES[k];
   st.worn[c.slot] = k; p.dirty = true;
@@ -788,7 +788,7 @@ function cmdHelp(p, args) {
   head('Work and money');
   L('jobs', 'every job in town and what it pays'); L('<job name>', 'start working (it keeps going while you\'re away)'); L('stop', 'stop working or walking');
   L('shop / buy / sell', 'Finch\'s, plus Rosie\'s counter and Sal\'s shelf'); L('menu / buy <item>', 'what a player\'s café, bar, shop or theater sells'); L('eat / drink', 'a meal (well fed: +10% pay for 4h) or a drink or show (relaxed: +10% XP)'); L('buy a round', 'drinks for everyone in the room, the staff and the regulars'); L('tip <name> <$>', 'tip whoever\'s working'); L('forage', 'look for wildflowers, berries and old finds at the creek');
-  L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('saw', 'saw logs into boards: 2 a log at home, 3 on a sawmill\'s bandsaw'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)');
+  L('carve / smoke / bake', 'make gifts at home: carvings, smoked trout, berry pie'); L('saw', 'saw logs into boards: 2 a log at home, 3 on a sawmill\'s bandsaw'); L('rent room / checkout', 'the Route 9 Motel'); L('shower', 'get clean (the motel, or your own place)'); L('appearance', 'change your hair, skin and clothing color (at the motel, or a home you own)');
   head('Building');
   L('lots / buy lot <n>', 'the plat map, and buying a lot (Town Hall)'); L('buy lot <n> mortgage', '20% down, the bank lends the rest'); L('blueprints', 'what you can build and what it takes');
   L('build <blueprint>', 'start building on your lot; build keeps going'); L('contractors / contract <yard>', 'hire a building crew for your site'); L('allow / unallow <player>', 'let a friend help build your site, for free');
@@ -820,7 +820,7 @@ function cmdHelp(p, args) {
 }
 
 // ---------- the command line ----------
-const VERBS = ['look', 'help', 'map', 'street', 'fill', 'gauge', 'refuel', 'drive', 'park', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
+const VERBS = ['look', 'help', 'map', 'street', 'fill', 'gauge', 'refuel', 'drive', 'park', 'appearance', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
   'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
@@ -917,6 +917,7 @@ function run(p, line) {
     case 'rent': return /lot|house|cabin/i.test(args) ? out(p, 'Renting player buildings comes soon. For now: rent room at the motel.') : cmdRentRoom(p);
     case 'checkout': case 'check': return cmdCheckout(p);
     case 'shower': case 'wash': case 'bathe': return cmdShower(p);
+    case 'appearance': case 'mirror': case 'customize': case 'customise': case 'haircut': case 'dye': return require('./looks').cmdAppearance(p, verb === 'haircut' ? 'hair ' + args : verb === 'dye' ? 'hairc ' + args : args);
     case 'lots': case 'plat': case 'deeds': return cmdLots(p);
     case 'blueprints': case 'blueprint': case 'plans': return cmdBlueprints(p);
     case 'build': case 'construct': return cmdBuild(p, args);

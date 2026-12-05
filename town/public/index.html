@@ -281,7 +281,7 @@ const T3=(()=>{
   }
   // ---- people dressed in what they're wearing: a container that moves around, with a body inside that's rebuilt
   // when the outfit changes. Faces -z. Arms and legs swing as they walk. ----
-  const SKIN=0xe0b894;
+  const SKIN0=0xe0b894; // skin, when someone hasn't picked one
   const CLOTH={ // what each piece of clothing looks like
     'faded t-shirt':{c:0x8fa0ae,short:1},'flannel shirt':{c:0xb03030,plaid:0x3a1010},'denim jacket':{c:0x3d5f8f},
     'worn jeans':{c:0x7d93b5},'jeans':{c:0x2b3d6b},'old sneakers':{c:0xd8d8d8},'work boots':{c:0x6b4a2a,tall:1},
@@ -293,8 +293,8 @@ const T3=(()=>{
     for(const[w,h,d,c,yy,zz]of parts){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(0,yy,zz||0);piv.add(m);}
     return piv;
   }
-  function body(worn){
-    worn=worn||{};const g=new THREE.Group(),top=clothOf(worn.top)||{c:0x8fa0ae,short:1},outer=clothOf(worn.outer),legs=clothOf(worn.legs)||{c:0x7d93b5},feet=clothOf(worn.feet)||{c:0xd8d8d8};
+  function body(worn,lk){ // lk: how they look (hair length and color, skin, shirt color), from game/looks.js
+    worn=worn||{};lk=lk||{};const SKIN=lk.skin!=null?lk.skin:SKIN0,HC=lk.hc!=null?lk.hc:0x3a2a1a,g=new THREE.Group();let top=clothOf(worn.top)||{c:0x8fa0ae,short:1};if(lk.c!=null)top=Object.assign({},top,{c:lk.c});const outer=clothOf(worn.outer),legs=clothOf(worn.legs)||{c:0x7d93b5},feet=clothOf(worn.feet)||{c:0xd8d8d8};
     const ex=worn.extra,gloves=ex&&/glove/.test(ex)?clothOf(ex):null,hat=ex&&!gloves?clothOf(ex):null;
     // legs, with shoes or boots
     const leg=x=>limb(g,x,1.25,[[.44,1.05,.5,legs.c,-.55],[.48,feet.tall?.5:.28,.72,feet.c,feet.tall?-1.0:-1.11,-.1]]);
@@ -310,7 +310,10 @@ const T3=(()=>{
     // head: hair, or a beanie with a pom-pom
     const head=new THREE.Mesh(new THREE.SphereGeometry(.45,14,10),mat(SKIN));head.position.y=2.72;g.add(head);
     if(hat){const b=new THREE.Mesh(new THREE.SphereGeometry(.48,14,8,0,Math.PI*2,0,Math.PI/2),mat(hat.c));b.position.y=2.78;g.add(b);box(g,.98,.16,.98,hat.c,0,2.7,0);if(hat.pom){const pm=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),mat(hat.pom));pm.position.y=3.3;g.add(pm);}}
-    else{const hr=new THREE.Mesh(new THREE.SphereGeometry(.47,14,8,0,Math.PI*2,0,Math.PI/2.3),mat(0x3a2a1a));hr.position.set(0,2.78,.04);g.add(hr);}
+    const hl=lk.hair||'short';
+    if(!hat&&hl!=='bald'){const bz=hl==='buzzed',hr=new THREE.Mesh(new THREE.SphereGeometry(bz?.462:.47,14,8,0,Math.PI*2,0,bz?Math.PI/2.5:Math.PI/2.3),mat(HC));hr.position.set(0,bz?2.75:2.78,bz?.02:.04);g.add(hr);}
+    if(hl==='medium'){box(g,.86,.55,.28,HC,0,2.38,.28);for(const x of[-.43,.43])box(g,.12,.42,.5,HC,x,2.42,.08);} // to the collar
+    if(hl==='long'){box(g,.92,1.05,.26,HC,0,1.92,.3);for(const x of[-.44,.44])box(g,.12,.8,.46,HC,x,2.0,.1);} // past the shoulders
     box(g,.22,.08,.05,0x222222,0,2.72,-.43); // eyes, so you can tell which way they face
     g.userData.limbs=[legL,legR,armL,armR];return g;
   }
@@ -321,11 +324,11 @@ const T3=(()=>{
     for(const[x,z]of[[-1.3,-1.8],[1.3,-1.8],[-1.3,1.8],[1.3,1.8]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.4,12),mat(0x1a1a1a));w.rotation.z=Math.PI/2;w.position.set(x,.55,z);t.add(w);}
     return t;
   }
-  function makeAvatar(worn){const g=new THREE.Group();dress(g,worn);return g;}
-  function dress(g,worn){ // swap the body for one in this outfit (only if it changed)
-    const k=JSON.stringify(worn||{});if(g.userData.wornKey===k)return;g.userData.wornKey=k;
+  function makeAvatar(worn,lk){const g=new THREE.Group();dress(g,worn,lk);return g;}
+  function dress(g,worn,lk){ // swap the body for one in this outfit and look (only if it changed)
+    const k=JSON.stringify([worn||{},lk||{}]);if(g.userData.wornKey===k)return;g.userData.wornKey=k;
     if(g.userData.body){g.remove(g.userData.body);dispose(g.userData.body);}
-    const b=body(worn);g.add(b);g.userData.body=b;
+    const b=body(worn,lk);g.add(b);g.userData.body=b;
     if(g.userData.okey)b.traverse(m=>{m.userData.key=g.userData.okey;});
   }
   // ---- working: every job has a pose that loops, and a tool in the right hand ----
@@ -400,8 +403,8 @@ const T3=(()=>{
     for(const e of othersList){
       let t=e.x!=null?[e.x,e.z,e.yaw]:spotFor(e);if(!t)continue;seen.add(e.n);
       let o=others[e.n];
-      if(!o){const g=new THREE.Group();g.userData.okey='o:'+e.n;dress(g,e.w);const lb=label([[e.d,'#66ff66']],5);lb.position.y=4.1;lb.userData.key='o:'+e.n;g.add(lb);scene.add(g);o=others[e.n]={g,x:t[0],z:t[1],yaw:t[2]||0,bob:0};}
-      else dress(o.g,e.w);
+      if(!o){const g=new THREE.Group();g.userData.okey='o:'+e.n;dress(g,e.w,e.lk);const lb=label([[e.d,'#66ff66']],5);lb.position.y=4.1;lb.userData.key='o:'+e.n;g.add(lb);scene.add(g);o=others[e.n]={g,x:t[0],z:t[1],yaw:t[2]||0,bob:0};}
+      else dress(o.g,e.w,e.lk);
       o.tx=t[0];o.tz=t[1];if(t[2]!=null)o.tyaw=t[2];o.e=e;
     }
     for(const n of Object.keys(others))if(!seen.has(n)){scene.remove(others[n].g);dispose(others[n].g);delete others[n];}
@@ -637,7 +640,7 @@ const T3=(()=>{
     R=renderer();R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));$view.appendChild(R.domElement);
     scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(60,1,.1,2000);
     scene.add(new THREE.HemisphereLight(0xdfefff,0x556b2f,.85));const sun=new THREE.DirectionalLight(0xffffff,.65);sun.position.set(60,120,40);scene.add(sun);
-    avatar=makeAvatar(sc&&sc.worn);scene.add(avatar);
+    avatar=makeAvatar(sc&&sc.worn,sc&&sc.look);scene.add(avatar);
     const el=R.domElement;
     el.addEventListener('webglcontextlost',e=>{e.preventDefault();const x=new Error('the graphics card stopped the 3D view (context lost)');x.nogl=1;fail(x,'lost');});
     el.addEventListener('pointerdown',e=>{drag={x:e.clientX,x0:e.clientX,y0:e.clientY};el.setPointerCapture(e.pointerId);$cmd.blur();});
@@ -740,7 +743,7 @@ const T3=(()=>{
   function onScene(s){
     const prev=sc;sc=s;blocks=Object.fromEntries(s.blocks.map(b=>[b.id,b]));
     if(!ready)return;
-    dress(avatar,s.worn);
+    dress(avatar,s.worn,s.look);
     try{const key=JSON.stringify([s.area,s.blocks]);if(key!==builtKey){builtKey=key;build();}apply(prev);}catch(e){fail(e,'scene');}
   }
   async function setOn(v){
