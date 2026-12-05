@@ -408,7 +408,7 @@ function startShower(p, how) {
 }
 function cmdShower(p) {
   const st = p.st, l = M.lot(st.room);
-  if (l && l.building && l.owner === p.name) { const B = D.BLUEPRINTS[l.building.bp], dur = B.shower || D.CLEAN_FOR; return startShower(p, { dur, cost: 0, start: 'You step into the shower in your own place and turn the hot water all the way up.', msg: `You towel off. Nobody knocked.${B.shower ? ' A real bathroom makes all the difference.' : ''}` }); }
+  if (l && l.building && l.owner === p.name && D.BLUEPRINTS[l.building.bp].kind === 'home') { const B = D.BLUEPRINTS[l.building.bp], dur = B.shower || D.CLEAN_FOR; return startShower(p, { dur, cost: 0, start: 'You step into the shower in your own place and turn the hot water all the way up.', msg: `You towel off. Nobody knocked.${B.shower ? ' A real bathroom makes all the difference.' : ''}` }); }
   if (st.room === 'creek') { out(p, 'You splash creek water on your face. You gasp. You are not, in Rosie\'s opinion, clean.'); return; }
   const sc = R.showerCost(st);
   if (st.room !== 'motel') { out(p, `Showers: the ${C('w', 'Route 9 Motel')} ($${sc}, free with a room), or your own place.`); return; }

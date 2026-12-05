@@ -103,7 +103,7 @@ function room(p) {
   if (street) { const roads = require('./roads'); if (roads.lookLine && roads.lookLine(r)) A('Roads', 'roads'); }
   // a shower stall: at the motel and in any home (you can use the one at the motel, or in a place you own)
   let shower = null;
-  if (r === 'motel' || (l && l.building && D.BLUEPRINTS[l.building.bp].kind === 'home')) { // (owners can still shower in their businesses by typing it)
+  if (r === 'motel' || (l && l.building && D.BLUEPRINTS[l.building.bp].kind === 'home')) {
     const can = r === 'motel' || (l && l.building && l.owner === p.name);
     shower = st.act === 'shower' ? [['Get out early', 'stop']] : can ? [[r === 'motel' && !st.motel ? `Take a shower (${money(R.showerCost(st))})` : 'Take a shower', 'shower']] : [['Look around', 'look']];
   }
