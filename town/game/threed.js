@@ -46,7 +46,7 @@ function room(p) {
   // jobs here
   for (const a of Object.keys(D.JOBS)) {
     const J = D.JOBS[a];
-    const ok = J.room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (J.room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r) || (J.room === 'MILL' && (P.millAt(r) || (P.homeLot(st) && P.homeLot(st).id === r)));
+    const ok = J.room === r || (a === 'build' && l && l.site && require('./contract').canBuildOn(p, l)) || (a === 'work' && l && l.building && P.jobRoom(p, 'work') === r) || (J.room === 'HOME' && P.homeLot(st) && P.homeLot(st).id === r) || (J.room === 'MILL' && (P.millAt(r) || (P.homeLot(st) && P.homeLot(st).id === r))) || (J.room === 'ROAD' && street && !!require('./roads').projectFrom(r));
     if (!ok || !P.rankOk(st, a)) continue;
     const pay = J.pay ? `${money(J.pay[0])}–${money(J.pay[1])} a shift` : a === 'saw' ? `${P.millAt(r) ? P.MILL_BOARDS : J.makeN} boards a log${P.millAt(r) && l.building.owner !== p.name ? `, ${money(P.MILL_FEE)} a log` : ''}` : J.make ? `makes ${J.make}` : '';
     jobs.push({ name: a, note: [pay, J.skill].filter(Boolean).join(', '), on: st.act === a, acts: st.act === a ? [['Stop working', 'stop']] : [[`Start: ${a}`, a], ['About this job', 'jobs']] });
@@ -117,8 +117,17 @@ function scene(p) {
   const blocks = M.openStreets().filter(k => M.STREETS[k].area === area).map(k => {
     const S = M.STREETS[k], links = {}, away = {};
     for (const [d, nb] of Object.entries(M.neighbors(k))) if (M.STREETS[nb].area === area) links[d] = nb; else away[d] = { id: nb, to: M.AREAS[M.STREETS[nb].area].n, road: M.STREETS[nb].n };
-    return { id: k, st: S.st, x: S.x, y: S.y, name: M.blockName(k), kind: S.kind, links, away, places: M.placesOn(k).map(placeInfo).sort((a, b) => a.addr - b.addr) };
+    const plan = {}; for (const [d, nb] of Object.entries(M.graphOf(k))) { const rr = (G.world.roads || {})[nb]; if (rr && rr.stage !== 'done' && M.STREETS[nb].area === area) plan[d] = nb; }
+    return { id: k, st: S.st, x: S.x, y: S.y, name: M.blockName(k), kind: S.kind, links, away, plan, places: M.placesOn(k).map(placeInfo).sort((a, b) => a.addr - b.addr) };
   });
+  // new roads being built here: the planned block, the open block it grows from, and how far along it is
+  const BACK = { n: 's', s: 'n', e: 'w', w: 'e' }, RD = require('./roads'), projects = [];
+  for (const [k, rr] of Object.entries(G.world.roads || {})) {
+    if (rr.stage === 'done' || !M.STREETS[k] || M.STREETS[k].area !== area) continue;
+    const from = Object.entries(M.graphOf(k)).find(([, a]) => RD.open(a) && M.STREETS[a].area === area); if (!from) continue;
+    const crew = Object.keys(rr.workers || {}).length;
+    projects.push({ k, x: M.STREETS[k].x, y: M.STREETS[k].y, from: from[1], d: BACK[from[0]], pct: rr.stage === 'building' ? Math.floor(rr.prog / rr.need * 100) : 100, stage: rr.stage, crew });
+  }
   let travel = null;
   if (st.travel) {
     const tr = st.travel, next = tr.path[tr.i];
@@ -127,7 +136,7 @@ function scene(p) {
   let info = null; try { info = room(p); } catch (e) { console.error('[3d] room', e); }
   const dlg = p.dlg && p.dlg.room === st.room ? { who: p.dlg.who || (Object.values(D.NPCS).filter(n => n.room === st.room).length === 1 ? Object.values(D.NPCS).find(n => n.room === st.room).n : null), opts: p.dlg.opts.map(o => String(o[0])) } : null;
   const P = require('./player');
-  return { here: info, dlg, worn: { ...st.worn }, look: require('./looks').look3d(st), driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, parked: !!st.parked, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
+  return { projects, here: info, dlg, worn: { ...st.worn }, look: require('./looks').look3d(st), driving: P.drivingNow(st), gas: st.pickup ? Math.round((st.gas || 0) / P.TANK * 100) : null, parked: !!st.parked, desc: M.isStreet(st.room) ? null : (M.PLACES[st.room] ? M.PLACES[st.room].d : null), act: st.act, cash: Math.round(st.cash * 100) / 100, area, areaName: M.AREAS[area].n, room: st.room, block: here, inside: M.isStreet(st.room) ? null : st.room, insideName: M.isStreet(st.room) ? null : M.roomName(st.room), travel, pickup: !!st.pickup, me: p.display, blocks };
 }
 
 // Called after every command and every tick: send the scene if anything in it changed (travel time aside).
