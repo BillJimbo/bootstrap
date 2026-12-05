@@ -150,14 +150,14 @@ const BLUEPRINTS = {
     d: 'Copper kettles, oak barrels and the warm smell of malt. The first beer brewed in Bootstrap since Prohibition.' },
   // Pine County only: fells timber and bucks it into logs. Needs no input; sawmills buy its logs,
   // and the owner can take logs to build with or saw into boards.
-  loggingcamp: { n: 'Logging Camp', kind: 'business', cat: 'producer', makes: 'logs', rate: 6, price: 4, slots: 4, weight: 1, zone: ['logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { logs: 80, nails: 8 }, work: 80, req: { construction: 2 },
+  loggingcamp: { n: 'Logging Camp', kind: 'business', cat: 'producer', makes: 'logs', rate: 12, price: 4, slots: 4, weight: 1, zone: ['logrd', 'logrd2', 'hwy9b', 'hwy9c', 'quarry'], mat: { logs: 80, nails: 8 }, work: 80, req: { construction: 2 },
     d: 'A skid road, a bunkhouse trailer, two chainsaws and a log deck stacked with fresh-cut fir.' },
   // Unlocked as the town grows (lvl 1 Village, 2 Town). zone limits where it can go.
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
   market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 280, nails: 24, glass: 16 }, work: 240, req: { construction: 4 },
     d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
   // The sawmill's crew saws logs into boards (3 a log): the yard keeps a pile for local buyers at the wholesale price, and the rest ships out of state (supply.millStep).
-  sawmill: { n: 'Sawmill', kind: 'business', supply: 'logs', makes: 'lumber', per: 1 / 3, price: 7, cat: 'industry', slots: 4, weight: 1, export: 70, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9a', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
+  sawmill: { n: 'Sawmill', kind: 'business', supply: 'logs', makes: 'lumber', per: 1 / 3, price: 7, cat: 'industry', slots: 4, weight: 1, export: 80, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9a', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
     d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },
   apartment: { n: 'Apartment Building', kind: 'home', rooms: 8, comfort: 5, rent: 1.1, lvl: 2, mat: { lumber: 520, nails: 48, shingles: 40, glass: 32 }, work: 450, req: { construction: 7 },
     d: 'Three stories of apartments with a laundry room in the basement and bikes on every balcony.' },

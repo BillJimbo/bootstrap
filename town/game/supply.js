@@ -15,7 +15,9 @@ const SUPPLY = {
   beer:        { unit: 'keg', value: 50, local: 0, phone: 15, what: 'beer' },
   film:        { unit: 'reel', value: 50, local: 0, phone: 15, what: 'films to show' },
   lumber:      { unit: 'board', value: 25, local: 6, phone: 8, what: 'boards' },
-  logs:        { unit: 'log', value: 25, local: 3, phone: 5, what: 'logs to mill' },
+  // A sawmill worker turns 5 logs an hour into $80 of exports ($16 a log). A logging camp worker cuts 12 an hour, about $48 at $4:
+  // enough to pay a townsperson's wage, with one camp worker keeping two or three mill workers busy.
+  logs:        { unit: 'log', value: 16, local: 3, phone: 5, what: 'logs to mill' },
   trout:       { unit: 'fish', value: 30, local: 0, phone: 9, what: 'fish to can' },
 };
 const DELIVERY = 2 * 3600, LOCAL_DELIVERY = 1800, START_STOCK = 30, MAX_ORDER = 1000, MAX_OUTPUT = 600;
