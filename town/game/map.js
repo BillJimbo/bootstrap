@@ -151,6 +151,9 @@ const LOTS = [
   { id: 'lot64', n: 64, street: 'logrd2', addr: 220 }, { id: 'lot65', n: 65, street: 'logrd2', addr: 260 },
   { id: 'lot66', n: 66, street: 'hwy9c', addr: 910 }, { id: 'lot67', n: 67, street: 'hwy9c', addr: 940 },
   { id: 'lot68', n: 68, street: 'quarry', addr: 110 }, { id: 'lot69', n: 69, street: 'quarry', addr: 150 },
+  // Added later (lots appear in a running town as soon as their block is open; see world.js zoneLots)
+  { id: 'lot70', n: 70, street: 'creekrd2', addr: 210 }, { id: 'lot71', n: 71, street: 'creekrd2', addr: 240 },
+  { id: 'lot72', n: 72, street: 'creekrd2', addr: 280 }, { id: 'lot73', n: 73, street: 'creekrd2', addr: 290 },
 ];
 const LOT_ADDR = Object.fromEntries(LOTS.map(l => [l.id, l.addr]));
 
