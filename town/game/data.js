@@ -58,7 +58,40 @@ const WORK_LINES = {
   sawmill: ['You feed a log to the headrig. The bandsaw screams and a clean board drops off the carriage.', 'You pull boards off the green chain and stack them with stickers between.',
     'You run boards through the edger, squaring off the bark edges.', 'You sweep a mountain of sawdust off the deck. It\'s back in ten minutes.',
     'You tally a load of boards for a truck headed out of state.', 'You swap a dull blade for a sharp one. The whole mill sounds happier.'],
+  farm: ['You scatter feed and the chickens come running from every corner of the yard.', 'You hoe a long row of beans. The weeds lose, for now.',
+    'You gather eggs into a wire basket. One hen gives you a look.', 'You dig potatoes and shake the dirt off them into a crate.',
+    'You fix a sagging stretch of fence before the goat finds it.', 'You water the tomato starts with a can that leaks down your leg.',
+    'You load a crate of produce onto the truck for the cafés in town.', 'You pull carrots, thin the lettuce and pick the squash before it gets huge.'],
+  workshop: ['You turn a chair leg on the lathe. Curls of pine fly off the chisel.', 'You plane a tabletop until it\'s smooth enough to set a glass on.',
+    'You glue up a drawer and clamp it square.', 'You sand a rocking chair from rough to soft, grit by grit.',
+    'You cut dovetails by hand. They fit on the second try.', 'You sweep shavings into a bin. The shop smells like a forest.',
+    'You brush a coat of stain on a bookshelf and step back to look.', 'You crate up a set of stools for a shop across town.'],
+  brewery: ['You stir the mash with a long paddle. The whole room smells like warm bread.', 'You haul a sack of malt up the ladder and tip it into the tun.',
+    'You check the gravity on a fermenter and write it on the chalkboard.', 'You scrub out a kettle until you can see yourself in it.',
+    'You fill kegs, hammer the bungs in and roll them to the door.', 'You toss hops into the boil. The steam makes your eyes water.',
+    'You taste a batch for quality control. Purely professional.', 'You hose down the floor and coil the hoses neatly.'],
+  yard: ['You frame a wall flat on the ground, then help tip it up.', 'You cut a stack of studs to length on the chop saw.',
+    'You load the flatbed with lumber and strap it down tight.', 'You sharpen saws and oil the tools before the next job.',
+    'You square up a set of forms for a foundation.', 'You nail sheathing on a practice wall until your arm aches.',
+    'You sort the scrap pile into kindling and pieces worth keeping.', 'You count nails, shingles and glass and write up what to order.'],
+  cannery: ['You gut trout on the line, quick and clean.', 'You pack fillets into tins and pass them down the line.',
+    'You run the seamer. Lids clamp on, one after another.', 'You stack cases of tinned trout on a pallet bound out of state.',
+    'You hose fish scales off the floor. They get everywhere.', 'You check the retort gauge and log the pressure.'],
+  bar: ['You pour a row of beers, knocking each foam head off with a knife.', 'You polish glasses and hang them back on the rack.',
+    'You change a keg in the cooler. It\'s heavier than it looks.', 'You listen to a regular\'s long story and nod in the right places.',
+    'You wipe down the bar and refill the peanut bowls.', 'You cut off a guy who\'s had enough. He thanks you, eventually.'],
+  theater: ['You sweep popcorn out from under the seats.', 'You tear tickets at the door and point people to the good seats.',
+    'You pop a fresh batch of popcorn. The lobby smells wonderful.', 'You thread the next reel on the projector.',
+    'You shush a row of teenagers. Twice.', 'You change the letters on the marquee for tomorrow\'s show.'],
+  food: ['You flip burgers on the flat-top and slide them onto buns.', 'You take an order, call it back and pour a coffee while you wait.',
+    'You plate up three specials at once without dropping one.', 'You bus a table and reset it for the next party.',
+    'You chop onions until your eyes stream.', 'A rush hits at noon. You and the grill both survive.'],
+  goods: ['You stock shelves and face every can label out.', 'You ring up a customer and bag their things.',
+    'You unpack a delivery and check it against the invoice.', 'You help a customer find what they came in for.',
+    'You straighten the front display and sweep the entry.', 'You count the till twice. It balances.'],
 };
+// Which kind of shift lines a business uses, for the ones that share them.
+const WORK_KIND = { cafe: 'food', restaurant: 'food', foodcart: 'food', shop: 'goods', market: 'goods' };
 const JOB_ALIAS = { odd: 'oddjobs', fishing: 'fish', chopping: 'chop', wood: 'chop', logs: 'chop', saw: 'saw', sawing: 'saw', mill: 'saw', dishes: 'dishwash', wash: 'dishwash', grill: 'cook', cooking: 'cook', gas: 'pumpgas', pump: 'pumpgas', mechanic: 'wrench', garage: 'wrench', construct: 'build', repair: 'repairs', fixup: 'repairs', carpentry: 'repairs', whittle: 'carve', foraging: 'forage', berries: 'forage', smoking: 'smoke', baking: 'bake' };
 
 // Goods at Finch's. sell = what Mabel pays you for one.
@@ -228,5 +261,5 @@ function qtyOf(n, k) {
   return `${U.plural(n, g.unit)} of ${g.of || k}`;
 }
 module.exports = { qtyOf, LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
-  SKILLS, SKILL_INFO, xpNeed, JOBS, WORK_LINES, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
+  SKILLS, SKILL_INFO, xpNeed, JOBS, WORK_LINES, WORK_KIND, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };

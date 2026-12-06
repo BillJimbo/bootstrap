@@ -202,7 +202,7 @@ function finishShift(p) {
   }
   if (a === 'work') {
     const l = G.world.lots[jobRoom(p, a)], b = l.building;
-    if (D.WORK_LINES[b.bp]) msg = pick(D.WORK_LINES[b.bp]); // logging, milling: not serving customers
+    const wl = D.WORK_LINES[b.bp] || D.WORK_LINES[D.WORK_KIND[b.bp]]; if (wl) msg = pick(wl); // each kind of business has its own shift
     gainXp(p, 'service', 9 + L);
     if (b.owner === p.name) { const cat = D.BLUEPRINTS[b.bp].cat; out(p, `${msg} ${C('d', cat === 'producer' ? `(your own place: no wage, but the ${D.BLUEPRINTS[b.bp].makes} are yours)` : cat === 'industry' ? '(your own place: no wage, but the export money is yours)' : '(your own place: no wage, but every sale is yours)')}`); return; }
     const owner = G.players.get(b.owner), pay = st.job.wage * shiftTime(st, a) / 3600;

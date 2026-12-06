@@ -340,6 +340,7 @@ const T3=(()=>{
     if(hat){const b=new THREE.Mesh(new THREE.SphereGeometry(.48,14,8,0,Math.PI*2,0,Math.PI/2),mat(hat.c));b.position.y=2.78;g.add(b);if(hat.brim)box(g,.7,.06,.5,hat.c,0,2.84,-.5);else box(g,.98,.16,.98,hat.c,0,2.7,0);if(hat.pom){const pm=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),mat(hat.pom));pm.position.y=3.3;g.add(pm);}}
     const hl=lk.hair||'short';
     if(!hat&&hl!=='bald'){const bz=hl==='buzzed',hr=new THREE.Mesh(new THREE.SphereGeometry(bz?.462:.47,14,8,0,Math.PI*2,0,bz?Math.PI/2.5:Math.PI/2.3),mat(HC));hr.position.set(0,bz?2.75:2.78,bz?.02:.04);g.add(hr);}
+    if(hl==='medium'||hl==='long'){const bk=new THREE.Mesh(new THREE.SphereGeometry(.475,14,10,0,Math.PI,0,Math.PI*.72),mat(HC));bk.position.set(0,2.72,.02);g.add(bk);} // the back of the head, down to where the hair hangs (no bald spot)
     if(hl==='medium'){box(g,.86,.55,.28,HC,0,2.38,.28);for(const x of[-.43,.43])box(g,.12,.42,.5,HC,x,2.42,.08);} // to the collar
     if(hl==='long'){box(g,.92,1.05,.26,HC,0,1.92,.3);for(const x of[-.44,.44])box(g,.12,.8,.46,HC,x,2.0,.1);} // past the shoulders
     box(g,.22,.08,.05,0x222222,0,2.72,-.43); // eyes, so you can tell which way they face
@@ -360,7 +361,9 @@ const T3=(()=>{
     if(g.userData.okey)b.traverse(m=>{m.userData.key=g.userData.okey;});
   }
   // ---- working: every job has a pose that loops, and a tool in the right hand ----
-  const JOB_ANIM={build:'hammer',repairs:'hammer',oddjobs:'sweep',fish:'fish',chop:'chop',roadwork:'dig',dishwash:'scrub',cook:'flip',pumpgas:'pump',wrench:'wrench',forage:'forage',carve:'carve',saw:'saw',shower:'shower',smoke:'stir',bake:'stir',work:'busy',helpout:'busy'};
+  const JOB_ANIM={build:'hammer',repairs:'hammer',oddjobs:'sweep',fish:'fish',chop:'chop',roadwork:'dig',dishwash:'scrub',cook:'flip',pumpgas:'pump',wrench:'wrench',forage:'forage',carve:'carve',saw:'saw',shower:'shower',smoke:'stir',bake:'stir',work:'busy',helpout:'busy',hoe:'hoe',plane:'plane',paddle:'paddle',fillet:'fillet',polish:'polish',stock:'stock'};
+  // what working looks like at each kind of business (the shift is always 'work')
+  const WORK_POSE={loggingcamp:'chop',sawmill:'saw',farm:'hoe',workshop:'plane',brewery:'paddle',yard:'build',cannery:'fillet',bar:'polish',theater:'oddjobs',cafe:'cook',restaurant:'cook',foodcart:'cook',shop:'stock',market:'stock'};
   function tool(type){ // built in the hand's frame: the arm hangs down -y, so -z is "forward" from the fist
     const t=new THREE.Group(),W=0x8a5a32,M=0x9aa0a6;
     const B=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);t.add(m);};
@@ -376,6 +379,12 @@ const T3=(()=>{
     else if(type==='carve'){B(.04,.04,.35,M,0,0,-.18);}
     else if(type==='stir'){B(.05,.05,.7,W,0,0,-.32);}
     else if(type==='saw'){B(.12,.22,.3,W,0,0,-.12);B(.03,.32,1.3,M,0,-.05,-.9);}
+    else if(type==='hoe'){B(.07,2.0,.07,W,0,-.85,0);B(.5,.08,.35,M,0,-1.88,-.16);}
+    else if(type==='plane'){B(.3,.25,.7,0xa0703a,0,-.12,-.25);B(.06,.2,.2,W,0,.08,-.05);}
+    else if(type==='paddle'){B(.08,2.6,.08,W,0,-1.1,0);B(.35,.7,.06,W,0,-2.5,0);}
+    else if(type==='fillet'){B(.06,.06,.18,0x222222,0,0,-.08);B(.03,.08,.45,M,0,0,-.38);}
+    else if(type==='polish'){B(.22,.4,.22,0xcfe8f5,0,0,-.14);B(.3,.08,.3,0xeeeeee,0,.22,-.14);}
+    else if(type==='stock'){B(.6,.5,.5,0xb08850,0,-.1,-.35);}
     return t;
   }
   function setTool(g,type){
@@ -385,7 +394,7 @@ const T3=(()=>{
   }
   // One frame of a person: walking (arms and legs swing), working (the job's pose), or standing still.
   function animate(g,moving,ph,act,t){
-    if(act==='work'&&inside){const sid=inside.userData.sid;if(sid==='loggingcamp')act='chop';else if(sid==='sawmill')act='saw';}
+    if(act==='work'&&inside&&WORK_POSE[inside.userData.sid])act=WORK_POSE[inside.userData.sid];
     const b=g.userData.body;if(!b)return;const[lL,lR,aL,aR]=b.userData.limbs,type=act?(JOB_ANIM[act]||'busy'):null;
     setTool(g,type);
     for(const x of[lL,lR,aL,aR])x.rotation.set(0,0,0);b.rotation.set(0,0,0);
@@ -405,6 +414,12 @@ const T3=(()=>{
       case 'carve':aR.rotation.x=1+S(t*10)*.12;aL.rotation.x=1;break;
       case 'stir':aR.rotation.x=1+C(t*5)*.15;aR.rotation.z=S(t*5)*.2;aL.rotation.x=.9;break;
       case 'saw':aR.rotation.x=.9+S(t*6)*.35;aL.rotation.x=.7;aL.rotation.z=-.2;b.rotation.x=-.2+S(t*6)*.05;break;
+      case 'hoe':{const k=(S(t*2.2)+1)/2;aR.rotation.x=aL.rotation.x=.5+k*.9;aL.rotation.z=-.15;b.rotation.x=-.25*k;break;}
+      case 'plane':{const k=S(t*3);aR.rotation.x=aL.rotation.x=1.1+k*.25;b.rotation.x=-.25-k*.1;break;}
+      case 'paddle':aR.rotation.x=.8+C(t*2)*.3;aL.rotation.x=.9+S(t*2)*.3;aR.rotation.z=S(t*2)*.3;b.rotation.y=S(t*2)*.2;break;
+      case 'fillet':aR.rotation.x=1+Math.abs(S(t*6))*.4;aL.rotation.x=1.05;b.rotation.x=-.15;break;
+      case 'polish':aR.rotation.x=1.2+S(t*8)*.1;aR.rotation.z=C(t*8)*.2;aL.rotation.x=1.25;aL.rotation.z=C(t*8)*.15;break;
+      case 'stock':{const k=(S(t*1.8)+1)/2;aR.rotation.x=aL.rotation.x=.9+k*.9;b.rotation.x=-.4*(1-k);break;}
       case 'shower':aR.rotation.x=aL.rotation.x=2.7+S(t*8)*.18;aR.rotation.z=.35+C(t*8)*.15;aL.rotation.z=-.35-C(t*8+1)*.15;b.rotation.y=S(t*1.3)*.4;break; // scrubbing your hair, turning under the water
       default:aR.rotation.x=.9+S(t*5)*.3;aL.rotation.x=.9+S(t*5+2)*.3; // busy hands
     }
@@ -472,7 +487,7 @@ const T3=(()=>{
   // things to look at that the server listed. Walk up to anything (or click it) and press E for what you can do. ----
   const RW=13,RD=10; // half the room's width and depth
   let inside=null,inKey='',inters=[],near=null,panel=null; // panel: {key, title, sub, acts, ask}
-  const OUTDOOR=new Set(['creek','forsale','sold','site','farm','loggingcamp','yard','lot']);
+  const OUTDOOR=new Set(['creek','forsale','sold','site','farm','loggingcamp','yard','lot','sawmill','foodcart']);
   // floor, walls and what fills the room, by kind of place
   const STY={
     diner:{f:0xe8e8e8,w:0xa83232,deco:'booths',l:'Rosie\'s counter'},store:{f:0x8a6a45,w:0xc8b48a,deco:'shelves',l:'Mabel\'s counter'},sals:{f:0x6a8a4e,w:0,out:1,deco:'sals',l:'Register'},
@@ -486,9 +501,10 @@ const T3=(()=>{
     if(m==='site'||m==='forsale'||m==='sold')return Object.assign({id:m,out:1},STY.out);
     const cat=p&&p.cat;
     if(cat==='home')return Object.assign({id:m},STY.home);
+    if(m==='foodcart')return Object.assign({id:m,out:1},STY.out,{l:'Menu board'});
     if(m==='bar')return Object.assign({id:m},STY.bar);if(m==='theater')return Object.assign({id:m},STY.theater);
     if(cat==='food')return Object.assign({id:m},STY.food);if(cat==='goods')return Object.assign({id:m},STY.goods);
-    if(m==='farm'||m==='loggingcamp'||m==='yard')return Object.assign({id:m,out:1},STY.out,{l:'Office'});
+    if(m==='farm'||m==='loggingcamp'||m==='yard'||m==='sawmill')return Object.assign({id:m,out:1},STY.out,{l:'Office'});
     return Object.assign({id:m},STY.work);
   }
   let glassM=null;const glass=()=>glassM||(glassM=new THREE.MeshLambertMaterial({color:0xcfe8f5,transparent:true,opacity:.28,depthWrite:false}));
@@ -507,6 +523,89 @@ const T3=(()=>{
     for(const[wx,wz]of[[-1.15,-1.5],[1.15,-1.5],[-1.15,1.5],[1.15,1.5]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.35,12),mat(0x1a1a1a));w.rotation.z=Math.PI/2;w.position.set(wx,.48,wz);o.add(w);}
     box(o,.45,.25,.06,0xffffcc,-.7,.6,-2.32,true);box(o,.45,.25,.06,0xffffcc,.7,.6,-2.32,true);box(o,.45,.2,.06,0xcc2222,-.7,.65,2.32,true);box(o,.45,.2,.06,0xcc2222,.7,.65,2.32,true);
     o.position.set(x,y,z);o.rotation.y=ry;g.add(o);return o;
+  }
+  // ---- props for interiors: furniture, shelves, logs, boards. Each takes the room group first; y is the bottom. ----
+  const PI=Math.PI;
+  const Pr={
+    log(g,x,y,z,len,r,ry,c){const q=new THREE.Group(),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10),mat(c||0x6b4423));m.rotation.z=PI/2;q.add(m);for(const e of[-1,1]){const k=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r*.9,.05,10),mat(0xd9b77e));k.rotation.z=PI/2;k.position.x=e*len/2;q.add(k);}q.position.set(x,y,z);q.rotation.y=ry||0;g.add(q);return q;},
+    deck(g,x,z,ry,rows,len,r){const o=new THREE.Group();rows.forEach((n,k)=>{for(let j=0;j<n;j++)Pr.log(o,0,r+k*r*1.72,(j-(n-1)/2)*r*2.02,len,r);});o.position.set(x,0,z);o.rotation.y=ry||0;g.add(o);return o;},
+    boards(g,x,z,ry,len,wid,layers,c){const o=new THREE.Group();for(let k=0;k<layers;k++){box(o,len,.22,wid,c||0xd9b77e,0,k*.34,0);if(k<layers-1)for(const sx of[-len/2+.4,0,len/2-.4])box(o,.15,.12,wid+.1,0x8a6a45,sx,k*.34+.22,0);}o.position.set(x,0,z);o.rotation.y=ry||0;g.add(o);return o;},
+    shelf(g,x,z,ry,w,h,full){ // shelving facing +z (before turning), stocked with boxes and cans
+      const o=new THREE.Group(),lv=Math.max(2,Math.round(h/.9));box(o,w,h,.12,0x5a3d24,0,0,-.3);for(const sx of[-w/2,w/2])box(o,.12,h,.7,0x5a3d24,sx,0,0);
+      for(let k=0;k<lv;k++){const y=.15+k*(h-.2)/lv;box(o,w,.08,.66,0x6b4a2a,0,y,0);if(full!==false)for(let i=0;i<Math.floor(w/.55);i++){const c=[0xc0392b,0xd8a020,0x2a6a9a,0x3a7a3a,0xe8e0d0,0x8a4a8a][(i*3+k*5)%6],hh=.3+((i+k)%3)*.1;box(o,.42,hh,.4,c,-w/2+.35+i*.55,y+.08,.02);}}
+      o.position.set(x,0,z);o.rotation.y=ry||0;g.add(o);return o;},
+    counter(g,x,z,w,d,c,top){box(g,w,1.1,d,c,x,0,z);box(g,w+.12,.08,d+.12,top||0xd8d0c0,x,1.1,z);},
+    table(g,x,z,c,w,d){box(g,w||2,.1,d||2,c||0x8a5a32,x,1.05,z);box(g,.25,1.05,.25,0x3a3a3a,x,0,z);box(g,(w||2)*.5,.06,(d||2)*.5,0x3a3a3a,x,0,z);},
+    round(g,x,z,c,r){cyl(g,r||1,.1,c||0x8a5a32,x,1.05,z,16);cyl(g,.12,1.05,0x3a3a3a,x,0,z,8);cyl(g,(r||1)*.5,.06,0x3a3a3a,x,0,z,12);},
+    chair(g,x,z,ry,c){const o=new THREE.Group();box(o,.8,.1,.8,c||0x6b4a2a,0,.75,0);box(o,.8,1,.1,c||0x6b4a2a,0,.85,.35);for(const[lx,lz]of[[-.33,-.33],[.33,-.33],[-.33,.33],[.33,.33]])box(o,.08,.75,.08,0x3a2a1a,lx,0,lz);o.position.set(x,0,z);o.rotation.y=ry||0;g.add(o);return o;},
+    stool(g,x,z,c){cyl(g,.38,.12,c||0xb02a2a,x,1,z,12);cyl(g,.07,1,0x9a9a9a,x,0,z,6);cyl(g,.3,.05,0x9a9a9a,x,0,z,10);},
+    bed(g,x,z,ry,c){const o=new THREE.Group();box(o,2.4,.5,4.2,0x6b4a2a,0,0,0);box(o,2.2,.35,4,0xf2f2f2,0,.5,0);box(o,2.26,.4,2.8,c||0x3a6a9a,0,.52,.65);box(o,1.6,.25,.8,0xffffff,0,.85,-1.5);box(o,2.4,1.6,.2,0x5a3d24,0,0,-2.1);o.position.set(x,0,z);o.rotation.y=ry||0;g.add(o);return o;},
+    bunk(g,x,z,ry,c){const o=new THREE.Group();for(const y of[0,2])box(o,2.2,.3,4,0x5a3d24,0,.5+y,0),box(o,2,.3,3.8,c||0x6a7a4a,0,.8+y,0),box(o,1.4,.2,.7,0xffffff,0,1.1+y,-1.4);for(const[px,pz]of[[-1.05,-1.95],[1.05,-1.95],[-1.05,1.95],[1.05,1.95]])box(o,.15,3.6,.15,0x5a3d24,px,0,pz);o.position.set(x,0,z);o.rotation.y=ry||0;g.add(o);return o;},
+    win(g,x,z,ry,w,h,y){const o=new THREE.Group();box(o,(w||2.4)+.3,(h||1.8)+.3,.06,0xf2efe6,0,0,0);box(o,w||2.4,h||1.8,.08,0xbfe3ff,0,.15,0,true);box(o,.08,h||1.8,.1,0xf2efe6,0,.15,0);o.position.set(x,y||1.6,z);o.rotation.y=ry||0;g.add(o);return o;}, // on a wall: ry 0 back, PI/2 left, -PI/2 right, PI front
+    rug(g,x,z,w,d,c){box(g,w,.03,d,c,x,0,z);box(g,w-.6,.035,d-.6,0xe8d8b0,x,0,z);box(g,w-1,.04,d-1,c,x,0,z);},
+    barrel(g,x,z,c,y){cyl(g,.55,1.3,c||0x7a5230,x,y||0,z,12);for(const k of[.2,1.05])cyl(g,.57,.08,0x444444,x,(y||0)+k,z,12);},
+    crate(g,x,y,z,s,c){box(g,s||1,s||1,s||1,c||0xa07a4a,x,y,z);},
+    plant(g,x,z,s){s=s||1;cyl(g,.4*s,.7*s,0xa0522d,x,0,z,10);const b=new THREE.Mesh(new THREE.SphereGeometry(.75*s,10,8),mat(0x3a7a3a));b.position.set(x,1.3*s,z);g.add(b);},
+    wain(g,c,h){h=h||1.2;box(g,26,h,.1,c,0,0,-9.95);box(g,.1,h,20,c,-12.95,0,0);box(g,.1,h,20,c,12.95,0,0);box(g,26,.12,.16,0x3a2a1a,0,h,-9.92);},
+    sign(g,lines,x,y,z,w){const s=label(lines,w||5);s.position.set(x,y,z);g.add(s);return s;},
+    neon(g,text,col,x,y,z,w){const s=label([[text,col]],w||5);s.position.set(x,y,z);g.add(s);return s;},
+    person(g,x,z,c){return figure(g,c||0x6a6a8a,x,z,0);},
+    lights(g,x1,z1,x2,z2,y,n){for(let i=0;i<=n;i++){const t=i/n,b=new THREE.Mesh(new THREE.SphereGeometry(.13,6,5),mat([0xffe08a,0xff8a8a,0x8affc0,0x8ac8ff][i%4],true));b.position.set(x1+(x2-x1)*t,y-Math.sin(t*PI)*.6,z1+(z2-z1)*t);g.add(b);}},
+    cone(g,x,z,r,h,c){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,10),mat(c));m.position.set(x,h/2,z);g.add(m);return m;},
+    wheel(g,x,y,z,r,w,c,axis){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,w,14),mat(c||0x1a1a1a));if(axis==='z')m.rotation.x=PI/2;else m.rotation.z=PI/2;m.position.set(x,y,z);g.add(m);return m;},
+    fence(g,x1,z1,x2,z2,c){const len=Math.hypot(x2-x1,z2-z1),n=Math.max(1,Math.round(len/2.5)),ry=Math.atan2(-(z2-z1),x2-x1);for(let i=0;i<=n;i++)box(g,.2,1.5,.2,c||0xe8e0d0,x1+(x2-x1)*i/n,0,z1+(z2-z1)*i/n);for(const y of[.6,1.2]){const r=box(g,len,.14,.08,c||0xe8e0d0,(x1+x2)/2,y,(z1+z2)/2);r.rotation.y=ry;}},
+    checker(g,a,b,s){for(let i=0;i*s<26;i++)for(let j=0;j*s<20;j++)if((i+j)%2)box(g,s,.012,s,b,-13+s/2+i*s,0,-10+s/2+j*s);},
+  };
+  // homes: a bed (bunks in a bunkhouse), a kitchen along the back right with the oven and the stove top, a table and
+  // chairs, a stove or a TV and an armchair, a rocking chair by the door for whittling, sawhorses, and a mirror over a little desk.
+  function homeScene(g,kind){
+    const cabin=kind==='cabin',apt=kind==='apartment',bunks=kind==='bunkhouse';
+    if(cabin)for(let k=0;k<9;k++){Pr.log(g,0,.3+k*.55,-10.05,26,.3,0,0x8b5a2b);Pr.log(g,-13.05,.3+k*.55,0,20,.3,PI/2,0x8b5a2b);Pr.log(g,13.05,.3+k*.55,0,20,.3,PI/2,0x8b5a2b);}
+    else Pr.wain(g,apt?0x5a6a7a:0x8a6a45,1.1);
+    if(apt)box(g,26,.02,20,0x8a8a90,0,0,0);
+    Pr.rug(g,1,1,8,6,apt?0x3a5a7a:0x8a2a22);
+    if(bunks){Pr.bunk(g,-10.4,-7.4,0,0x6a7a4a);Pr.bunk(g,-7.4,-7.4,0,0x7a4a3a);Pr.bunk(g,-10.4,6.8,PI,0x4a5a7a);}else Pr.bed(g,-9.4,-7.2,0,apt?0x5a6a8a:0x3a6a9a);
+    const dx=bunks?-3.4:-4.6;box(g,2.4,1.1,1.1,0x6b4a2a,dx,0,-9.3);const bz=cabin?-9.68:-9.9;box(g,1.6,2.2,.06,0xcfe8f5,dx,1.6,bz,true);box(g,1.8,2.4,.04,0x6b4a2a,dx,1.5,bz-.03);Pr.chair(g,dx,-8.1,PI,0x6b4a2a);
+    Pr.counter(g,8,-9.3,9,1.2,apt?0xe8e8e8:0x8a6a45,apt?0x3a3a3a:0xd8d0c0);box(g,1.8,1.2,1.24,0x2a2a2a,5.4,0,-9.3);box(g,1.2,.5,.05,0x553311,5.4,.35,-8.66,true);box(g,1.8,.06,1.2,0x1a1a1a,9.6,1.18,-9.3);for(const x of[9.2,10])cyl(g,.25,.03,0x8a3020,x,1.24,-9.3,12);box(g,1,.1,.8,0x6a8aaa,11.8,1.12,-9.3);
+    box(g,4,.1,.4,0x6b4a2a,8,3,bz+.15);for(let i=0;i<6;i++)cyl(g,.18,.4,[0xe8e0d0,0x3a6a9a,0xc0392b][i%3],6.4+i*.6,3.1,bz+.15,8);
+    Pr.table(g,1,-1.5,0x8a5a32,3,2);for(const[x,z,r]of[[-.9,-1.5,-PI/2],[2.9,-1.5,PI/2],[1,-3,0],[1,0,PI]])Pr.chair(g,x,z,r);
+    if(apt){box(g,.6,1,3,0x3a3a3a,12.4,0,1.5);box(g,.15,1.8,3.2,0x111111,12.5,1.2,1.5);box(g,.05,1.5,2.9,0x4a8acc,12.4,1.35,1.5,true);box(g,1.6,.9,4.2,0x5a6a8a,7.6,0,1.5);box(g,.5,1.4,4.2,0x5a6a8a,6.9,.5,1.5);}
+    else if(cabin){cyl(g,.9,1.6,0x2a2a2a,11.4,0,1.5,12);cyl(g,.18,3.6,0x2a2a2a,11.4,1.6,1.5,8);box(g,.9,.5,.9,0xff7a2a,10.6,.4,1.5,true);for(let i=0;i<6;i++)Pr.log(g,11.6,.2+Math.floor(i/3)*.4,4+(i%3)*.4,1.4,.18,0);Pr.chair(g,8.6,1.5,-PI/2,0x7a3a2a);}
+    else{box(g,.8,3,4,0x9a8a7a,12.5,0,1.5);box(g,.6,1.4,2,0x1a1a1a,12.2,.3,1.5);box(g,.3,.6,1.6,0xff7a2a,12,.4,1.5,true);Pr.chair(g,8.6,1.5,-PI/2,0x7a3a2a);}
+    {const rc=new THREE.Group();box(rc,1,.1,1,0x8a5a32,0,.8,0);box(rc,1,1.4,.1,0x8a5a32,0,.85,.45);for(const s of[-.45,.45]){const r=new THREE.Mesh(new THREE.TorusGeometry(.8,.05,4,12,PI/1.6),mat(0x6b4a2a));r.rotation.y=PI/2;r.rotation.z=PI*1.2;r.position.set(s,.8,0);rc.add(r);}rc.position.set(-4,0,7.8);rc.rotation.y=PI;g.add(rc);}
+    for(const x of[8.6,10.4]){box(g,.2,1.1,1.4,0x8a5a32,x,0,7);}Pr.log(g,9.5,1.4,7,3.2,.3,0,0x8a5a32);
+    Pr.plant(g,-1,8.4,.8);const wx=cabin?12.7:12.95;Pr.win(g,-wx,-4.5,PI/2,2.4,1.6);Pr.win(g,wx,-5,-PI/2,2.4,1.6);
+    return {jobs:{bake:[5.4,-7.6,0],smoke:[9.6,-7.6,0],carve:[-4,6.2,PI],saw:[9.5,5.4,PI]},desk:[dx,-6.8],spots:[[1,3],[-1,-.2],[6,4],[-6,3],[3,6],[-2,5],[7,-4],[-6,-3],[4,-5]]};
+  }
+  // food: the counter with the register and a menu board over it, the kitchen behind, and tables. A café gets an espresso
+  // machine, a pastry case and little round tables; a restaurant gets tablecloths, candles, a host stand and kitchen doors.
+  function foodScene(g,fancy){
+    Pr.wain(g,fancy?0x5a2a22:0x6a8a6a,1.2);if(fancy)Pr.rug(g,2,3,16,10,0x7a1f1f);else Pr.checker(g,0,0x8a7a5a,2);
+    Pr.counter(g,-3,-5,11,1.4,fancy?0x5a2a22:0x2a6a6a,0xd8d0c0);box(g,.6,.6,.5,0x333333,-6.4,1.18,-5);
+    box(g,7,2.4,.1,0x1a1a1a,-3,2.4,-9.9);Pr.sign(g,[['MENU','#ffffff'],['· today\'s specials ·','#ffdd88']],-3,3.7,-9.7,5);
+    if(fancy){box(g,2.4,3.6,.1,0x8a6a45,8,0,-9.9);box(g,.05,3.4,.08,0x3a2a1a,8,0,-9.86);for(let i=0;i<8;i++)cyl(g,.12,.6,0x5a1a2a,-11.5+(i%4)*.35,.4+Math.floor(i/4)*.7,-9.6,6);box(g,1.6,1.6,.4,0x5a3d24,-12,0,-9.6);}
+    else{box(g,1.6,1.4,.9,0xb0b0b0,-6,1.18,-9.2);box(g,2.6,1,1,0xcfe8f5,-1,1.18,-5);for(let i=0;i<4;i++)cyl(g,.25,.18,[0xd8a040,0xc06040,0xe8d0a0,0x8a5030][i],-2+i*.6,1.3,-5,10);}
+    Pr.counter(g,-3,-9.3,11,1.2,0xb8b8b8,0x8a8a8a);box(g,2.6,1.1,1.4,0x555555,9,0,-9.2);box(g,2.6,.12,1.4,0x1a1a1a,9,1.1,-9.2);box(g,3,.8,1.8,0xa0a0a0,9,3.6,-9.1);
+    for(const[x,z]of[[0,1.5],[5,1.5],[0,6],[5,6],[10,4.5]]){if(fancy){Pr.table(g,x,z,0xf5f5f5,2.2,2.2);cyl(g,.1,.3,0xf2e8d0,x,1.15,z,6);box(g,.08,.1,.08,0xffcc55,x,1.45,z,true);}else Pr.round(g,x,z,0x8a5a32,.9);Pr.chair(g,x-1.5,z,-PI/2,fancy?0x5a2a22:0x2a6a6a);Pr.chair(g,x+1.5,z,PI/2,fancy?0x5a2a22:0x2a6a6a);}
+    if(fancy){box(g,1,1.4,.8,0x5a3d24,-3,0,8.2);box(g,.6,.05,.4,0xf2f2f2,-3,1.42,8.2);}else{Pr.plant(g,-3,8.4);box(g,1,1.4,.1,0x1a1a1a,3,0,8.6);}
+    
+    const sl=[];for(let z=-7.5;z<=7.5;z+=2.5)sl.push([-11.3,z,PI/2]);for(const z of[-2,0.5])sl.push([11.3,z,-PI/2]);
+    return {counter:[[-5,-7,PI],[-1,-7,PI],[2,-7,PI]],slots:sl,jobs:{work:[9,-7.4,0]},desk:[11.4,-4.6],spots:[[-1.5,1.5],[3.5,1.5],[-1.5,6],[6.5,6],[8.5,4.5],[-5,-3.4],[-1,-3.4],[2,8],[-6,4]]};
+  }
+  // shops: shelving, display tables and clothes racks with the register by the door. A market gets produce bins,
+  // a glowing cooler along the back, shopping carts and a checkout lane.
+  function shopScene(g,mkt){
+    Pr.wain(g,mkt?0x2f6b2f:0x2a4f9a,1);
+    if(mkt){box(g,16,2.6,1.2,0xd8e8f0,-2,0,-9.3);box(g,15.6,2,.06,0xcfefff,-2,.4,-8.68,true);for(let i=0;i<24;i++)box(g,.4,.5,.25,[0xd03020,0xe8e0d0,0x3a8a3a,0xe8a020][i%4],-9.5+(i%12)*1.3,.6+Math.floor(i/12)*.9,-8.5);
+      for(const[x,z]of[[-3,-3],[3,-3],[-3,1.5],[3,1.5]]){const b=box(g,3,1,2,0x8a5a32,x,0,z);const t=box(g,2.8,.2,1.8,[0xd03020,0x3a8a3a,0xe8a020,0x8a3a8a][(x>0)+(z>0)*2],x,1,z);t.rotation.x=-.15;}
+      for(let i=0;i<3;i++){const c=new THREE.Group();box(c,1,.8,1.4,0xb8b8b8,0,.6,0);box(c,.1,.5,1,0xb8b8b8,0,1.4,-.7);for(const[wx,wz]of[[-.4,-.6],[.4,-.6],[-.4,.6],[.4,.6]])Pr.wheel(c,wx,.12,wz,.12,.08,0x222222);c.position.set(-10+i*1.2,0,8);g.add(c);}}
+    else{Pr.shelf(g,-2,-9.6,0,12,3.2);for(const[x,z]of[[-3,-2],[2,-2],[-3,2.5]])Pr.table(g,x,z,0x8a6a45,3,2);
+      for(const z of[2,6]){box(g,.1,2.6,.1,0x9a9a9a,4.4,0,z);box(g,.1,2.6,.1,0x9a9a9a,11.6,0,z);box(g,7.2,.08,.08,0x9a9a9a,8,2.5,z);for(let i=0;i<8;i++)box(g,.7,1.4,.15,[0xb03030,0x2a4a8a,0x3a6a3a,0xe8d8b8,0x5a3a2a][(i+z)%5],4.8+i*.9,1,z);}
+      box(g,.9,2.6,.1,0xcfe8f5,12.9,.4,-5,true);}
+    Pr.counter(g,mkt?7:8,mkt?5:-5.4,mkt?5:6,1.4,mkt?0x2f6b2f:0x2a4f9a,0xd8d0c0);box(g,.7,.6,.5,0x333333,mkt?8.5:9.6,1.18,mkt?5:-5.4);
+    Pr.plant(g,-1,8.6,.8);
+    const sl=[];for(let z=-7.5;z<=7.5;z+=2.5)sl.push([-11.3,z,PI/2]);for(const[x,z]of mkt?[[-6,-6.4],[-1,-6.4],[4,-6.4],[-6,4.5],[0,4.5]]:[[-3,-.2],[2,-.2],[-3,4.3],[6,0],[10,0]])sl.push([x,z,0]);
+    return {counter:[mkt?[7,3.4,0]:[8,-7,PI]],slots:sl,jobs:{work:mkt?[-6,-7.4,0]:[-2,-7.8,0]},desk:mkt?[11.4,8]:[11.4,-8.4],spots:[[0,4],[-5,6],[4,7],[-7,-4],[6,-2],[0,-5],[-3,8.5],[9,8],[3,1]]};
   }
   const SCENES={
     // Sal's Gas & Garage: a cinderblock shop with the register, two pumps under a canopy with a customer's car,
@@ -538,6 +637,207 @@ const T3=(()=>{
       return {counter:[[-12,-9.6,0]],items:{'used pickup':[-11,3,.5]},slots:[[-17.5,-5.5,Math.PI/2],[-17.5,-2.5,Math.PI/2],[-17.5,.5,Math.PI/2]],
         jobs:{pumpgas:[5,2.6,-Math.PI/2],wrench:[11,-8.9,0]},things:{pumps:[10.4,4],radio:[-11,-6.3]},desk:[-7.4,-6.6]};
     },
+    // Rosie's Diner: checkerboard floor, a chrome-and-red counter with stools, the pie case, the grill and the dish
+    // sink in the kitchen at the back right, booths along the right wall, a jukebox, and the to-go case by the door.
+    diner(g){
+      Pr.checker(g,0,0x222222,1.3);Pr.wain(g,0xdddddd,1.1);
+      Pr.counter(g,-3,-5,14,1.4,0xb02a2a,0xdddddd);for(let x=-9;x<=3;x+=2)Pr.stool(g,x,-3.6);
+      box(g,2.2,1,1,0xcfe8f5,-6,1.18,-5);for(let i=0;i<3;i++)cyl(g,.35,.15,[0xc08040,0x8a3060,0xd8b060][i],-6.7+i*.7,1.3,-5,12); // the pie case
+      box(g,.6,.6,.5,0x333333,1,1.18,-5); // the register
+      Pr.counter(g,-3,-9.3,14,1.2,0xcccccc,0x999999);box(g,1.2,1.4,.8,0x333333,-8,1.18,-9.3);for(const x of[-8.3,-7.7])cyl(g,.18,.4,0x6b3a1a,x,1.4,-8.85,8); // the coffee machine and two pots
+      box(g,.8,1.2,.6,0xd0d0d0,-5,1.18,-9.3);box(g,4,1,.1,0x8a2a22,-1,2.6,-9.9);
+      Pr.neon(g,"ROSIE'S",'#ff6688',-3,3.9,-9.7,6);Pr.neon(g,'PIE · COFFEE · EGGS','#66ddff',-3,3.1,-9.7,5);
+      // the kitchen: a half wall, the grill under its hood, the dish sink
+      box(g,.25,1.4,6.5,0xdddddd,6.2,0,-6.75);box(g,3.2,1.1,1.4,0x555555,10,0,-9.2);box(g,3.2,.12,1.4,0x1a1a1a,10,1.1,-9.2);box(g,3.6,.8,1.8,0xa0a0a0,10,3.6,-9.1);box(g,.3,1.8,.3,0xa0a0a0,10,4.4,-9.6);
+      box(g,1.4,1.1,2.6,0xc0c0c0,12.1,0,-5);box(g,1,.1,2.2,0x445566,12.1,1.1,-5);for(let i=0;i<5;i++)box(g,.7,.06,.7,0xf5f5f5,12.1,1.2+i*.08,-3.4);
+      // booths along the right wall
+      for(const z of[0,4.6]){Pr.table(g,10.6,z,0xe8e8e8,2.2,1.6);for(const s of[-1,1]){box(g,2.4,.9,.9,0xb02a2a,10.6,0,z+s*1.5);box(g,2.4,1.6,.3,0xb02a2a,10.6,.9,z+s*1.95);}cyl(g,.12,.3,0xd8d8d8,10.2,1.15,z,8);}
+      for(const[x,z]of[[-4,3],[-4,7],[2,6]]){Pr.round(g,x,z,0xe8e8e8,.9);Pr.chair(g,x-1.4,z,-PI/2,0xb02a2a);Pr.chair(g,x+1.4,z,PI/2,0xb02a2a);}
+      box(g,1.5,2.4,1,0xc06020,-11.8,0,8.2);box(g,1.3,.7,.05,0xffd75a,-11.8,1.5,7.68,true); // the jukebox
+      Pr.win(g,-12.95,-5,PI/2,3,1.6);
+      return {counter:[[-3,-7,PI]],slots:[[-11.3,-3.2,PI/2],[-11.3,-.6,PI/2],[-11.3,2,PI/2],[-11.3,4.6,PI/2]],jobs:{dishwash:[10.5,-5,-PI/2],cook:[10,-7.4,0]},
+        things:{sign:[-3,-8.4],booths:[10.6,2.3]},spots:[[-8,-3.6],[-4,-3.6],[0,-3.6],[2,-3.6],[-4,4.5],[10.6,1],[2,7.5],[10.6,5.8],[-6,-3.6]]};
+    },
+    // Finch's General Store: plank floor, shelves down the left wall and two aisles, Mabel's counter at the back right
+    // with the register and candy jars, the lumber pile, a clothes rack by the door, and the pot-belly stove.
+    store(g){
+      Pr.wain(g,0x5a3d24,1.3);for(let i=0;i<13;i++)box(g,.04,.01,20,0x6b4a2a,-12+i*2,0,0);
+      Pr.counter(g,7,-5,9,1.4,0x7a5a3a,0x9a7650);box(g,.9,.7,.7,0x333333,9.5,1.18,-5);for(let i=0;i<4;i++)cyl(g,.25,.6,[0xff9999,0xffdd77,0x99ddff,0xbbff99][i],4+i*.7,1.18,-5,10);
+      Pr.shelf(g,7,-9.6,0,9,3.4);Pr.sign(g,[['FINCH\'S GENERAL STORE','#ffdd99'],['est. 1931','#dddddd']],-1,4.3,-9.8,7);
+      for(let z=-8;z<=5;z+=4.4)Pr.shelf(g,-12.5,z,PI/2,4.2,3);
+      for(const x of[-5,1]){Pr.shelf(g,x-.35,-3.2,-PI/2,7,2.6);Pr.shelf(g,x+.35,-3.2,PI/2,7,2.6);}
+      Pr.boards(g,11.6,-1.6,PI/2,4.4,1.4,6);
+      box(g,.12,2.6,.12,0x9a9a9a,12.4,0,1);box(g,.12,2.6,.12,0x9a9a9a,12.4,0,8.5);box(g,.1,.1,7.5,0x9a9a9a,12.4,2.5,4.75);for(let i=0;i<9;i++)box(g,.15,1.4,.7,[0xb03030,0x2a4a8a,0x3a6a3a,0x8a6a3a][i%4],12.4,1,1.4+i*.82);
+      cyl(g,.8,1.6,0x2a2a2a,-10,0,7.4,12);cyl(g,.15,3,0x2a2a2a,-10,1.6,7.4,8);Pr.chair(g,-8,6.4,PI*.75);Pr.chair(g,-8,8.4,PI*.25);Pr.barrel(g,-7.2,7.4,0x7a5230);box(g,.9,.04,.9,0xf2f2f2,-7.2,1.32,7.4);
+      Pr.barrel(g,2.4,-4.6,0x6a8a4a);
+      const sl=[];for(let z=-7.5;z<=5;z+=2.5)sl.push([-11,z,PI/2]);for(const z of[-5.4,-1.6])sl.push([-6.6,z,PI/2],[-3.4,z,-PI/2]);
+      for(const[x,z]of[[5,3],[8,3],[11,3],[5,6],[8,6],[11,6]])sl.push([x,z,0]);for(const z of[-5.4,-1.6])sl.push([-.6,z,PI/2],[2.6,z,-PI/2]);
+      return {counter:[[7,-7,PI]],slots:sl,jobs:{oddjobs:[-2,6.6,PI]},things:{lumber:[11.6,-1.6],shelves:[-5,1.4]},spots:[[3,-3],[-8,4],[-2,3.4],[4,7],[-9,-1],[7,-2.5],[0,8],[-4,8],[9,1]]};
+    },
+    // Bootstrap Savings & Loan: marble, columns, a red runner to the teller window behind brass bars,
+    // the round vault door, safe-deposit boxes, a queue rope and the loan officer's desk.
+    bank(g){
+      Pr.wain(g,0xb8b0a0,1.4);box(g,3,.03,14,0x7a1f1f,0,0,3);
+      for(const x of[-7.5,7.5])for(const z of[-1.5,4.5]){cyl(g,.55,5,0xf0ece0,x,0,z,14);box(g,1.4,.3,1.4,0xd8d0c0,x,0,z);box(g,1.4,.3,1.4,0xd8d0c0,x,4.7,z);}
+      Pr.counter(g,0,-5,14,1.4,0x6b4a2a,0xe8dcc0);box(g,14,.2,.2,0xc9a227,0,3.6,-5);for(let x=-7;x<=7;x+=.7)box(g,.06,2.4,.06,0xc9a227,x,1.2,-5);for(const x of[-3.5,0,3.5])box(g,1.8,1.1,.08,0x0c0c0c,x,1.5,-5.05);
+      for(let i=0;i<5;i++)for(let j=0;j<4;j++)box(g,1,.6,.06,0x9a9a9a,-6+i*1.1,1.2+j*.7,-9.92);
+      {const v=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,.5,24),mat(0x8a8f96));v.rotation.x=PI/2;v.position.set(9,2.5,-9.6);g.add(v);const h2=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.3,12),mat(0xc9a227));h2.rotation.x=PI/2;h2.position.set(9,2.5,-9.25);g.add(h2);for(let k=0;k<4;k++){const sp=box(g,2.2,.15,.15,0xc9a227,9,2.43,-9.2);sp.rotation.z=k*PI/4;}}
+      Pr.sign(g,[['BOOTSTRAP SAVINGS & LOAN','#ffdd88'],['since 1952','#dddddd']],-8,4.2,-9.8,6);
+      cyl(g,.6,.1,0xffffff,0,4.3,-9.85,20);
+      for(const x of[-3,-1,1,3])box(g,.12,1.1,.12,0xc9a227,x,0,-1.4);box(g,6,.08,.08,0x7a1f1f,0,.9,-1.4);
+      Pr.table(g,-9.5,-1.5,0x5a3d24,3,1.6);Pr.chair(g,-9.5,-3,0,0x3a2a1a);Pr.chair(g,-9.5,0,PI,0x7a1f1f);box(g,.2,.6,.2,0x2a6a3a,-10.4,1.15,-1.5);box(g,.5,.15,.3,0x2a8a4a,-10.4,1.7,-1.5,true);
+      Pr.plant(g,-3,8.5);Pr.plant(g,3,8.5);Pr.win(g,-12.95,4,PI/2,3,2.2);Pr.win(g,12.95,4,-PI/2,3,2.2);
+      return {counter:[[0,-7,PI]],things:{vault:[9,-8.4],sign:[-8,-8.6]},desk:[-7,-1.5],spots:[[0,-2.6],[0,-.4],[-2,1.2],[2,1.2],[-9.5,.3],[5,3],[-5,6],[5,7],[0,5]]};
+    },
+    // Town Hall: the clerk's counter, flags, the big plat map of town on the back wall, a podium and benches
+    // for meetings, the bulletin board, the brass plaque by the door, and a ladder where the repairs never end.
+    townhall(g){
+      Pr.wain(g,0x5a3d24,1.4);box(g,4,.03,16,0x2a4a7a,0,0,2);
+      Pr.counter(g,-6.5,-5,9,1.4,0x6b4a2a,0x8a6a45);box(g,.8,.15,.6,0xe8e0d0,-8,1.18,-5);box(g,.5,.3,.4,0x2a2a2a,-5,1.18,-5);
+      for(const[x,c]of[[-11.6,0x2a4a8a],[-10.4,0x3a6a3a]]){cyl(g,.06,4.6,0xc9a227,x,0,-9.2,6);box(g,1.1,.7,.05,c,x+.58,3.7,-9.2);}
+      box(g,9,4.4,.15,0xf0ead8,5,1.1,-9.85);for(let i=0;i<20;i++)box(g,1.3,.8,.06,[0x7aa06a,0xcc8844,0xbbbbbb,0x7aa06a][i%4],1.4+(i%5)*1.8,1.6+Math.floor(i/5)*.95,-9.75);box(g,8.6,.12,.08,0x555555,5,3.8,-9.74);
+      Pr.sign(g,[['TOWN OF BOOTSTRAP','#ffffff'],['plat map','#cccccc']],5,6.2,-9.7,5);
+      box(g,1.4,1.4,1,0x5a3d24,5,0,-5.5);box(g,1.5,.1,1.1,0x6b4a2a,5,1.4,-5.5);
+      for(let r=0;r<3;r++)for(const x of[1.6,8.4]){box(g,5,.5,.9,0x6b4a2a,x,.4,-.5+r*2.6);box(g,5,.9,.15,0x6b4a2a,x,.9,.0+r*2.6);for(const lx of[-2.2,2.2])box(g,.15,.4,.7,0x3a2a1a,x+lx,0,-.5+r*2.6);}
+      box(g,.1,2.4,4,0x8a6a45,12.9,1.2,-3.5);for(let i=0;i<10;i++)box(g,.04,.5,.6,[0xffffff,0xffee99,0xaaddff][i%3],12.82,1.5+Math.floor(i/5)*.8,-5.1+(i%5)*.75);
+      box(g,.06,.8,1.2,0xc9a227,-12.9,1.6,7);
+      {const lad=new THREE.Group();for(const lx of[-.5,.5])box(lad,.1,4.6,.1,0xc0c0c0,lx,0,0);for(let k=0;k<6;k++)box(lad,1,.08,.08,0xc0c0c0,0,.6+k*.7,0);lad.position.set(11.6,0,7.6);lad.rotation.x=-.25;g.add(lad);}
+      for(const[x,c]of[[9.6,0xe8e0d0],[10.2,0x8a3a2a]])cyl(g,.3,.5,c,x,0,8.8,10);
+      Pr.plant(g,-3,8.6);Pr.win(g,-12.95,-1,PI/2,2.4,2.4);Pr.win(g,12.95,4,-PI/2,2.4,2.4);
+      return {counter:[[-6.5,-7,PI]],jobs:{repairs:[10.4,6.6,0]},things:{map:[5,-8.4],plaque:[-11.8,7]},desk:[11,-3.5],spots:[[-6.5,-3],[1.6,.4],[8.4,3],[1.6,5.6],[-3,5],[8.4,.4],[0,-3],[-10,3],[5,8]]};
+    },
+    // The Route 9 Motel office: Dale behind the front desk with the key board, a bell and the brochure rack,
+    // a couch in front of a little TV, the ice and soda machines, the VACANCY sign in the window.
+    motel(g){
+      Pr.wain(g,0x7a5a3a,1.3);
+      Pr.counter(g,-6,-5,8,1.4,0x7a5a3a,0xc8b48a);cyl(g,.2,.15,0xc9a227,-4,1.18,-5,10);box(g,.7,.12,.5,0xf2f2f2,-7,1.18,-5);
+      box(g,4,2,.1,0x5a3d24,-6,1.8,-9.9);for(let i=0;i<12;i++){box(g,.06,.06,.15,0xc9a227,-7.5+(i%6)*.6,3.4-Math.floor(i/6)*.8,-9.8);if(i%5)box(g,.12,.3,.04,0xb03030,-7.5+(i%6)*.6,3.05-Math.floor(i/6)*.8,-9.76);}
+      Pr.sign(g,[['OFFICE','#ffffff']],-6,4.5,-9.7,3);
+      box(g,2.4,1,1,0x5a3a2a,8,0,-8.8);box(g,2,1.4,1.2,0x222222,8,1,-8.8);box(g,1.6,1,.05,0x4a8acc,8,1.2,-8.17,true);
+      box(g,4.2,.9,1.6,0x8a5a3a,8,0,-3.6);box(g,4.2,1.4,.4,0x8a5a3a,8,.5,-2.9);for(const s of[-1,1])box(g,.4,1.3,1.6,0x8a5a3a,8+s*2.1,0,-3.6);Pr.rug(g,8,-6,5,3.4,0x6a3a2a);
+      box(g,1.6,2.2,1.4,0xd8d8d8,12,0,3.6);box(g,1.6,3,1.2,0xb03030,12,0,6.2);box(g,.05,2,.9,0xffeedd,11.18,.7,6.2,true);
+      box(g,.4,2,1.2,0x6b4a2a,-12.6,0,6.5);for(let i=0;i<6;i++)box(g,.05,.4,.3,[0xffcc66,0x66ccff,0xff8888][i%3],-12.38,.5+Math.floor(i/2)*.55,6.1+(i%2)*.5);
+      Pr.win(g,12.95,-1,-PI/2,3,2);Pr.neon(g,'VACANCY','#ff4466',12.4,2.6,-1,4);Pr.plant(g,-3,8.6,.8);
+      return {counter:[[-6,-7,PI]],things:{tv:[8,-7.4],sign:[11.4,-1]},desk:[-1.2,-3.4],spots:[[-6,-3],[8,-2.4],[4,4],[-3,4],[10,1],[-8,5],[6,-1],[2,7],[-4,1]]};
+    },
+    // Willow Creek: the water, rocks and campsite from before, plus a fishing rock, a downed tree to chop and berry brambles to pick through.
+    creek(g){
+      box(g,1.8,.6,1.4,0x888888,-3,0,-8);Pr.log(g,10,.55,-3,7,.55,.3);Pr.log(g,8.6,.4,0,4,.4,-.4);cyl(g,.75,.6,0x7a5230,9,0,-6,10);cyl(g,.72,.03,0xd9b77e,9,.6,-6,10);
+      {const ax=new THREE.Group();box(ax,.1,1.5,.1,0x8a5a32,0,0,0);box(ax,.6,.28,.1,0x9aa0a6,.18,1.35,0);ax.position.set(9,.62,-6);ax.rotation.z=.45;g.add(ax);}
+      for(const[x,z,s]of[[-13,0,1],[-12.5,3,1.2],[-14,5.5,.9],[-11,-2,.8]]){const b=new THREE.Mesh(new THREE.SphereGeometry(1.1*s,10,8),mat(0x2f5a2a));b.position.set(x,.8*s,z);b.scale.y=.75;g.add(b);for(let i=0;i<6;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.09,5,4),mat(i%2?0x3a1a4a:0xb02a2a));d.position.set(x+Math.cos(i*1.7)*1*s,.8*s+Math.sin(i*2.3)*.4,z+Math.sin(i*1.7)*1*s);g.add(d);}}
+      return {keepDeco:1,jobs:{fish:[-3,-6.6,0],chop:[9,-4.6,0],forage:[-10.6,1.4,PI/2]},things:{water:[4,-10],pines:[16,-4]}};
+    },
+    // ---- player buildings, by blueprint ----
+    sawmill(g){ // an open mill shed: the log deck, the headrig bandsaw and its carriage, the green chain, board stacks in the yard
+      box(g,46,.02,30,0x9a8460,0,0,-6);for(let i=0;i<14;i++)box(g,1.2+(i%3)*.4,.03,1,0xc8a868,-15+i*2.3,.01,-1+(i%4));
+      for(const x of[-7,0,7,14])for(const z of[-10,-1])box(g,.4,5.6,.4,0x6b4a2a,x,0,z);box(g,23,.3,10.4,0x5a5a5a,3.5,5.6,-5.5);box(g,23.4,.2,.5,0x8a3a2a,3.5,5.5,-.5);
+      Pr.deck(g,-12,-10,PI/2,[5,4,3,2],8,.55);Pr.deck(g,-14,-3,0,[3,2,1],7,.5);
+      for(let i=0;i<5;i++)box(g,.3,.6,7,0x444444,-9+i*.1,0,-5.5);Pr.log(g,-8.4,1.1,-5.5,5.5,.5,PI/2);
+      // the headrig: two big wheels and a blade, with the carriage on rails running past it
+      box(g,1.4,5,1.6,0x3a5a7a,0,0,-7.3);for(const y of[.9,4.4]){const w=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.3,20),mat(0x2a3a4a));w.rotation.x=PI/2;w.position.set(0,y,-6.4);g.add(w);}box(g,.08,3.6,.04,0xd8dde2,1.1,.9,-6.3);
+      for(const z of[-5.2,-4.2])box(g,16,.12,.18,0x777777,-1,0,z);{const c=new THREE.Group();box(c,3.4,.8,1.8,0x8a3a2a,0,.15,0);for(const x of[-1.4,1.4])box(c,.3,1.2,.3,0x555555,x,.95,-.6);Pr.log(c,0,1.5,0,4.6,.6,0);c.position.set(-3.4,0,-4.7);g.add(c);}
+      box(g,1.2,1.3,1,0x555555,2.2,0,-2.4);box(g,.9,.5,.05,0x88aa44,2.2,1.1,-1.88,true); // the sawyer's station
+      // the green chain: rollers carrying boards off to the yard
+      for(let x=3.5;x<=12.5;x+=1){box(g,.2,1,.2,0x555555,x,0,-5.8);box(g,.2,1,.2,0x555555,x,0,-3.6);Pr.wheel(g,x,1.05,-4.7,.15,2.2,0x8a8a8a,'z');}
+      for(const x of[5,8.5,11.5])box(g,2.8,.18,.6,0xd9b77e,x,1.2,-4.7);
+      box(g,2.4,1.6,2,0x5a7a5a,10,0,-8.6);box(g,2,.3,.4,0x777777,10,1.6,-7.4); // the edger
+      Pr.cone(g,-6,1.5,2.6,2.4,0xd2b07a);Pr.cone(g,-4,3,1.6,1.4,0xd2b07a);
+      for(const[x,z,n]of[[6,2.6,7],[11,2.6,5],[6,7,4],[11,7,8],[16,4.6,6]])Pr.boards(g,x,z,0,4,1.6,n);
+      box(g,1.4,.9,2.4,0xe8b020,-1,0,6);box(g,1.2,1.2,1,0xe8b020,-1,.9,6.6);box(g,.12,3,.12,0x444444,-1.5,0,4.7);box(g,.12,3,.12,0x444444,-.5,0,4.7);box(g,1.2,.1,1.2,0x444444,-1,.3,4.2);
+      box(g,4,3,3,0x8a6b4a,-12,0,5.5);box(g,4.4,.2,3.4,0x4a3a2a,-12,3,5.5);box(g,1,2,.1,0x3a2414,-12,0,7.06);
+      Pr.sign(g,[['SAWMILL','#ffdd88']],0,7,-.5,4);
+      return {slots:[[8.5,.6,0],[3,.6,0]],jobs:{saw:[2.2,-3.6,0],work:[8,-2.6,0]},desk:[-9.6,5.6],spots:[[-4,0],[4,5],[13,0],[-8,4],[1,3],[14,8],[-2,9],[9,9],[-10,-1]]};
+    },
+    farm(g){ // a red barn, crop rows, a chicken coop and its run, a tractor, a scarecrow, and a stand for the produce
+      box(g,7,5,7,0xa8322a,-12,0,-11);roof(g,8,7.6,2.6,0x5a2a22,5,-12,-11,true);box(g,3,3.6,.1,0x6a1a1a,-12,0,-7.45);box(g,.15,3.6,.15,0xf2f2f2,-12,0,-7.4);
+      box(g,16,.25,9,0x5a3a20,3,0,-6);for(let r=0;r<6;r++)for(let i=0;i<10;i++){const c=r<2?0x3a8a3a:r<4?0x6aaa3a:0x2a6a2a,s=.5+((i+r)%3)*.15;box(g,s,s,s,c,-4.5+i*1.6,.25,-9.6+r*1.45);if(r>=4&&i%3===0){const t=new THREE.Mesh(new THREE.SphereGeometry(.18,6,5),mat(0xd03020));t.position.set(-4.3+i*1.6,.9,-9.6+r*1.45);g.add(t);}}
+      {const s=new THREE.Group();box(s,.12,3.2,.12,0x6b4a2a,0,0,0);box(s,2,.12,.12,0x6b4a2a,0,2.3,0);box(s,.8,1.2,.4,0x2a4a8a,0,1.4,0);const hd=new THREE.Mesh(new THREE.SphereGeometry(.35,8,6),mat(0xe8d080));hd.position.y=2.9;s.add(hd);Pr.cone(s,0,0,.5,.4,0xc8a040).position.y=3.3;s.position.set(6,0,-7.2);g.add(s);}
+      box(g,4,2.4,3,0xd8c8a0,-10,0,4);roof(g,4.4,3.4,1.2,0x6a4a2a,2.4,-10,4);Pr.fence(g,-13,6,-6,6);Pr.fence(g,-6,6,-6,1.5);
+      for(const[x,z]of[[-8,3.5],[-7.2,4.8],[-9,5],[-6.8,2.6]]){box(g,.5,.45,.7,0xf5f5f5,x,0,z);box(g,.12,.18,.2,0xd02020,x,.45,z-.25);box(g,.1,.06,.12,0xe8a020,x,.32,z-.4);}
+      {const t=new THREE.Group();box(t,1.8,1.2,3,0x2e7d32,0,.8,0);box(t,1.6,1.4,1.4,0x2e7d32,0,2,.5);box(t,1.4,1.1,.05,0xbfe3ff,0,2.1,-.2,true);Pr.wheel(t,-1.1,1.1,.9,1.1,.6);Pr.wheel(t,1.1,1.1,.9,1.1,.6);Pr.wheel(t,-1,.55,-1.2,.55,.4);Pr.wheel(t,1,.55,-1.2,.55,.4);box(t,.15,1.4,.15,0x333333,.5,2,-.9);t.position.set(12,0,3);t.rotation.y=-.6;g.add(t);}
+      box(g,3,.6,1,0x8a8a8a,1,0,-.4);box(g,2.8,.1,.8,0x5a8acc,1,.6,-.4,true);
+      box(g,5,1.1,1.6,0x8a5a32,4,0,5.2);box(g,5.4,.2,2,0x2e6a2e,4,2.6,5.2);for(const x of[2,6])box(g,.15,2.6,.15,0x6b4a2a,x,0,4.5);for(let i=0;i<4;i++)Pr.crate(g,2.4+i*1.1,1.1,5.2,.7,0xa07a4a),box(g,.6,.15,.6,[0xd03020,0xe8a020,0x3a8a3a,0x8a3a8a][i],2.4+i*1.1,1.8,5.2);
+      Pr.sign(g,[['FARM STAND','#ffffff']],4,3.4,5.2,3.6);
+      return {slots:[[4,3.2,0],[1,3.2,0]],jobs:{work:[1,-.8,0]},desk:[-4,7],spots:[[-2,2],[8,1],[6,8],[-3,5],[10,7],[0,6],[-6,-2],[9,-1],[-1,9]]};
+    },
+    yard(g){ // a contractor's yard: the office shed, lumber stacks, a loaded flatbed, a framed practice wall, sawhorses, a mixer
+      box(g,40,.02,24,0x8a7a62,0,0,-4);
+      box(g,5,3.2,4,0xbba27a,-11,0,-8);roof(g,5.6,4.6,1.4,0x5a4a3a,3.2,-11,-8);box(g,1.2,2.2,.1,0x5a3a20,-11,0,-5.95);box(g,1.2,.9,.05,0xbfe3ff,-12.4,1.4,-5.95,true);
+      for(const[x,z,n]of[[6,-10,8],[11,-10,6],[6,-6,5],[11,-6,9]])Pr.boards(g,x,z,0,4.2,1.6,n);
+      {const t=new THREE.Group();box(t,2.6,2.2,2.4,0x2a5a9a,0,.7,3.8);box(t,2.4,.8,.05,0x223344,0,2,2.58);box(t,3,.4,7,0x444444,0,.7,-1.2);for(const[wx,wz]of[[-1.4,4],[1.4,4],[-1.4,-3],[1.4,-3]])Pr.wheel(t,wx,.6,wz,.6,.45);Pr.boards(t,0,-1.4,PI/2,6,2.2,4).position.y=1.1;t.position.set(14,0,3);t.rotation.y=.2;g.add(t);}
+      {const w=new THREE.Group();box(w,8,.2,.4,0xd9b77e,0,0,0);box(w,8,.2,.4,0xd9b77e,0,3.6,0);for(let i=0;i<=8;i++)box(w,.2,3.4,.4,0xd9b77e,-4+i,.2,0);box(w,2,.2,.4,0xd9b77e,0,2.2,0);w.position.set(0,0,-6.5);g.add(w);}
+      for(const x of[-1.8,1.8]){const s=new THREE.Group();box(s,.2,1.1,1.6,0x8a5a32,0,0,0);box(s,.3,.15,1.2,0x6b4a2a,0,1.1,0);s.position.set(x-4,0,0);g.add(s);}box(g,5,.2,.6,0xd9b77e,-4,1.25,0);
+      {const m=new THREE.Mesh(new THREE.CylinderGeometry(.6,1,1.8,12),mat(0xe8701a));m.position.set(-8,1.6,3);m.rotation.z=.8;g.add(m);box(g,.3,1,1.4,0x444444,-8.4,0,3);Pr.wheel(g,-8.4,.4,2.1,.4,.25);Pr.wheel(g,-8.4,.4,3.9,.4,.25);}
+      Pr.cone(g,-2,5,2.4,2,0x8a8a8a);box(g,1.3,2.6,1.3,0x2a6ac0,-13,0,1);
+      Pr.sign(g,[['CONTRACTOR\'S YARD','#ffdd55']],-11,5,-5.8,5);
+      return {jobs:{work:[0,-4.6,0],build:[-4,1.6,0]},desk:[-9,-4.2],spots:[[2,2],[-6,6],[8,1],[4,7],[-12,4],[10,8],[-3,9],[6,-2],[0,10]]};
+    },
+    workshop(g){ // the lathe, a table saw, a drill press, workbenches under a pegboard of tools, the lumber rack, finished furniture by the door
+      Pr.wain(g,0x6a6a6a,1);
+      for(const z of[-6,-1.5])Pr.table(g,-11.4,z,0x9a7650,1.8,4);box(g,.08,2.4,10,0xc8a878,-12.9,1.4,-3.8);for(let i=0;i<14;i++)box(g,.08,.6+(i%3)*.3,.18,[0x9aa0a6,0xc0392b,0x8a5a32][i%3],-12.8,1.8+(i%2)*.6,-8+i*.65);
+      box(g,5,.9,.9,0x3a5a6a,-3,0,-7.4);box(g,1,1.6,1,0x3a5a6a,-5.3,.9,-7.4);box(g,.8,1.2,.8,0x3a5a6a,-.6,.9,-7.4);Pr.log(g,-3,1.55,-7.4,3.6,.18,0,0xd9b77e);for(let i=0;i<6;i++){const s=new THREE.Mesh(new THREE.TorusGeometry(.18,.05,4,8),mat(0xe8c898));s.position.set(-4+i*.4,.1,-6.2+(i%2)*.3);s.rotation.x=PI/2;g.add(s);}
+      box(g,3,1.1,2.4,0x8a8f96,4,0,-1.5);box(g,3.2,.1,2.6,0x5a5a5a,4,1.1,-1.5);cyl(g,.5,.04,0xd8dde2,4,1.15,-1.5,16);
+      box(g,.9,.3,.9,0x2a4a3a,10,0,-8.6);box(g,.2,3.4,.2,0x2a4a3a,10,.3,-9);box(g,.8,.9,1,0x2a4a3a,10,2.8,-8.7);
+      for(let k=0;k<3;k++)box(g,.3,.1,8,0x5a3d24,12.4,1+k*1.1,-4.5);for(let k=0;k<3;k++)for(let i=0;i<4;i++)box(g,.4,.12,7.5,0xd9b77e,12.4,1.1+k*1.1+i*.13*0,-4.5+(i-1.5)*.02);
+      for(const[x,z]of[[3,5],[6,5.6]]){Pr.chair(g,x,z,PI,0xc89060);}Pr.table(g,9.5,6,0xc89060,2.4,1.6);{const r=Pr.chair(g,0,6,PI*.9,0x9a6a3a);}
+      Pr.cone(g,1,-4.5,1,.5,0xe8c898);Pr.cone(g,7,1.6,.8,.4,0xe8c898);Pr.win(g,0,-9.95,0,4,1.6);
+      return {slots:[[6,8,0],[9.5,8.4,0]],jobs:{work:[-3,-5.8,0]},desk:[10.4,-5.4],spots:[[0,2],[-6,3],[7,2],[-9,6],[4,8],[-3,8],[10,2],[-7,-3],[1,-2]]};
+    },
+    brewery(g){ // copper kettles on a platform, stainless fermenters, stacked kegs, sacks of grain, hoses, a tasting counter
+      Pr.wain(g,0x8a4a3a,1.6);box(g,14,.6,4,0x5a5a5a,-4,0,-8);for(let x=-10;x<=2;x+=.7)box(g,.06,1.1,.06,0x9a9a9a,x,.6,-6.05);box(g,12.2,.08,.08,0x9a9a9a,-4,1.7,-6.05);
+      for(const[x,r]of[[-8,1.5],[-4,1.4],[0,1.3]]){cyl(g,r,2.6,0xb87333,x,.6,-8.2,18);const d=new THREE.Mesh(new THREE.SphereGeometry(r,18,8,0,PI*2,0,PI/2),mat(0xb87333));d.position.set(x,3.2,-8.2);g.add(d);cyl(g,.15,1.4,0xb87333,x,3.8,-8.2,8);}
+      for(const z of[-7,-3,1]){cyl(g,1.1,4,0xc8ccd0,10.6,1.2,z,16);const c=new THREE.Mesh(new THREE.ConeGeometry(1.1,1.2,16),mat(0xc8ccd0));c.rotation.x=PI;c.position.set(10.6,.6,z);g.add(c);cyl(g,.06,.2,0x555555,10.6,0,z,6);const l=Pr.sign(g,[['FV'+Math.round((z+11)/4),'#222222']],9.4,2.6,z,1.2);}
+      for(let i=0;i<4;i++)for(let k=0;k<2;k++)cyl(g,.45,1.1,0xa0a6aa,7+((i+k)%4)*.95,k*1.1,6.5+(i%2)*.9,12);
+      for(let i=0;i<7;i++)box(g,1.2,.55,.8,0xd8c8a0,-11.6+(i%2)*.4,Math.floor(i/2)*.55,3+(i%3)*.9);
+      for(let i=0;i<8;i++){const h=Pr.wheel(g,-2+i*1.1,.08,-3+Math.sin(i)*.6,.08,1.2,0x2a2a2a);h.rotation.y=i*.4;}
+      Pr.counter(g,0,5.6,6,1.2,0x6b4a2a,0x8a5a32);for(let i=0;i<4;i++)cyl(g,.15,.45,0xd8a020,-2+i*1.3,1.18,5.6,8);for(const x of[-2,0,2])Pr.stool(g,x,7,0x3a2a1a);
+      box(g,3,2,.08,0x1a1a1a,-12.9,1.8,-2);Pr.sign(g,[['ON TAP','#ffffff']],-12.7,3.4,-2,2.6);
+      return {slots:[[4.4,8.4,0],[7.6,3.4,0]],jobs:{work:[-8,-5.3,0]},desk:[11.4,4],spots:[[0,7],[-2,7],[2,2],[-5,3],[5,1],[-8,7],[3,-3],[-7,0],[7,0]]};
+    },
+    cannery(g){ // the fish line: a conveyor with trout on it, gutting tables, the seamer, the retort, cases of tins on pallets
+      Pr.wain(g,0x8a8f96,1.2);
+      box(g,20,1,1.4,0x8a8f96,-1,0,-2);for(let x=-10.5;x<=8.5;x+=.6)Pr.wheel(g,x,1.02,-2,.08,1.3,0x5a5a5a,'z');for(let i=0;i<12;i++)box(g,.9,.14,.3,0xb8c4cc,-10+i*1.6,1.1,-2+(i%2)*.2);
+      for(const x of[-8,-3,2])Pr.table(g,x,-4.4,0xd0d4d8,3,1.4);for(let i=0;i<6;i++)cyl(g,.12,.22,0xc0c4c8,7+(i%3)*.3,1.1,-2.4+Math.floor(i/3)*.3,8);
+      box(g,2,2.6,1.6,0x3a5a7a,8.4,0,-4.6);{const r=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,6,18),mat(0x9aa0a6));r.rotation.z=PI/2;r.position.set(6,1.8,-8.4);g.add(r);box(g,.4,.4,.4,0x333333,9.2,2.6,-8.4);}
+      for(const[x,z]of[[-9,5],[-5.5,5],[9,5]]){box(g,2.6,.3,2.6,0x8a6a45,x,0,z);for(let k=0;k<3;k++)box(g,2.4,.7,2.4,0xd8c8a0,x,.3+k*.72,z);}
+      for(let i=0;i<3;i++)box(g,1.6,.9,1.2,0x2a6a9a,-11.6,0,-8+i*1.5);for(let i=0;i<10;i++)box(g,.7,.12,.25,0xb8c4cc,-11.6+(i%3)*.4-.4,.9,-8.4+i*.35);
+      Pr.sign(g,[['BOOTSTRAP CANNING CO.','#ffffff']],0,4.3,-9.8,6);Pr.win(g,-6,-9.95,0,3,1.4);Pr.win(g,6,-9.95,0,3,1.4,3.6);
+      return {jobs:{work:[-3,-.4,0]},desk:[11.4,1],spots:[[-6,1],[2,1],[-9,2.2],[5,2],[0,6],[-3,8],[4,8],[-10,-1],[7,7]]};
+    },
+    shop:g=>shopScene(g,0),market:g=>shopScene(g,1),
+    cafe:g=>foodScene(g,0),restaurant:g=>foodScene(g,1),
+    foodcart(g){ // outdoors: the cart with its striped awning, picnic tables under string lights, a sandwich-board menu
+      box(g,30,.02,22,0xa89878,0,0,-2);
+      box(g,7,3,3.4,0xf2f2f2,0,.6,-7.4);box(g,7.2,.3,3.6,0xc0392b,0,3.6,-7.4);for(let i=0;i<7;i++)box(g,1,.12,1.6,i%2?0xc0392b:0xf2f2f2,-3+i,3.2,-5.2).rotation.x=-.35;
+      box(g,4,1.4,.1,0x223344,0,2,-5.68);box(g,6,.15,.7,0xb8b8b8,0,2,-5.4);for(const x of[-2.6,2.6])Pr.wheel(g,x,.55,-7.4,.55,3.6,0x1a1a1a,'x');box(g,.2,.2,2,0x777777,4,.6,-7.4);
+      Pr.sign(g,[['EATS','#ffdd55']],0,4.6,-7.4,3);
+      for(const[x,z]of[[-6,1.6],[6,1.6],[0,5]]){box(g,4,.12,1.6,0x8a5a32,x,1.05,z);for(const s of[-1,1])box(g,4,.1,.5,0x8a5a32,x,.6,z+s*1.2);for(const lx of[-1.6,1.6])box(g,.15,1.05,1.4,0x6b4a2a,x+lx,0,z);}
+      for(const[x,z]of[[-9,-4],[9,-4],[-9,7],[9,7]])box(g,.15,4.4,.15,0x6b4a2a,x,0,z);Pr.lights(g,-9,-4,9,-4,4.3,14);Pr.lights(g,-9,7,9,7,4.3,14);Pr.lights(g,-9,-4,-9,7,4.3,8);Pr.lights(g,9,-4,9,7,4.3,8);
+      {const b=box(g,1.2,1.6,.1,0x1a1a1a,4.5,0,-2.6);b.rotation.x=-.2;}cyl(g,.45,1.1,0x3a5a3a,-5,0,-3.6,10);
+      return {counter:[[-1,-8.4,PI],[1.6,-8.4,PI]],slots:[[-3,-2.6,0],[0,-2.6,0],[3,-2.6,0],[-6,-1,0],[6,-1,0],[-3,-.4,0]],jobs:{work:[2.6,-8.6,PI]},desk:[7,-6],spots:[[-6,3],[6,3],[0,6.6],[-3,4],[4,6],[-7,-1],[8,2],[-2,8],[3,1]]};
+    },
+    bar(g){ // a long bar with stools, bottles on the back bar under a mirror, taps, a pool table, a dartboard, booths, a jukebox and neon
+      Pr.wain(g,0x3a2418,1.4);Pr.counter(g,-1.5,-5,15,1.4,0x4a2a1a,0x6b4a2a);for(let x=-8;x<=5;x+=1.9)Pr.stool(g,x,-3.6,0x2a1a12);
+      for(let i=0;i<6;i++){box(g,.12,.7,.12,[0xc9a227,0x999999][i%2],-5+i*.5,1.18,-5.3);box(g,.2,.25,.2,0x1a1a1a,-5+i*.5,1.88,-5.3);}
+      Pr.counter(g,-1.5,-9.3,15,1.2,0x3a2418,0x4a2a1a);box(g,14,1.4,.06,0x8aa0b0,-1.5,2.4,-9.9,true);for(let k=0;k<2;k++){box(g,14,.08,.6,0x4a2a1a,-1.5,1.9+k*1.9,-9.6);for(let i=0;i<22;i++)cyl(g,.13,.65,[0x2a6a2a,0x7a3a1a,0xccbb88,0x8a1a1a,0x3a3a8a][(i+k)%5],-8+i*.62,1.25+k*1.9,-9.5,6);}
+      Pr.neon(g,'COLD BEER','#ff5566',-6,4.4,-9.7,4);Pr.neon(g,'OPEN','#55ffaa',4,4.4,-9.7,2.6);
+      box(g,4.4,.9,2.6,0x5a3a20,6,0,4);box(g,4,.08,2.2,0x2a7a3a,6,.9,4);for(let i=0;i<7;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.1,6,5),mat([0xffffff,0xd8a020,0xc03030,0x2a4a9a,0x1a1a1a,0x8a2a8a,0xe8701a][i]));b.position.set(5+((i*1.3)%3),1.05,3.4+((i*.9)%1.4));g.add(b);}
+      box(g,.08,3.4,.08,0xc8a878,8.6,0,5.4);
+      {const d=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.08,20),mat(0xd8c8a0));d.rotation.z=PI/2;d.position.set(12.9,2.4,-1);g.add(d);const e=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.1,12),mat(0xc03030));e.rotation.z=PI/2;e.position.set(12.88,2.4,-1);g.add(e);}
+      for(const z of[1,5.6]){Pr.table(g,-10.6,z,0x5a3a20,2.2,1.6);for(const s of[-1,1]){box(g,2.4,.9,.9,0x6a2a22,-10.6,0,z+s*1.5);box(g,2.4,1.6,.3,0x6a2a22,-10.6,.9,z+s*1.95);}}
+      box(g,1.5,2.4,1,0xc06020,-11.8,0,-8.6);box(g,1.3,.7,.05,0xffd75a,-11.8,1.5,-8.08,true);
+      return {counter:[[-4,-7,PI],[1.5,-7,PI]],slots:[[11.6,-5.6,-PI/2],[11.6,-3.1,-PI/2],[11.6,1.2,-PI/2],[-3,8.6,PI],[1,8.6,PI],[11.6,8.4,-PI/2]],jobs:{work:[4.6,-7,PI]},desk:[10.6,-8.4],spots:[[-6.1,-3.6],[-2.3,-3.6],[1.5,-3.6],[3.4,-3.6],[8.6,4],[-10.6,3.4],[3,6.6],[-10.6,8],[0,3]]};
+    },
+    theater(g){ // the screen between red curtains, footlights, rows of red seats, a concession stand by the door, the projector window
+      box(g,17,6.4,.15,0xf5f5f5,1,1.6,-9.8,true);for(const x of[-8.4,10.4]){box(g,2,8,.4,0x8a1a1a,x,0,-9.6);}box(g,21,1.4,.4,0x8a1a1a,1,6.8,-9.6);box(g,19,.6,2.6,0x3a2418,1,0,-8.4);
+      for(let i=0;i<16;i++)box(g,.15,.12,.15,0xffe08a,-7.5+i*1.13,.6,-7.2,true);
+      for(let r=0;r<4;r++)for(let i=0;i<7;i++){const x=-2+i*2,z=-3.8+r*2.6;box(g,1.5,.6,1.3,0x8a1f1f,x,.2,z);box(g,1.5,1.4,.3,0x8a1f1f,x,.4,z+.65);box(g,.12,1,.12,0x333333,x,0,z);}
+      Pr.counter(g,-9,5,7,1.4,0x8a1a1a,0xd8c8a0);box(g,1.6,1.6,1.2,0xcfe8f5,-10.6,1.18,5);box(g,1.4,.7,1,0xffd75a,-10.6,1.18,5);box(g,1,.6,.6,0xd0d0d0,-7.6,1.18,5);
+      Pr.sign(g,[['CONCESSIONS','#ffdd55']],-9,4,3.6,4);
+      for(let i=0;i<14;i++)box(g,.12,.12,.12,i%2?0xffe08a:0xff8a5a,-12.8,.2+i*.33,8.8,true);
+      return {counter:[[-9,3.4,PI],[-6.4,3.4,PI]],slots:[[-12,1.2,PI/2],[-12,-1.4,PI/2],[-12,-4,PI/2],[-4.6,7.4,0],[-12,8,PI/2]],jobs:{work:[-3.8,-1.2,0]},desk:[9,7.4],spots:[[-2,-3.2],[2,-.6],[6,2],[0,4.6],[4,-3.2],[8,-.6],[-8,7.6],[6,7.6],[2,7.6]]};
+    },
+    cabin:g=>homeScene(g,'cabin'),house:g=>homeScene(g,'house'),bunkhouse:g=>homeScene(g,'bunkhouse'),apartment:g=>homeScene(g,'apartment'),
   };
   function buildInterior(s){
     if(inside){scene.remove(inside);dispose(inside);}
@@ -553,7 +853,7 @@ const T3=(()=>{
     const exit=label([[outd?'↓ to the street':'EXIT','#ffffff']],outd?4:3);exit.position.set(outd?0:2.6,.7,RD-.4);g.add(exit);
     const L=SCENES[st.id]?SCENES[st.id](g,h):null; // a custom layout for this place, if it has one
     // decoration by kind
-    const D=st.deco;
+    const D=L&&!L.keepDeco?'':st.deco;
     if(D==='booths'||D==='tables')for(const[x,z]of[[-6,1],[6,1],[-6,5],[6,5]]){box(g,2.4,1.1,2.4,D==='booths'?0xcccccc:0x8a5a32,x,0,z);if(D==='booths'){box(g,2.6,1.6,.7,0xb02a2a,x,0,z-1.7);box(g,2.6,1.6,.7,0xb02a2a,x,0,z+1.7);}}
     if(D==='bar'){for(let i=0;i<5;i++)cyl(g,.4,1.1,0x222222,-5+i*2.5,0,-3.3);box(g,12,2.6,.6,0x6b4a2a,0,1.4,-9.6);for(let i=0;i<9;i++)cyl(g,.15,.7,[0x3a7a3a,0x7a3a1a,0xccbb88][i%3],-5+i*1.25,2.6,-9.4,6);}
     if(D==='screen'){box(g,18,6,.2,0xf5f5f5,0,1.5,-9.8,true);for(let r2=0;r2<3;r2++)for(let i=0;i<6;i++)box(g,1.4,1,1.2,0x8a1f1f,-6.5+i*2.6,0,1+r2*2.6);}
@@ -593,9 +893,9 @@ const T3=(()=>{
     // a counter, if anyone works behind it or anything is sold over it
     const counterFolk=h.people.filter(x=>x.role==='counter'),guests=h.people.filter(x=>x.role!=='counter');
     const counter=!outd&&(counterFolk.length||h.items.length||st.id==='bank');
-    if(counter)box(g,15,1.15,1.4,D==='bar'?0x4a2a1a:0x9a7650,0,0,-5);
+    if(counter&&!L)box(g,15,1.15,1.4,D==='bar'?0x4a2a1a:0x9a7650,0,0,-5);
     counterFolk.forEach((x,i)=>{const fx=(i-(counterFolk.length-1)/2)*4,cp=L&&L.counter?L.counter[i%L.counter.length]:[fx,counter?-7:-3,0],f=figure(g,x.who==='npc'?0xc8a040:0x3aa0a0,cp[0],cp[1],cp[2]);const lb=label([[x.name,'#ffff66']],5);lb.position.set(cp[0],3.8,cp[1]);g.add(lb);addInter(g,'p:'+x.name,cp[0],cp[1],x.name,x.who==='npc'?'':'works here',x.acts,f,counter||L?3.9:2.6);});
-    const spots=[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]];
+    const spots=L&&L.spots||[[-3,3],[3,3],[-8,7],[8,7],[0,5.5],[-4,7.5],[4,7.5],[-9,-1],[9,-1]];
     guests.forEach((x,i)=>{const[sx,sz]=spots[i%spots.length],f=figure(g,x.who==='player'?0x3a9a3a:x.who==='npc'?0xc8a040:0x3a8aa0,sx,sz,Math.PI);const lb=label([[x.name,x.who==='player'?'#66ff66':'#ffffff']],5);lb.position.set(sx,3.8,sz);g.add(lb);addInter(g,'p:'+x.name,sx,sz,x.name,x.who==='player'?'player':'',x.acts,f);});
     // things for sale: along the left wall, then the right wall, then on tables in the middle
     const slots=[];for(let z=-7.5;z<=7.5;z+=2.5)slots.push([-RW+1.5,z,Math.PI/2]);for(let z=-7.5;z<=2.5;z+=2.5)slots.push([RW-1.5,z,-Math.PI/2]);for(const z of[-1.5,1.5])for(let x=-6;x<=6;x+=3)slots.push([x,z,0]);
