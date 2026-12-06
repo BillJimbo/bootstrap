@@ -194,6 +194,7 @@ const T3=(()=>{
     bar:(g,o)=>{store(g,10,5,8,0x5a2a22,0xaa2222,o.lit,null);box(g,2,.6,.2,o.lit?0xff4466:0x552233,-2.5,3.2,4.2,o.lit);},
     restaurant:(g,o)=>store(g,11,5.5,9,0xeee0c0,0x7a1f1f,o.lit,0x7a1f1f),
     market:(g,o)=>{store(g,11,5,9,0xa8b890,0x2f6b2f,o.lit,0x2f6b2f);for(let i=0;i<3;i++)box(g,1.4,.8,1,[0xd33,0xe90,0x6b3][i],-3+i*3,0,6);},
+    hotel:(g,o)=>{box(g,10,9.5,8,0xd8c8a8);box(g,10.4,.5,8.4,0x6a4a3a,0,9.5);for(const y of[3.4,6.2])box(g,10.2,.15,8.2,0x8a6a4a,0,y);door(g,4.05,-.82,0x5a2a22);door(g,4.05,.82,0x5a2a22);win(g,-3.4,1,4.05,o.lit,2,1.6);win(g,3.4,1,4.05,o.lit,2,1.6);winRow(g,4,4.2,4.05,8.4,o.lit);winRow(g,4,7,4.05,8.4,o.lit);box(g,4.2,.3,2.6,0x7a1f1f,0,3,5.3);for(const x of[-1.9,1.9])box(g,.18,3,.18,0xc9a227,x,0,6.4);box(g,5,1.3,.3,0x5a2a22,0,10,0);box(g,4.4,.9,.32,o.lit?0xffd75a:0xc9a227,0,10.2,0,o.lit);},
     theater:(g,o)=>{store(g,11,7,9,0x5c3d6e,0xffd75a,o.lit,null);box(g,8,1.6,1.6,o.lit?0xfff2a8:0x777777,0,4.2,5.2,o.lit);},
     yard:(g,o)=>{box(g,5,3,4,0xbba27a,-3,0,-2);door(g,0,-3);for(let x=-5.5;x<=5.5;x+=1.4)box(g,.2,1.4,.2,0x8a7a5a,x,0,5);box(g,11,.15,.1,0x8a7a5a,0,1.2,5);logs(g,3,1,6);box(g,2,1.2,2,0x999999,3,0,-3);},
     farm:(g,o)=>{box(g,6,4.5,6,0xa8322a,-2,0,-1);roof(g,7,7,3,0x5a1d18,4.5,-2,-1,true);box(g,2.4,3,.2,0xffffff,-2,0,2.05);cyl(g,1.4,8,0xc0c0c0,3.5,0,-2);const d=new THREE.Mesh(new THREE.SphereGeometry(1.4,10,6,0,Math.PI*2,0,Math.PI/2),mat(0x8f8f8f));d.position.set(3.5,8,-2);g.add(d);for(let i=0;i<4;i++)box(g,6,.4,.6,0x6b8f2a,0,0,3+i*.9);},
@@ -363,7 +364,7 @@ const T3=(()=>{
   // ---- working: every job has a pose that loops, and a tool in the right hand ----
   const JOB_ANIM={build:'hammer',repairs:'hammer',oddjobs:'sweep',fish:'fish',chop:'chop',roadwork:'dig',dishwash:'scrub',cook:'flip',pumpgas:'pump',wrench:'wrench',forage:'forage',carve:'carve',saw:'saw',shower:'shower',smoke:'stir',bake:'stir',work:'busy',helpout:'busy',hoe:'hoe',plane:'plane',paddle:'paddle',fillet:'fillet',polish:'polish',stock:'stock'};
   // what working looks like at each kind of business (the shift is always 'work')
-  const WORK_POSE={loggingcamp:'chop',sawmill:'saw',farm:'hoe',workshop:'plane',brewery:'paddle',yard:'build',cannery:'fillet',bar:'polish',theater:'oddjobs',cafe:'cook',restaurant:'cook',foodcart:'cook',shop:'stock',market:'stock'};
+  const WORK_POSE={loggingcamp:'chop',sawmill:'saw',farm:'hoe',workshop:'plane',brewery:'paddle',yard:'build',cannery:'fillet',bar:'polish',theater:'oddjobs',cafe:'cook',restaurant:'cook',foodcart:'cook',shop:'stock',market:'stock',hotel:'stock'};
   function tool(type){ // built in the hand's frame: the arm hangs down -y, so -z is "forward" from the fist
     const t=new THREE.Group(),W=0x8a5a32,M=0x9aa0a6;
     const B=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);t.add(m);};
@@ -493,7 +494,7 @@ const T3=(()=>{
     diner:{f:0xe8e8e8,w:0xa83232,deco:'booths',l:'Rosie\'s counter'},store:{f:0x8a6a45,w:0xc8b48a,deco:'shelves',l:'Mabel\'s counter'},sals:{f:0x6a8a4e,w:0,out:1,deco:'sals',l:'Register'},
     bank:{f:0xe8e4da,w:0xcfc8b8,deco:'teller',l:'Teller window'},townhall:{f:0x6b4a2a,w:0xe8dcc0,deco:'hall',l:'Clerk\'s desk'},motel:{f:0x4f6262,w:0xd8b98a,deco:'lobby',l:'Front desk'},
     food:{f:0xd8cbb0,w:0xe8d8b8,deco:'tables',l:'Menu board'},bar:{f:0x3a2a20,w:0x5a2a22,deco:'bar',l:'Menu board'},theater:{f:0x3a1a3a,w:0x4a2a5a,deco:'screen',l:'Ticket stand'},goods:{f:0xb8a888,w:0xd0c8b8,deco:'shelves',l:'Menu board'},
-    home:{f:0x8a6a45,w:0xe0d0b0,deco:'home',l:'Your place'},work:{f:0x777777,w:0x9a9a9a,deco:'machines',l:'Office'},out:{f:0x6a8a4e,w:0,deco:'',l:'Lot sign'},creek:{f:0x6a8a4e,w:0,deco:'creek',l:'Campsite'},
+    home:{f:0x8a6a45,w:0xe0d0b0,deco:'home',l:'Your place'},lodging:{f:0x6a4a3a,w:0xe8dcc0,deco:'',l:'Front desk'},work:{f:0x777777,w:0x9a9a9a,deco:'machines',l:'Office'},out:{f:0x6a8a4e,w:0,deco:'',l:'Lot sign'},creek:{f:0x6a8a4e,w:0,deco:'creek',l:'Campsite'},
   };
   function styleOf(s){
     const id=s.inside,b=blocks[s.block],p=b&&b.places.find(q=>q.id===id),m=p&&p.model;
@@ -501,6 +502,7 @@ const T3=(()=>{
     if(m==='site'||m==='forsale'||m==='sold')return Object.assign({id:m,out:1},STY.out);
     const cat=p&&p.cat;
     if(cat==='home')return Object.assign({id:m},STY.home);
+    if(cat==='lodging')return Object.assign({id:m},STY.lodging);
     if(m==='foodcart')return Object.assign({id:m,out:1},STY.out,{l:'Menu board'});
     if(m==='bar')return Object.assign({id:m},STY.bar);if(m==='theater')return Object.assign({id:m},STY.theater);
     if(cat==='food')return Object.assign({id:m},STY.food);if(cat==='goods')return Object.assign({id:m},STY.goods);
@@ -836,6 +838,21 @@ const T3=(()=>{
       Pr.sign(g,[['CONCESSIONS','#ffdd55']],-9,4,3.6,4);
       for(let i=0;i<14;i++)box(g,.12,.12,.12,i%2?0xffe08a:0xff8a5a,-12.8,.2+i*.33,8.8,true);
       return {counter:[[-9,3.4,PI],[-6.4,3.4,PI]],slots:[[-12,1.2,PI/2],[-12,-1.4,PI/2],[-12,-4,PI/2],[-4.6,7.4,0],[-12,8,PI/2]],jobs:{work:[-3.8,-1.2,0]},desk:[9,7.4],spots:[[-2,-3.2],[2,-.6],[6,2],[0,4.6],[4,-3.2],[8,-.6],[-8,7.6],[6,7.6],[2,7.6]]};
+    },
+    hotel(g){ // the lobby: front desk with key cubbies and a bell, elevator doors, a staircase, a lounge by the fireplace, a luggage cart, a chandelier
+      Pr.wain(g,0x5a2a22,1.3);Pr.rug(g,0,2.5,8,13,0x7a1f1f);
+      Pr.counter(g,-6,-5,8,1.4,0x5a3d24,0xd8c8a0);cyl(g,.2,.15,0xc9a227,-3.4,1.18,-5,10);box(g,.9,.12,.6,0xf2efe6,-7,1.18,-5);box(g,.15,.5,.15,0x2a6a3a,-8.6,1.18,-5);box(g,.4,.12,.25,0x2a8a4a,-8.6,1.68,-5,true);
+      box(g,5,2.6,.3,0x5a3d24,-6,1.4,-9.85);for(let i=0;i<20;i++){const x=-8.1+(i%5)*1.05,y=3.6-Math.floor(i/5)*.6;box(g,.9,.5,.06,0x3a2418,x,y,-9.68);if(i%3)box(g,.08,.22,.04,0xc9a227,x,y+.12,-9.64);}
+      Pr.sign(g,[['RECEPTION','#ffdd88']],-6,4.6,-9.6,4);
+      for(const x of[.6,2.6]){box(g,1.8,3.4,.2,0xc9a227,x,0,-9.88);box(g,.8,3.1,.08,0xb8b0a0,x-.41,0,-9.76);box(g,.8,3.1,.08,0xb8b0a0,x+.41,0,-9.76);box(g,.3,.3,.06,0xffcc55,x,3.6,-9.82,true);}
+      for(let k=0;k<8;k++)box(g,3.2,.4*(k+1),1,0x6b4a2a,10.6,0,-1.5-k);{const r=box(g,.12,.12,7.8,0xc9a227,8.95,2.95,-5.1);r.rotation.x=.42;}for(let k=0;k<8;k++)box(g,.08,1,.08,0xc9a227,8.95,.4*(k+1),-1.5-k);
+      box(g,.6,3,3.4,0xd8d0c0,12.6,0,5.4);box(g,.4,1.4,2,0x1a1a1a,12.3,.3,5.4);box(g,.3,.6,1.6,0xff7a2a,12.1,.4,5.4,true);box(g,.9,.2,3.8,0xd8d0c0,12.5,3,5.4);
+      box(g,1.6,.9,4.2,0x2a4a6a,7.4,0,5.4);box(g,.5,1.5,4.2,0x2a4a6a,6.6,.5,5.4);Pr.chair(g,9.4,2.4,0,0x2a4a6a);Pr.chair(g,9.4,8.4,PI,0x2a4a6a);box(g,1.4,.6,2.2,0x5a3d24,9.6,0,5.4);
+      {const c=new THREE.Group();box(c,2.6,.15,1.4,0xc9a227,0,.35,0);for(const x of[-1.2,1.2])box(c,.1,3,.1,0xc9a227,x,.35,0);box(c,2.5,.1,.1,0xc9a227,0,3.3,0);for(const[x,y,w,col]of[[-.6,.5,1,0x7a2a2a],[.5,.5,1.1,0x2a4a7a],[0,1.4,1.4,0x3a5a3a]])box(c,w,.8,.9,col,x,y,0);for(const[x,z]of[[-1.1,-.6],[1.1,-.6],[-1.1,.6],[1.1,.6]])Pr.wheel(c,x,.18,z,.18,.1,0x222222);c.position.set(-9,0,5.5);c.rotation.y=.4;g.add(c);}
+      box(g,.4,2,1.2,0x6b4a2a,-12.6,0,0);for(let i=0;i<6;i++)box(g,.05,.4,.3,[0xffcc66,0x66ccff,0xff8888][i%3],-12.38,.5+Math.floor(i/2)*.55,-.4+(i%2)*.5);
+      cyl(g,.06,.8,0xc9a227,0,4.2,1.5,6);cyl(g,.9,.12,0xc9a227,0,4.1,1.5,16);for(let i=0;i<8;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.14,6,5),mat(0xfff2c0,true));b.position.set(Math.cos(i*PI/4)*.85,4.35,1.5+Math.sin(i*PI/4)*.85);g.add(b);}
+      Pr.plant(g,-3,8.6);Pr.plant(g,3,8.6);Pr.plant(g,4.4,-8.8,.9);Pr.win(g,-12.95,-5,PI/2,2.4,2.2);
+      return {counter:[[-6,-7,PI],[-4,-7,PI]],jobs:{work:[-1.6,-7,PI]},desk:[-1.4,-3.6],spots:[[-6,-3.4],[-4,-3.4],[7.6,3.6],[7.6,7.2],[0,4],[-3,6],[3,6],[-8,2],[5,-4]]};
     },
     cabin:g=>homeScene(g,'cabin'),house:g=>homeScene(g,'house'),bunkhouse:g=>homeScene(g,'bunkhouse'),apartment:g=>homeScene(g,'apartment'),
   };

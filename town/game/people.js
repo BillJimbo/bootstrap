@@ -187,7 +187,7 @@ function sellWeight(l) {
   if (sw <= 0) return 0;
   if (bpOf(l).supply && b.stock <= 0) return 0; // out of supplies: closed
   // Shops, bars and restaurants out in Pine County see a fraction of the foot traffic. Industry and producers don't care.
-  const far = inCounty(l) && ['food', 'goods', 'fun'].includes(bpOf(l).cat) ? COUNTY.shoppers : 1;
+  const far = inCounty(l) && ['food', 'goods', 'fun', 'lodging'].includes(bpOf(l).cat) ? COUNTY.shoppers : 1;
   return sw * PRICE[b.price].w * (.6 + b.rep / 125) * (b.adUntil > now() ? 1.5 : 1) * far;
 }
 function leaveJob(r, why) {
@@ -260,7 +260,7 @@ function econStep(dt) {
     const ownerIn = [...G.players.values()].some(x => x.name === b.owner && onDuty(x, l));
     const target = sw > 0 ? 55 + 20 * full + (b.price === 'low' ? 15 : b.price === 'high' ? -15 : 0) + (ownerIn ? 10 : 0) : 20;
     b.rep += (target - b.rep) * .004 * (dt / 60);
-    if (bp.cat === 'contract' || bp.cat === 'producer') continue; // contractors and producers earn from other owners, not shoppers
+    if (bp.cat === 'contract' || bp.cat === 'producer' || bp.cat === 'lodging') continue; // contractors and producers earn from other owners, not shoppers; hotels from guests (below)
     if (bp.cat === 'industry') { // exports: paid by the outside world for every worker on duty
       if (sw <= 0) continue;
       if (b.stock <= 0) continue; // nothing to mill or can
@@ -298,6 +298,7 @@ function econStep(dt) {
       if (owner) { owner.st.cash += rev - cogs; owner.dirty = true; owner.st.stats.sales = (owner.st.stats.sales || 0) + rev - cogs; }
     }
   }
+  require('./hotel').step(days); // hotel guests pay for their rooms
   // happiness, looking for a room or a job, and leaving
   const funOpen = sellers.fun.length > 0;
   for (const r of res) {
@@ -406,4 +407,4 @@ function tickPeople(dt) {
 }
 
 module.exports = { rentMax, COUNTY, inCounty, TITLES, PRICE, slots, sellWeight, leaveJob, failsRules, notice, bpOf, bdata, allBuildings, ownerOf, ownerLives, roomsFree, playerStaff, openSlots, onDuty, canEnter,
-  fullName, income, rentMax, suits, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave, arrive };
+  fullName, income, rentMax, suits, has, where, findResident, apply, approve, reject, pendingFor, staffWeight, tickPeople, leave, arrive, payCommission };

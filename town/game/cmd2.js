@@ -31,6 +31,7 @@ function buildingInfo(p, l) {
     else if (bp.cat === 'contract') lines.push(w > 0 ? C('G', 'The crew is ready to work.') : C('y', 'No crew yet.') + (own ? C('d', ' (post job <wage> to hire builders)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     else lines.push(bp.supply && b.stock <= 0 ? C('R', 'Closed: out of ' + bp.supply + '.') : w > 0 ? C('G', 'Open: customers are coming in.') : C('y', 'Closed: nobody is working.') + (own ? C('d', ' (work, or post job <wage>)'.replace('<wage>', '&lt;wage&gt;')) : ''));
     if (bp.cat === 'contract') lines.push(...require('./contract').yardLines(l));
+    if (bp.cat === 'lodging') lines.push(require('./hotel').line(l));
     if (bp.makes) lines.push(require('./supply').producerLine(l) + C('d', (own ? ' (wholesale <price>, take <n>)' : ` (buy <n> ${bp.makes === 'lumber' ? 'boards' : bp.makes})`).replace(/</g, '&lt;').replace(/>/g, '&gt;')));
     if (bp.cat === 'contract' || bp.cat === 'producer') { /* listed above */ }
     else if (own && bp.cat !== 'industry') lines.push(C('d', `Prices: ${b.price}. Reputation: ${Math.round(b.rep)}/100.`) + (b.adUntil > now() ? C('G', ' Ad running.') : '') + C('d', ' (price, advertise, upgrade)'));

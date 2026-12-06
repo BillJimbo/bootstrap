@@ -601,7 +601,7 @@ function cmdTown(p) {
   const w = G.world, lots = Object.values(w.lots), nx = W.nextLevel();
   out(p, C('C', 'Bootstrap') + C('d', `   founded 1911, refounded by hitchhikers`));
   out(p, `  Size         ${C('w', W.townLevel())}, population ${C('w', W.population())}${nx ? C('d', `   (${nx[1]} at ${nx[0]}: new streets, lots and buildings)`) : ''}`);
-  { const T = require('./tourism').today(), ty = w.tourYday || {}, spent = (ty.food || 0) + (ty.fun || 0) + (ty.goods || 0); out(p, `  Tourists     ${C('w', `about ${T.visitors} a day`)}${T.weekend ? C('G', ' (weekend crowd)') : ''}${spent ? C('d', `; they spent ${money(spent)} yesterday`) : ''}   ${C('d', '(more come for bars, restaurants, shops)')}`); }
+  { const T = require('./tourism').today(), ty = w.tourYday || {}, spent = (ty.food || 0) + (ty.fun || 0) + (ty.goods || 0); out(p, `  Tourists     ${C('w', `about ${T.visitors} a day`)}${T.weekend ? C('G', ' (weekend crowd)') : ''}${T.guests ? C('d', `, ${T.guests} of them hotel guests`) : ''}${spent ? C('d', `; they spent ${money(spent)} yesterday`) : ''}   ${C('d', '(more come for bars, restaurants, shops and hotels)')}`); }
   const ind = lots.filter(l => l.building && D.BLUEPRINTS[l.building.bp].cat === 'industry');
   if (ind.length) out(p, `  Industry     ${ind.map(l => C('w', esc(l.building.name))).join(', ')}`);
   out(p, `  Treasury     ${$$(w.treasury)}   ${C('d', '(lot sales and property tax)')}`);

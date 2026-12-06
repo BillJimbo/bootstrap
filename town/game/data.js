@@ -86,6 +86,10 @@ const WORK_LINES = {
   food: ['You flip burgers on the flat-top and slide them onto buns.', 'You take an order, call it back and pour a coffee while you wait.',
     'You plate up three specials at once without dropping one.', 'You bus a table and reset it for the next party.',
     'You chop onions until your eyes stream.', 'A rush hits at noon. You and the grill both survive.'],
+  hotel: ['You make up a room: fresh sheets, hospital corners, a mint on the pillow.', 'You check in a family off Route 9 and give the kids a map to the creek.',
+    'You carry two suitcases up three flights. The tip is worth it.', 'You vacuum the hallway and restock the ice machine.',
+    'You book a couple into the room with the view of the ridge.', 'You fold a mountain of towels warm from the dryer.',
+    'You recommend Rosie\'s for breakfast. They come back raving about the pie.', 'You fix a dripping faucet in room 12 before the next guest arrives.'],
   goods: ['You stock shelves and face every can label out.', 'You ring up a customer and bag their things.',
     'You unpack a delivery and check it against the invoice.', 'You help a customer find what they came in for.',
     'You straighten the front display and sweep the entry.', 'You count the till twice. It balances.'],
@@ -190,6 +194,9 @@ const BLUEPRINTS = {
   // Industry sells to the outside world: it earns export dollars for each worker on duty, no matter how many townsfolk there are.
   market: { n: 'Market', kind: 'business', supply: 'merchandise', cat: 'goods', slots: 4, weight: 1.4, lvl: 1, mat: { lumber: 280, nails: 24, glass: 16 }, work: 240, req: { construction: 4 },
     d: 'A real grocery market: produce bins, a deli counter and a cash register that dings.' },
+  // Lodging (hotel.js): travelers off Route 9 stay the night. Guests pay for rooms, and each one spends around town like a tourist.
+  hotel: { n: 'Hotel', kind: 'business', cat: 'lodging', slots: 4, weight: 1, lvl: 1, mat: { lumber: 360, nails: 36, shingles: 30, glass: 24 }, work: 300, req: { construction: 5 },
+    d: 'Three floors of rooms over a lobby with a front desk, a brass bell and a rack of brochures for the overlook. Brings travelers in off Route 9.' },
   // The sawmill's crew saws logs into boards (3 a log): the yard keeps a pile for local buyers at the wholesale price, and the rest ships out of state (supply.millStep).
   sawmill: { n: 'Sawmill', kind: 'business', supply: 'logs', makes: 'lumber', per: 1 / 3, price: 7, cat: 'industry', slots: 4, weight: 1, export: 80, lvl: 1, zone: ['millrd', 'logrd', 'logrd2', 'hwy9a', 'hwy9b', 'hwy9c', 'quarry'], mat: { lumber: 320, nails: 28, shingles: 16 }, work: 260, req: { construction: 4 },
     d: 'A screaming bandsaw, a log deck and a yard stacked with fresh-cut boards for trucks headed out of state.' },

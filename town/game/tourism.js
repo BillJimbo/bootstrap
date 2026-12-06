@@ -20,9 +20,10 @@ function today() {
   }
   if (Object.values(G.world.lots).some(l => l.street === 'ridge')) visitors += 10; // the overlook on Ridge Road
   const w = weekend(); if (w) visitors *= WEEKEND;
+  const guests = require('./hotel').visitors(); visitors += guests; // hotel guests stay over and spend like tourists (already counted for weekends)
   visitors = Math.round(visitors);
   const spend = {}; for (const c of Object.keys(SPEND)) spend[c] = visitors * SPEND[c];
-  return { visitors, spend, weekend: w, open };
+  return { visitors, spend, weekend: w, open, guests };
 }
 
-module.exports = { today, SPEND, BASE, LEVEL, PER };
+module.exports = { today, weekend, SPEND, BASE, LEVEL, PER };

@@ -73,6 +73,7 @@ Reset, restore and wipe save a backup first, so they can be undone with `admin r
 | `game/chat.js` | what NPCs say about business, the town and the economy; Pete's advice |
 | `game/supply.js` | business stockrooms, phone orders and producers |
 | `game/tourism.js` | tourists off Route 9 who spend at businesses |
+| `game/hotel.js` | hotels: overnight travelers who pay for rooms and spend around town |
 | `game/roads.js` | new roads: surveyed by level, built by volunteers, named by vote |
 | `game/patrons.js` | players as customers at player businesses: menus, eat/drink perks, rounds, tips |
 | `game/trade.js` | giving items to players and safe trades (sell ... to ... for ..., accept) |
