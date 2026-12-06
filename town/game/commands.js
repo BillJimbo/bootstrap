@@ -256,7 +256,7 @@ function parseQty(args) {
   if (isQ(parts[0])) { q = val(parts.shift()); set = true; } else if (isQ(parts[parts.length - 1])) { q = val(parts.pop()); set = true; }
   return { q, set, name: parts.join(' ').toLowerCase() };
 }
-const findGood = w => { w = norm(w); if (!w) return null; const K = Object.keys(D.GOODS); return K.find(k => k === w || k === w.replace(/s$/, '')) || K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)) || null; };
+const findGood = w => { w = D.itemKey(norm(w)); if (!w) return null; const K = Object.keys(D.GOODS); return K.find(k => k === w || k === w.replace(/s$/, '')) || K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)) || null; };
 const findCloth = w => { w = norm(w); return Object.keys(D.CLOTHES).find(k => k === w) || Object.keys(D.CLOTHES).find(k => D.CLOTHES[k].p && k.includes(w)) || null; };
 // What each place sells, besides Finch's: Rosie's counter and Sal's oil shelf.
 const SHOPS = { diner: 'Rosie\'s counter', sals: 'Sal\'s shelf' };
@@ -312,12 +312,12 @@ function cmdShop(p) {
     return;
   }
   if (r !== 'store') { out(p, `Mabel's shop is ${C('w', 'Finch\'s General Store')} on Main Street. Rosie sells coffee, donuts and pie at the diner; Sal keeps motor oil.`); return; }
-  out(p, C('Y', 'Finch\'s General Store') + C('d', '   (buy <n> <item>; sell <n> lumber or logs)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  out(p, C('Y', 'Finch\'s General Store') + C('d', '   (buy <n> <item>; sell <n> boards or logs)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   out(p, C('d', '  Prices climb as Mabel\'s shelves empty, and drop back when the truck comes at midnight.'));
   out(p, C('w', '  Building supplies'));
   const m = R.shopMult(p.st);
   if (m < 1) out(p, C('G', `  You get ${Math.round((1 - m) * 100)}% off${R.perk(p.st, 'mabel', R.FRIEND) ? ' (Mabel\'s friend)' : ''}${p.st.lastOdd && now() - p.st.lastOdd < 86400 ? ' (staff discount)' : ''}.`));
-  const row = ([k, g]) => out(p, `    ${k.padEnd(14)} ${C(FN.left(k) < 1 ? 'R' : 'Y', (FN.left(k) < 1 ? 'sold out' : money(FN.price(k) * m)).padEnd(9))}per ${g.unit}${FN.limited(k) ? C('d', `  (${FN.left(k)} left today)`) : ''}${g.sell ? C('d', `   (Mabel buys at ${money(FN.buyback(k, k === 'lumber' ? R.lumberSell(p.st) : g.sell))})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
+  const row = ([k, g]) => out(p, `    ${D.itemName(k).padEnd(14)} ${C(FN.left(k) < 1 ? 'R' : 'Y', (FN.left(k) < 1 ? 'sold out' : money(FN.price(k) * m)).padEnd(9))}per ${g.unit}${FN.limited(k) ? C('d', `  (${FN.left(k)} left today)`) : ''}${g.sell ? C('d', `   (Mabel buys at ${money(FN.buyback(k, k === 'lumber' ? R.lumberSell(p.st) : g.sell))})`) : ''}${p.st.inv[k] ? C('G', `   you have ${p.st.inv[k]}`) : ''}`);
   Object.entries(D.GOODS).filter(([k, g]) => !g.gift && !g.task && !g.sup && soldAt(k) === 'store').forEach(row);
   out(p, C('w', '  Business supplies') + C('d', '   (carry them to your business and type stock)'));
   Object.entries(D.GOODS).filter(([k, g]) => g.sup && g.p).forEach(row);
@@ -347,11 +347,11 @@ function cmdBuy(p, args) {
     const costFor = k => atStore ? Math.round(FN.costOf(g, k) * m * 100) / 100 : Math.round(k * G2.p * 100) / 100;
     let n = q;
     if (q === Infinity) { n = 0; while (n < Math.min(have, 10000) && costFor(n + 1) <= st.cash) n++; }
-    if (have < 1) { out(p, C('y', `Mabel's sold out of ${g} today. The truck comes at midnight. ${C('d', '(suppliers, or order it by phone from your business)')}`)); return; }
+    if (have < 1) { out(p, C('y', `Mabel's sold out of ${D.itemName(g)} today. The truck comes at midnight. ${C('d', '(suppliers, or order it by phone from your business)')}`)); return; }
     if (n > have) { out(p, C('y', `Mabel only has ${D.qtyOf(have, g)} left today. The truck comes at midnight.`)); return; }
     if (n < 1) { out(p, C('y', 'You can\'t afford any.')); return; }
     const cost = costFor(n);
-    if (cost > st.cash) { out(p, C('y', `${n} ${g} cost ${money(cost)}. You have ${money(st.cash)}.`)); return; }
+    if (cost > st.cash) { out(p, C('y', `${D.qtyOf(n, g)} cost ${money(cost)}. You have ${money(st.cash)}.`)); return; }
     st.cash -= cost; st.inv[g] = (st.inv[g] || 0) + n; p.dirty = true;
     if (atStore) FN.take(g, n);
     const climbed = atStore && cost > n * G2.p * m * 1.02 ? ` About ${money(cost / n)} each: her price climbs as the shelf empties.` : '';
@@ -373,18 +373,18 @@ function cmdBuy(p, args) {
 }
 function cmdSell(p, args) {
   const st = p.st, { q, name } = parseQty(args), g = findGood(name);
-  if (!g || !D.GOODS[g].sell) { out(p, 'Mabel only buys lumber (boards) and logs.'); return; }
-  if (st.room !== 'store') { out(p, `Sell ${g} to Mabel at ${C('w', 'Finch\'s General Store')}.`); return; }
+  if (!g || !D.GOODS[g].sell) { out(p, 'Mabel only buys boards and logs.'); return; }
+  if (st.room !== 'store') { out(p, `Sell ${D.itemName(g)} to Mabel at ${C('w', 'Finch\'s General Store')}.`); return; }
   const have = st.inv[g] || 0, space = FN.room(g), want = Math.min(have, q === Infinity ? have : q), n = Math.min(want, space);
-  if (want < 1) { out(p, `You don't have any ${g}.`); return; }
-  if (n < 1) { out(p, `Mabel shakes her head. "I've got all the ${g} I can store, dear. ${D.qtyOf(FN.MAX[g], g)} out back. Come back when folks have bought some."`); return; }
+  if (want < 1) { out(p, `You don't have any ${D.itemName(g)}.`); return; }
+  if (n < 1) { out(p, `Mabel shakes her head. "I've got all the ${D.itemName(g)} I can store, dear. ${D.qtyOf(FN.MAX[g], g)} out back. Come back when folks have bought some."`); return; }
   const base = g === 'lumber' ? R.lumberSell(st) : D.GOODS[g].sell;
   let got = 0; for (let i = 0; i < n; i++) { got += FN.buyback(g, base); FN.sellTo(g, 1); }
   got = Math.round(got * 100) / 100;
   st.inv[g] -= n; if (!st.inv[g]) delete st.inv[g];
   P.earn(p, got);
   if (n < want) out(p, C('d', `Mabel only has room for ${D.qtyOf(n, g)}. You keep the rest.`));
-  out(p, `Mabel counts your ${g === 'logs' ? 'logs' : 'boards'} twice and pays ${$$(got)} for ${D.qtyOf(n, g)}.${FN.buyback(g, base) < base ? C('d', ` "I'm swimming in ${g}, dear. I can't pay what I used to."`) : ''}`);
+  out(p, `Mabel counts your ${g === 'logs' ? 'logs' : 'boards'} twice and pays ${$$(got)} for ${D.qtyOf(n, g)}.${FN.buyback(g, base) < base ? C('d', ` "I'm swimming in ${D.itemName(g)}, dear. I can't pay what I used to."`) : ''}`);
 }
 function cmdRentRoom(p) {
   const st = p.st;
@@ -505,7 +505,7 @@ function cmdBlueprints(p) {
     if ((B.lvl || 0) > lv + 1) continue; // only show what's unlocked, plus the next level's
     const lock = (B.lvl || 0) > lv ? C('R', ` [needs a ${W.levelName(B.lvl)}]`) : '', zone = B.zone ? C('y', ` [only on ${zoneNames(B).join(', ')}]`) : '';
     const what = B.kind === 'home' ? `${B.rooms} room${B.rooms > 1 ? 's' : ''}${B.rent > 1 ? `, tenants pay up to ${Math.round((B.rent - 1) * 100)}% more` : B.rent < 1 ? `, tenants pay ${Math.round((1 - B.rent) * 100)}% less` : ''}${B.family ? ', families' : ''}` : B.cat === 'industry' ? `industry, ${B.slots} workers, sells out of town` : `${B.cat}, ${B.slots} staff`;
-    const mats = Object.entries(B.mat).map(([g, n]) => C((st.inv[g] || 0) >= n ? 'G' : 'w', `${n} ${g}`) + C('d', ` (${st.inv[g] || 0})`)).join(', ');
+    const mats = Object.entries(B.mat).map(([g, n]) => C((st.inv[g] || 0) >= n ? 'G' : 'w', `${n} ${D.itemName(g)}`) + C('d', ` (${st.inv[g] || 0})`)).join(', ');
     const req = Object.entries(B.req).map(([s, v]) => C(P.lvl(st, s) >= v ? 'G' : 'R', `${s} ${v}`)).join(', ');
     out(p, `  ${C('w', k.padEnd(10))} ${C('d', '(' + what + ')')}${lock}${zone} ${B.d}`);
     out(p, `             ${C('d', 'needs')} ${mats}${req ? C('d', '; ') + req : ''}${C('d', `; about ${fmtT(B.work * D.JOBS.build.time)} of work`)}`);
@@ -525,7 +525,7 @@ function cmdBuild(p, args) {
   if (B.zone && !B.zone.includes(l.street)) { const ns = zoneNames(B); out(p, C('y', `A ${B.n.toLowerCase()} can only go on ${ns.slice(0, -1).join(', ')}${ns.length > 1 ? ' or ' : ''}${ns[ns.length - 1]}.${B.zone.some(z => M.STREETS[z].area === 'county') ? ' (map county)' : ''}`)); return; }
   for (const [s, v] of Object.entries(B.req)) if (P.lvl(st, s) < v) { out(p, C('y', `A ${B.n.toLowerCase()} needs ${s} ${v}. Build something smaller first.`)); return; }
   const short = Object.entries(B.mat).filter(([g, n]) => (st.inv[g] || 0) < n);
-  if (short.length) { out(p, C('y', `You're short on materials: ${short.map(([g, n]) => `${n - (st.inv[g] || 0)} more ${g}`).join(', ')}. (Finch's General Store; or chop logs at the creek, and saw them into boards at home or a sawmill)`)); return; }
+  if (short.length) { out(p, C('y', `You're short on materials: ${short.map(([g, n]) => `${n - (st.inv[g] || 0)} more ${D.itemName(g)}`).join(', ')}. (Finch's General Store; or chop logs at the creek, and saw them into boards at home or a sawmill)`)); return; }
   for (const [g, n] of Object.entries(B.mat)) { st.inv[g] -= n; if (!st.inv[g]) delete st.inv[g]; }
   l.site = { bp: k, prog: 0, need: B.work, started: now() };
   out(p, C('G', `You stake out a ${B.n.toLowerCase()} and pile your materials on lot ${l.n}.`));
@@ -664,9 +664,9 @@ function npcLine(p, id) {
         'Every lot you buy funds this town. Every building you put up brings us closer to a real main street again.',
         'This old building needs more love than I can give it. Handy? Type repairs. I pay, and you\'ll learn to build.']);
     case 'mabel':
-      if (FN.left('lumber') < 30) return `I'm nearly out of lumber. Everybody in town is building! It's ${money(FN.price('lumber'))} a board now, or chop logs at the creek and saw your own boards.`;
+      if (FN.left('lumber') < 30) return `I'm nearly out of boards. Everybody in town is building! It's ${money(FN.price('lumber'))} a board now, or chop logs at the creek and saw your own boards.`;
       if ((G.world.npcShare && G.world.npcShare.store || 1) < .6) return 'Business is slow, dear. All these new shops in town. I don\'t have as much work for you as I used to.';
-      return pick([`Lumber's ${money(FN.price('lumber'))} a board and logs ${money(FN.price('logs'))}. I buy boards for ${money(FN.buyback('lumber', D.GOODS.lumber.sell))} and logs for ${money(FN.buyback('logs', D.GOODS.logs.sell))}. Type shop.`, 'Work boots, forty-five dollars. Sal won\'t let you in the garage without them.', 'Odd jobs, if you want them. Type oddjobs. I pay in cash and opinions.']);
+      return pick([`Boards are ${money(FN.price('lumber'))} each and logs ${money(FN.price('logs'))}. I buy boards for ${money(FN.buyback('lumber', D.GOODS.lumber.sell))} and logs for ${money(FN.buyback('logs', D.GOODS.logs.sell))}. Type shop.`, 'Work boots, forty-five dollars. Sal won\'t let you in the garage without them.', 'Odd jobs, if you want them. Type oddjobs. I pay in cash and opinions.']);
     case 'doris': {
       const BK = require('./bank'), a = BK.acct(st), b = BK.bank();
       if (a.owed > 1) return `Hon, you're ${money(a.owed)} behind on your loan. The bank gets nervous at three days. Pay something down: repay and an amount.`;
@@ -736,7 +736,7 @@ function cmdInventory(p) {
   const st = p.st, inv = Object.entries(st.inv);
   out(p, C('C', 'Your backpack'));
   out(p, `  Cash   ${$$(st.cash)}`);
-  out(p, `  Goods  ${inv.length ? inv.map(([k, n]) => `${n} ${k}`).join(', ') : C('d', 'nothing but a toothbrush and a paperback with no cover')}`);
+  out(p, `  Goods  ${inv.length ? inv.map(([k, n]) => `${n} ${D.itemName(k)}`).join(', ') : C('d', 'nothing but a toothbrush and a paperback with no cover')}`);
   describeOutfit(p);
 }
 

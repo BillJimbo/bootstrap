@@ -8,5 +8,4 @@ Ideas and gaps noted while building, newest first. Cross them off (or delete the
 ## Set aside for later
 - [ ] **Password recovery:** an optional email at signup and a "forgot password" link, so players don't need an admin to reset it.
 - [ ] **Touch controls for 3D on phones:** an on-screen joystick or tap-to-walk, so you can walk around without a keyboard. (Dragging to look, tapping things and the Actions menu already work.)
-- [ ] **Say "boards" instead of "lumber"** everywhere players see it, keeping `lumber` as the internal item name so saves don't change.
 - [ ] **The whole game playable from 3D.** Cover the commands that still need typing in the 3D view, toward the goal of never needing the text box.

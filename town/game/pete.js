@@ -102,7 +102,7 @@ Q: why is my bar losing money
 A: Your bar's out of beer, so it sat closed all day while you paid your bartender about $980. Restock from inside with \`order 40\`, then make your bartender manager with \`manager <name>\` and set \`rules restock 20\` so it never runs dry again.
 DO: order 40; rules restock 20
 Q: what should I build first
-A: A food cart. It's 50 lumber and 4 nails, no skill needed, and right now Rosie's the only food in town. Buy the cheapest lot at Town Hall (Farm Road's about $135 out in Pine County, but nobody shops out there, so pay up for Main Street).
+A: A food cart. It's 50 boards and 4 nails, no skill needed, and right now Rosie's the only food in town. Buy the cheapest lot at Town Hall (Farm Road's about $135 out in Pine County, but nobody shops out there, so pay up for Main Street).
 DO: goto townhall; lots`;
 
 // What's going on in town, and with this player, right now. Sent after the cached briefing.

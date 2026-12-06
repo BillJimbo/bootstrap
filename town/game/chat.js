@@ -27,7 +27,7 @@ function business(p, id) {
     const fn = FN(), low = Object.keys(fn.FULL).filter(k => fn.left(k) < fn.FULL[k] * .25);
     lines.push(low.length ? `I'm nearly out of ${names(low)} today. Prices go up when the shelf gets bare; the truck comes at midnight.` : 'Shelves are full. Prices are as low as they get.');
     const lb = fn.buyback('lumber', D.GOODS.lumber.sell);
-    lines.push(lb > D.GOODS.lumber.sell ? `I'm short on lumber, so I'm paying ${money(lb)} a board right now. Bring me some.` : lb < D.GOODS.lumber.sell ? `I'm swimming in lumber. I can only pay ${money(lb)} a board until it sells.` : `I pay ${money(lb)} a board for lumber, same as always.`);
+    lines.push(lb > D.GOODS.lumber.sell ? `I'm short on boards, so I'm paying ${money(lb)} a board right now. Bring me some.` : lb < D.GOODS.lumber.sell ? `I'm swimming in boards. I can only pay ${money(lb)} a board until it sells.` : `I pay ${money(lb)} a board for lumber, same as always.`);
     const rivals = buildings().filter(l => bp(l).cat === 'goods' && H().staffWeight(l) > 0).map(l => l.building.name);
     lines.push(rivals.length ? `${names(rivals)} ${rivals.length > 1 ? 'are' : 'is'} taking my customers${share('store') < .6 ? ', and I don\'t have much work for odd jobs anymore' : ''}.` : 'Nobody else sells goods in town. That won\'t last.');
     const makers = buildings().filter(l => bp(l).cat === 'producer');
@@ -78,7 +78,7 @@ function economy() {
 // ---------- Old Pete ----------
 const TIPS = [
   'Every boss has a favorite pitch. Sal likes skill, Rosie likes a good record, Mabel likes friends, and the mayor likes nerve.',
-  'Mabel pays more for lumber when her shelf is low. Saw boards when the town is building: two a log by hand, three on a sawmill\'s bandsaw.',
+  'Mabel pays more for boards when her shelf is low. Saw boards when the town is building: two a log by hand, three on a sawmill\'s bandsaw.',
   'Folks who drive out of town for work will quit the commute if you pay them more than they make out there.',
   'Rosie\'s tips go up with every family that moves to town. Grow the town, get a raise.',
   'Repairs at Town Hall teach you building twice as fast as anything else.',
@@ -127,7 +127,7 @@ function next(p) {
   if (biz.length && !st.mgr) return 'Hire a manager. Set some rules and let them handle the applications and the ordering.';
   if (!biz.length) return 'Homes are good money, but a business works for you all night. A food cart is cheap to start.';
   if (lots.length < 2 && st.cash >= price) return `You can afford another lot (${money(price)}). Land only gets more expensive.`;
-  if (!buildings().some(l => bp(l).cat === 'industry') && (G.world.level || 0) >= 1) return 'Nobody\'s built a sawmill on Mill Road yet. Whoever does sells lumber to the whole country.';
+  if (!buildings().some(l => bp(l).cat === 'industry') && (G.world.level || 0) >= 1) return 'Nobody\'s built a sawmill on Mill Road yet. Whoever does sells boards to the whole country.';
   return pick(['You\'re doing fine, kid. Make friends, hire good people, and build what the town is missing.', 'Ask the mayor how the economy\'s doing. Whatever the town needs, build that.', tip()]);
 }
 

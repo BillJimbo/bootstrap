@@ -8,7 +8,7 @@ function relTier(st, id) { const f = st.rel[id] ? st.rel[id].f : 0; return f >= 
 function relTag(st, id) { const t = relTier(st, id); return t ? C('d', ` (${D.REL_LABEL[t]})`) : ''; }
 // What being friends (45+) or close friends (75+) with each NPC gets you.
 const PERKS = {
-  mabel:  ['10% off everything at Finch\'s', 'Mabel buys your lumber for $4 a board instead of $3'],
+  mabel:  ['10% off everything at Finch\'s', 'Mabel buys your boards for $4 each instead of $3'],
   dale:   ['motel rooms $8 a day, showers $2', 'motel rooms $6 a day, showers free'],
   rosie:  ['10% more pay at Rosie\'s (she slips you extra tips)', 'Rosie tells you about every newcomer: who they are and what they need'],
   sal:    ['Sal shows you tricks: 25% more mechanics XP', 'Sal lends you his tools: you build 10% faster'],

@@ -58,18 +58,18 @@ function room(p) {
       if (!g.p || (g.at || 'store') !== r || g.task) continue;
       const left = atStore ? FN.left(k) : Infinity, price = atStore ? FN.price(k) * m : g.p;
       const sec = g.sup ? 'business supplies' : g.gift ? 'gifts' : 'building supplies';
-      items.push({ name: k, sec, price, note: left < 1 ? 'sold out' : left !== Infinity ? `${left} left` : `per ${g.unit}`, have: st.inv[k] || 0,
+      items.push({ name: D.itemName(k), sec, price, note: left < 1 ? 'sold out' : left !== Infinity ? `${left} left` : `per ${g.unit}`, have: st.inv[k] || 0,
         acts: left < 1 ? [['Look', `look ${k}`]] : [[`Buy 1 (${money(price)})`, `buy 1 ${k}`], ['Buy 10', `buy 10 ${k}`], ['Buy some…', `buy {} ${k}`, `How many ${k}?`], ['Look', `look ${k}`]] });
     }
     if (atStore) for (const [k, c] of Object.entries(D.CLOTHES)) if (c.p) items.push({ name: k, sec: 'clothes', price: c.p * m, note: c.slot, have: st.wardrobe.includes(k) ? 1 : 0, acts: st.wardrobe.includes(k) ? [['Wear', `wear ${k}`], ['Look', `look ${k}`]] : [[`Buy (${money(c.p * m)})`, `buy ${k}`], ['Look', `look ${k}`]] });
     if (r === 'sals') items.push({ name: 'used pickup', sec: 'vehicles', price: 2500, note: st.pickup ? `yours · gas ${(st.gas || 0).toFixed(1)}/${P.TANK} gal` : '5s a block, Hwy 9 in 20s', have: st.pickup ? 1 : 0, model: 'pickup', acts: st.pickup ? [[`Fill up the tank ($${P.GAS_PRICE.toFixed(2)}/gal)`, 'fill up'], ['Check the gauge', 'gauge']] : [['Buy the pickup ($2,500)', 'buy pickup']] });
     if (r === 'sals' && st.pickup) acts.push(['Fill up the tank', 'fill up']);
-    if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell lumber…', 'sell {} lumber', `Sell how many boards? (you have ${st.inv.lumber})`]);
+    if (atStore && (st.inv.lumber || 0) > 0) acts.push(['Sell boards…', 'sell {} boards', `Sell how many boards? (you have ${st.inv.lumber})`]);
     if (atStore && (st.inv.logs || 0) > 0) acts.push(['Sell logs…', 'sell {} logs', `Sell how many logs? (you have ${st.inv.logs})`]);
   }
   const S = require('./supply');
   if (S.isSeller(l)) { // a logging camp, sawmill or producer: its pile, at the wholesale price
-    const b = l.building, mk = D.BLUEPRINTS[b.bp].makes, nm = mk === 'lumber' ? 'boards' : mk, ready = Math.floor(b.out || 0), each = b.sell || D.BLUEPRINTS[b.bp].price;
+    const b = l.building, mk = D.BLUEPRINTS[b.bp].makes, nm = D.itemName(mk), ready = Math.floor(b.out || 0), each = b.sell || D.BLUEPRINTS[b.bp].price;
     const carry = Math.floor(st.inv[mk] || 0);
     if (b.owner === p.name) { items.push({ name: nm, sec: 'your stock', price: each, note: `${ready} ready`, acts: [...(carry ? [[`Put your ${carry} ${nm} on the pile`, `deposit ${mk}`], ['Put some on the pile…', `deposit {} ${mk}`, `How many ${nm}? (you have ${carry})`]] : []), ['Take some…', 'take {}', `Take how many ${nm}? (${ready} ready)`], ['Take all', 'take'], ['Set the wholesale price…', 'wholesale {}', `Price per ${S.SUPPLY[mk].unit}?`]] }); }
     else items.push({ name: nm, sec: 'for sale', price: each, note: ready ? `${ready} ready` : 'none ready', acts: ready ? [[`Buy 1 (${money(each)})`, `buy 1 ${nm}`], ['Buy 10', `buy 10 ${nm}`], ['Buy some…', `buy {} ${nm}`, `How many ${nm}? (${ready} ready, ${money(each)} each)`]] : [['Look', 'look']] });
@@ -91,7 +91,7 @@ function room(p) {
     else if (l.owner === p.name && !l.site) {
       A('Blueprints', 'blueprints');
       const lv = G.world.level || 0;
-      for (const [k, B] of Object.entries(D.BLUEPRINTS)) if ((B.lvl || 0) <= lv && (!B.zone || B.zone.includes(l.street))) items.push({ name: B.n, sec: 'blueprints', price: 0, note: Object.entries(B.mat).map(([g, n]) => `${n} ${g}`).join(', '), model: k, acts: [[`Build a ${B.n.toLowerCase()} here`, `build ${k}`], ['All blueprints', 'blueprints']] });
+      for (const [k, B] of Object.entries(D.BLUEPRINTS)) if ((B.lvl || 0) <= lv && (!B.zone || B.zone.includes(l.street))) items.push({ name: B.n, sec: 'blueprints', price: 0, note: Object.entries(B.mat).map(([g, n]) => `${n} ${D.itemName(g)}`).join(', '), model: k, acts: [[`Build a ${B.n.toLowerCase()} here`, `build ${k}`], ['All blueprints', 'blueprints']] });
     }
     if (l.site) { A('Contractors', 'contractors'); if (l.owner === p.name) A('Let a friend help…', 'allow {}', 'Which player?'); }
   }

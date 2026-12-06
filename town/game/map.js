@@ -104,8 +104,8 @@ const PLACES = {
     d: 'Chrome stools, red booths patched with tape, and the smell of bacon soaked into the walls. A sign in the window: DISHWASHER WANTED. MUST BE CLEAN.',
     things: { sign: 'DISHWASHER WANTED. MUST BE CLEAN. Underlined twice.', booths: 'Somebody carved R + S into one of the tables a long time ago.' } },
   store: { addr: 125, n: "Finch's General Store", street: 'mainw', short: 'finchs general store',
-    d: 'Shelves of everything: canned beans, fishing line, work boots, and lumber stacked out back. Mabel Finch has run it for forty years and remembers every debt.',
-    things: { lumber: 'Pine boards, stacked and stickered out back, and a pile of logs beside them.', shelves: 'Beans, bullets, bait and birthday cards, in no particular order.' } },
+    d: 'Shelves of everything: canned beans, fishing line, work boots, and boards stacked out back. Mabel Finch has run it for forty years and remembers every debt.',
+    things: { boards: 'Pine boards, stacked and stickered out back, and a pile of logs beside them.', shelves: 'Beans, bullets, bait and birthday cards, in no particular order.' } },
   bank: { addr: 210, n: 'Bootstrap Savings & Loan', street: 'maine', short: 'bank savings loan',
     d: 'Marble floors, a brass teller cage and a vault door that has been painted shut since 1974. A sign on the counter: SAVINGS, LOANS, MORTGAGES.',
     things: { vault: 'The vault door says HALVORSEN SAFE CO. 1923. The teller says it opens. The teller is lying.', sign: 'SAVINGS 1% A DAY (SOME LIMITS APPLY). LOANS 1% A DAY. ASK ABOUT MORTGAGES.' } },
@@ -114,7 +114,7 @@ const PLACES = {
     things: { map: 'The plat map shows every lot in town, who owns it and what\'s on it. (lots)', plaque: 'BOOTSTRAP, FOUNDED 1911. "WE PULL OUR OWN WEIGHT."' } },
   creek: { addr: 110, n: 'Willow Creek', street: 'creekrd', short: 'willow creek', outdoor: true,
     d: 'Cold, clear water runs over smooth stones. Fallen pines lie everywhere, and the fishing is honest. People camp here for free.',
-    things: { water: 'Cold enough to make you gasp. Not exactly a shower.', pines: 'Plenty of deadfall. Chop it into logs, saw the logs into boards, and you\'ll never pay for lumber again.' } },
+    things: { water: 'Cold enough to make you gasp. Not exactly a shower.', pines: 'Plenty of deadfall. Chop it into logs, saw the logs into boards, and you\'ll never pay for boards again.' } },
 };
 
 // Lots start empty; the world keeps who owns them and what's on them.

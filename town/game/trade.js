@@ -17,7 +17,7 @@ function playerHere(p, w) { const t = norm(w); if (!t) return null; return onlin
 function parseGoods(text) {
   const words = norm(text).split(' ').filter(Boolean);
   let n = 1; if (/^\d+$/.test(words[0] || '')) n = Math.max(1, parseInt(words.shift(), 10)); else if (words[0] === 'all') { words.shift(); n = Infinity; }
-  const w = words.join(' ');
+  const w = D.itemKey(words.join(' '));
   const item = /^(beers?|six ?packs?|sixpacks?)$/.test(w) ? 'six-pack' : Object.keys(D.GOODS).find(k => k === w || norm(k) === w || norm(k) === w.replace(/s$/, '')) || Object.keys(D.GOODS).find(k => w && norm(k).startsWith(w));
   return { n, item };
 }
@@ -31,7 +31,7 @@ function give(p, args) {
   if (!item) { if (/^\$?\d/.test(m[1].trim())) return false; out(p, `Give ${esc(t.display)} what? ${C('d', '(give <n> <item> to <player>; for cash, send <player> <amount>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return true; }
   if (!tradable(item)) { out(p, `That ${item} isn't yours to give away.`); return true; }
   const have = Math.floor(p.st.inv[item] || 0), n = Math.min(have, want);
-  if (n < 1) { out(p, `You don't have any ${item}.`); return true; }
+  if (n < 1) { out(p, `You don't have any ${D.itemName(item)}.`); return true; }
   p.st.inv[item] -= n; if (!p.st.inv[item]) delete p.st.inv[item];
   t.st.inv[item] = (t.st.inv[item] || 0) + n; p.dirty = t.dirty = true;
   out(p, `You hand ${esc(t.display)} ${qty(n, item)}.`);

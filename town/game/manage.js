@@ -53,7 +53,7 @@ function cmdUpgrade(p) {
   if (b.reno) { const c = b.reno.contract, y = c && G.world.lots[c.yard]; out(p, `The upgrade at ${esc(b.name)} is ${Math.floor(b.reno.prog / b.reno.need * 100)}% done.${y && y.building ? ` ${esc(y.building.name)} is on it.` : ''} ${C('d', '(build to work on it; contract <yard> hires a crew)'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
   if (b.up >= 2) { out(p, `${esc(b.name)} can't get any bigger.`); return; }
   const cash = 250 * (b.up + 1), lumber = 30 * (b.up + 1);
-  if (p.st.cash < cash || (p.st.inv.lumber || 0) < lumber) { out(p, C('y', `Adding room for one more worker takes ${money(cash)} and ${lumber} lumber. You have ${money(p.st.cash)} and ${p.st.inv.lumber || 0} lumber.`)); return; }
+  if (p.st.cash < cash || (p.st.inv.lumber || 0) < lumber) { out(p, C('y', `Adding room for one more worker takes ${money(cash)} and ${lumber} boards. You have ${money(p.st.cash)} and ${p.st.inv.lumber || 0} boards.`)); return; }
   p.st.cash -= cash; p.st.inv.lumber -= lumber; if (!p.st.inv.lumber) delete p.st.inv.lumber;
   b.reno = { prog: 0, need: UP_WORK * (b.up + 1), since: now() }; p.dirty = true;
   out(p, `You buy the materials to knock out a wall and add another station. ${$$(cash)} ${C('d', `It takes ${b.reno.need} units of construction work: build here to do it yourself, or hire a crew with contract <yard> (contractors lists them). ${esc(b.name)} stays open meanwhile.`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`);

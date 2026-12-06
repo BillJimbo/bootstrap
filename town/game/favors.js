@@ -42,7 +42,7 @@ const TASTES = {
 //   deliver: carry { thing } to { to } (an NPC id, or 'resident' for a townsperson)
 //   stay:    help out for { secs } where they are
 const FAVORS = {
-  sal: [{ item: 'lumber', n: 5, ask: 'Fence out back blew down again. Bring me 5 boards of lumber?' },
+  sal: [{ item: 'lumber', n: 5, ask: 'Fence out back blew down again. Bring me 5 boards?' },
     { item: 'trout', n: 1, ask: 'There\'s a stray cat that lives under the lift. She likes trout. Don\'t tell anybody.' },
     { task: 'stay', secs: 1200, ing: 'minding the pumps while Sal tows a truck', ask: 'Logging truck\'s in the ditch on Route 9. Mind the pumps for twenty minutes while I tow it?' }],
   rosie: [{ item: 'trout', n: 2, ask: 'I\'m two trout short for the soup special. Catch me a couple?' },
@@ -50,10 +50,10 @@ const FAVORS = {
     { task: 'deliver', thing: 'lunch', to: 'pete', ask: 'Pete won\'t come in for lunch, stubborn old goat. Take him this sack on Main Street?' },
     { task: 'stay', secs: 1800, clean: true, ing: 'covering the breakfast rush', ask: 'My cook called in sick and the rush is coming. Cover the counter for half an hour?' }],
   pete: [{ item: 'crossword', n: 1, ask: 'I finished my crossword book. Mabel sells them. My knees don\'t walk that far today.' },
-    { item: 'lumber', n: 3, ask: 'This bench needs a new slat or three. Bring me some lumber and I\'ll show you a trick.' },
+    { item: 'lumber', n: 3, ask: 'This bench needs a new slat or three. Bring me some boards and I\'ll show you a trick.' },
     { task: 'stay', secs: 600, ing: 'listening to Pete\'s story about the cannery fire', ask: 'Sit a spell? I\'ll tell you about the night the cannery burned.' }],
   hattie: [{ item: 'glass', n: 1, ask: 'Somebody\'s baseball went through the records room window. One pane of glass, please!' },
-    { item: 'lumber', n: 10, ask: 'We\'re building a stage for the Founders\' Day picnic. Could you bring ten boards of lumber?' },
+    { item: 'lumber', n: 10, ask: 'We\'re building a stage for the Founders\' Day picnic. Could you bring ten boards?' },
     { task: 'deliver', thing: 'letter', to: 'dale', ask: 'Run this letter over to Dale at the motel? It\'s about his business license. Don\'t read it.' }],
   mabel: [{ item: 'lumber', n: 8, ask: 'The mill\'s delivery is late again. Saw me eight boards and I\'ll pay above the usual.' },
     { item: 'wildflowers', n: 1, ask: 'Would you pick some wildflowers for my husband\'s grave behind the church? The creek has the nicest ones.' },
@@ -70,7 +70,7 @@ const reward = f => f.task === 'stay' ? Math.round(f.secs / 60 * .6 + 5) : f.tas
 const qty = (n, item) => D.qtyOf(n, item); void plural;
 const say = (p, id, text) => out(p, `${C('w', D.NPCS[id].n)} says, "${esc(text)}"`);
 const thanks = () => pick(['You came through. I won\'t forget it.', 'Well, look at that. Thank you.', 'You\'re a lifesaver.']);
-const findItem = w => { if (/^(beers?|six ?packs?|sixpacks?)$/.test(w)) return 'six-pack'; const K = Object.keys(D.GOODS); return K.find(k => k === w || norm(k) === w || k === w.replace(/s$/, '') || norm(k) === w.replace(/s$/, '')) || (w && (K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)))) || null; };
+const findItem = w => { w = D.itemKey(w); if (/^(beers?|six ?packs?|sixpacks?)$/.test(w)) return 'six-pack'; const K = Object.keys(D.GOODS); return K.find(k => k === w || norm(k) === w || k === w.replace(/s$/, '') || norm(k) === w.replace(/s$/, '')) || (w && (K.find(k => k.startsWith(w)) || K.find(k => k.includes(w)))) || null; };
 
 // Today's favor for this person: the one you agreed to, or a fresh pick (changes each day).
 function todaysFavor(st, id) {
@@ -209,7 +209,7 @@ function cmdGive(p, args) {
     complete(p, id, fav);
     return true;
   }
-  if (have < 1) { out(p, `You don't have any ${item}.`); return true; }
+  if (have < 1) { out(p, `You don't have any ${D.itemName(item)}.`); return true; }
   if (D.GOODS[item].task) { out(p, `That ${item} isn't yours to give away.`); return true; }
   if (!D.GOODS[item].gift) {
     out(p, `${n.n} looks at the ${item}, then at you. "What am I supposed to do with that?" ${C('d', '(try something they\'d like: ask "What do you like?")')}`);

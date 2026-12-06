@@ -71,7 +71,7 @@ const WORK_LINES = {
     'You fill kegs, hammer the bungs in and roll them to the door.', 'You toss hops into the boil. The steam makes your eyes water.',
     'You taste a batch for quality control. Purely professional.', 'You hose down the floor and coil the hoses neatly.'],
   yard: ['You frame a wall flat on the ground, then help tip it up.', 'You cut a stack of studs to length on the chop saw.',
-    'You load the flatbed with lumber and strap it down tight.', 'You sharpen saws and oil the tools before the next job.',
+    'You load the flatbed with boards and strap it down tight.', 'You sharpen saws and oil the tools before the next job.',
     'You square up a set of forms for a foundation.', 'You nail sheathing on a practice wall until your arm aches.',
     'You sort the scrap pile into kindling and pieces worth keeping.', 'You count nails, shingles and glass and write up what to order.'],
   cannery: ['You gut trout on the line, quick and clean.', 'You pack fillets into tins and pass them down the line.',
@@ -177,7 +177,7 @@ const BLUEPRINTS = {
     d: 'A dark wood bar, a jukebox, a dartboard and a neon sign that buzzes.' },
   // A building crew for hire: its staff build on other players' sites (contract.js). No customers.
   yard: { n: 'Contractor\'s Yard', kind: 'business', cat: 'contract', slots: 4, weight: 1, mat: { lumber: 200, nails: 16 }, work: 120, req: { construction: 4 },
-    d: 'A fenced yard of stacked lumber, sawhorses, a beat-up pickup and a sign: FREE ESTIMATES.' },
+    d: 'A fenced yard of stacked boards, sawhorses, a beat-up pickup and a sign: FREE ESTIMATES.' },
   // Producers (supply.js): staff make a business supply from an input (supply), and other owners buy it with order.
   farm: { n: 'Farm', kind: 'business', cat: 'producer', makes: 'groceries', rate: 4, price: 10, slots: 4, weight: 1, mat: { lumber: 120, nails: 8 }, work: 80, req: { construction: 2 },
     d: 'Rows of vegetables, a chicken coop, a few pigs and a red barn with a sagging roof.' },
@@ -260,13 +260,17 @@ const TOWN_LEVELS = [[0, 'Hamlet'], [20, 'Village'], [75, 'Town'], [300, 'City']
 
 // "3 boxes of nails", "1 book of crosswords", "2 pies": how many of an item, in words.
 const SELF = new Set(['pie', 'berry pie', 'six-pack', 'trout', 'smoked trout', 'arrowhead', 'old lure', 'cannery bottle', 'carved bird', 'letter', 'package', 'lunch']);
+// Boards are called lumber inside the game (saves, blueprints, code); players only ever see "boards".
+const itemName = k => k === 'lumber' ? 'boards' : k;
+const itemKey = w => /^(boards?|planks?|lumber)$/.test(String(w || '').trim()) ? 'lumber' : w; // what a player typed -> the item
 function qtyOf(n, k) {
   const U = require('./util'), g = GOODS[k]; n = Math.floor(n);
-  if (!g) return `${n} ${k}`;
+  if (!g) return `${n} ${itemName(k)}`;
   if (k === 'logs') return U.plural(n, 'log');
+  if (k === 'lumber') return U.plural(n, 'board');
   if (SELF.has(k)) return n === 1 ? `1 ${k}` : `${n} ${/trout$/.test(k) ? k : U.plWord(k)}`;
   return `${U.plural(n, g.unit)} of ${g.of || k}`;
 }
-module.exports = { qtyOf, LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
+module.exports = { qtyOf, itemName, itemKey, LOTS_PER_DAY, NPC_PAY, NPC_SKILL, NPC_HOURS, NPC_HOURS_TOTAL, FIRST, LAST, TRAITS, TRAIT_PAIRS, OUTSIDE_JOBS, SPEND, COGS, NPC_SELLERS, MIN_WAGE, APP_EXPIRE, HOMELESS_LEAVE,
   SKILLS, SKILL_INFO, xpNeed, JOBS, WORK_LINES, WORK_KIND, JOB_ALIAS, GOODS, CLOTHES, STARTER_CLOTHES, BLUEPRINTS, NPCS, REL_AT, REL_LABEL, RANK_SHIFTS, RANK_SKILL, RANK_FRIEND, RANK_MULT, CAREER_ROOMS, CAREER_BOSS, TOWN_LEVELS,
   LOT_BASE, LOT_GROWTH, LOT_TAX_DAY, MOTEL_DAY, SHOWER, CLEAN_FOR, WALK, OFFLINE_CAP, TALK_COOLDOWN, START_CASH };
