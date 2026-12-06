@@ -26,7 +26,9 @@ function findStaff(p, w) {
 function cmdPrice(p, args) {
   const l = needBiz(p); if (!l) return;
   const b = l.building, w = norm(args), bp = H.bpOf(l);
-  if (bp.cat === 'industry') { out(p, 'Industry sells to buyers out of state at market price. There\'s nothing to set.'); return; }
+  if (bp.cat === 'industry') { out(p, `Industry sells to buyers out of state at market price. There's nothing to set.${bp.makes ? C('d', ' (wholesale <price> sets what your yard charges town buyers)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')) : ''}`); return; }
+  if (bp.cat === 'producer') { out(p, `${esc(b.name)} doesn't have customers walking in: it sells ${bp.makes} wholesale. ${C('d', 'wholesale <price> sets what it charges.'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
+  if (bp.cat === 'contract') { out(p, `A contractor's yard charges by the job. ${C('d', 'rate <$> sets what you charge per unit of work.'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
   if (!H.PRICE[w]) { out(p, `${esc(b.name)} charges ${C('w', b.price)} prices. ${C('d', 'price low: more customers, less per sale, reputation grows. price high: fewer customers, more per sale, reputation slips.')}`); return; }
   b.price = w; p.dirty = true;
   out(p, `You rewrite the prices at ${esc(b.name)}: ${C('w', w)}. ${C('d', w === 'low' ? '35% more customers, 20% less per sale.' : w === 'high' ? '30% fewer customers, 30% more per sale.' : 'Back to normal.')}`);
@@ -36,6 +38,7 @@ function cmdAdvertise(p) {
   const l = needBiz(p); if (!l) return;
   const b = l.building, cost = 40 * (1 + (G.world.level || 0));
   if (H.bpOf(l).cat === 'industry') { out(p, 'Your buyers are out of state. Ads in the county paper won\'t help.'); return; }
+  if (['producer', 'contract'].includes(H.bpOf(l).cat)) { out(p, `Your buyers are other owners, not shoppers. Ads in the county paper won't help. (${H.bpOf(l).cat === 'contract' ? 'contractors' : 'suppliers'} lists you for them)`); return; }
   if (b.adUntil > now()) { out(p, `Your ad is already running for ${require('./util').fmtT(b.adUntil - now())}.`); return; }
   if (p.st.cash < cost) { out(p, C('y', `An ad costs ${money(cost)}. You have ${money(p.st.cash)}.`)); return; }
   p.st.cash -= cost; b.adUntil = now() + 86400; p.dirty = true;

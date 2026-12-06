@@ -98,7 +98,7 @@ function room(p) {
   if (l && l.building && l.building.owner === p.name) {
     const B = D.BLUEPRINTS[l.building.bp];
     if (B.kind === 'home') { A('Rent out a room…', 'list room {}', 'Rent per day?'); A('Tenants', 'tenants'); A('Applications', 'apps'); A('Invite a player…', 'invite {}', 'Which player?'); if (st.home !== l.id) A('Move in', 'movein'); }
-    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { if ((st.inv[B.supply] || 0) >= 1) A(`Haul your ${Math.floor(st.inv[B.supply])} ${B.supply} into the stockroom`, `deposit ${B.supply}`); A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); A('Upgrade', 'upgrade'); }
+    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { if ((st.inv[B.supply] || 0) >= 1) A(`Haul your ${Math.floor(st.inv[B.supply])} ${B.supply} into the stockroom`, `deposit ${B.supply}`); A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } if (!['producer', 'industry', 'contract'].includes(B.cat)) { A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); } A('Upgrade', 'upgrade'); }
     A('Rename…', 'rename {}', 'New name?');
   }
   if (street) { const roads = require('./roads'); if (roads.lookLine && roads.lookLine(r)) A('Roads', 'roads'); }

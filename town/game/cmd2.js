@@ -230,14 +230,14 @@ function cmdBiz(p) {
   out(p, C('C', 'Your businesses'));
   for (const l of biz) {
     const b = l.building, bp = H.bpOf(l), d = b.day, y = b.yday;
-    out(p, `  ${C('w', esc(b.name).padEnd(24))} ${C('d', bp.cat.padEnd(8))} staff ${b.staff.length + H.playerStaff(l).length}/${H.slots(l)}   ${bp.cat === 'industry' ? C('d', 'exports'.padEnd(18)) : C('d', `${b.price.padEnd(6)} rep ${String(Math.round(b.rep)).padEnd(3)}${b.adUntil > now() ? ' ad' : '   '}  `)}   ${H.staffWeight(l) > 0 ? C('G', 'open') : C('y', 'closed')}   today ${money(d.rev - d.cogs - d.wages)} profit${y ? C('d', `   yesterday ${money(y.rev - y.cogs - y.wages)}`) : ''}`);
+    out(p, `  ${C('w', esc(b.name).padEnd(24))} ${C('d', bp.cat.padEnd(8))} staff ${b.staff.length + H.playerStaff(l).length}/${H.slots(l)}   ${bp.cat === 'industry' ? C('d', 'exports'.padEnd(18)) : bp.cat === 'producer' ? C('d', `wholesale ${money(b.sell || bp.price)}`.padEnd(18)) : bp.cat === 'contract' ? C('d', 'builds for hire'.padEnd(18)) : C('d', `${b.price.padEnd(6)} rep ${String(Math.round(b.rep)).padEnd(3)}${b.adUntil > now() ? ' ad' : '   '}  `)}   ${H.staffWeight(l) > 0 ? C('G', 'open') : C('y', 'closed')}   today ${money(d.rev - d.cogs - d.wages)} profit${y ? C('d', `   yesterday ${money(y.rev - y.cogs - y.wages)}`) : ''}`);
   }
   const sp = G.world.spendYday || {};
   const ty = G.world.tourYday || {};
   if (Object.keys(sp).length) out(p, C('d', `  Yesterday the town spent ${money(sp.food || 0)} on food, ${money(sp.goods || 0)} on goods and ${money(sp.fun || 0)} on fun (tourists brought ${money((ty.food || 0) + (ty.goods || 0) + (ty.fun || 0))} of that), shared by every business that sells it (Rosie's and Finch's too).`));
   out(p, C('d', '  Sales come from townsfolk spending their wages, split by staff on duty, price, reputation and ads. Industry sells out of state instead.'));
   for (const l of biz.filter(l => H.bpOf(l).supply)) out(p, '  ' + require('./supply').stockLine(l));
-  out(p, C('d', '  Inside a business: price low|normal|high, advertise, upgrade, stock, order. Staff: promote, raise, offer, manager, rules.'));
+  out(p, C('d', '  Inside a business: price low|normal|high and advertise (shops, food and fun), wholesale (producers), upgrade, stock, order. Staff: promote, raise, offer, manager, rules.'));
 }
 
 // ---------- notices and private homes ----------

@@ -802,7 +802,7 @@ function cmdHelp(p, args) {
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
   L('stock / order <n>', 'your stockroom (unloads supplies you carry in), or order more'); L('suppliers', 'who in town makes supplies, and their prices');
-  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('price low|normal|high', 'what your business charges'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('price low|normal|high', 'what your shop, café, bar or theater charges (producers use wholesale)'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else'); L('match <name>', 'take their counteroffer');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');
