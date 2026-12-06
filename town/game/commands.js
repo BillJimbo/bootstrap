@@ -514,8 +514,8 @@ function cmdBlueprints(p) {
 function cmdBuild(p, args) {
   const st = p.st, l = M.lot(st.room), w = norm(args);
   if (!l) { const site = Object.values(G.world.lots).find(x => x.site && x.owner === p.name); out(p, site ? `Your construction site is at ${C('w', rn(site.id))} (goto lot ${site.n}).` : `You build on your own lot. Buy one at ${C('w', 'Town Hall')}.`); return; }
-  if (l.owner !== p.name) { if (l.site && require('./contract').canBuildOn(p, l)) return startJob(p, 'build'); out(p, 'This isn\'t your lot.' + (l.site ? ` (${esc(displayOf(l.owner))} can let you help: allow ${p.name}.)` : '')); return; }
-  if (l.building) { out(p, `${rn(l.id)} is already built.`); return; }
+  if (l.owner !== p.name) { if (require('./contract').job(l) && require('./contract').canBuildOn(p, l)) return startJob(p, 'build'); out(p, 'This isn\'t your lot.' + (l.site ? ` (${esc(displayOf(l.owner))} can let you help: allow ${p.name}.)` : '')); return; }
+  if (l.building) { if (l.building.reno) return startJob(p, 'build'); out(p, `${rn(l.id)} is already built.${D.BLUEPRINTS[l.building.bp].kind === 'business' ? C('d', ' (upgrade adds room for more staff)') : ''}`); return; }
   if (l.site) { if (w && D.BLUEPRINTS[w] && w !== l.site.bp) { out(p, `You're already building a ${D.BLUEPRINTS[l.site.bp].n.toLowerCase()} here.`); return; } return startJob(p, 'build'); }
   if (!w) return cmdBlueprints(p);
   const k = Object.keys(D.BLUEPRINTS).find(x => x === w || x.startsWith(w));
@@ -802,7 +802,7 @@ function cmdHelp(p, args) {
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
   L('stock / order <n>', 'your stockroom (unloads supplies you carry in), or order more'); L('suppliers', 'who in town makes supplies, and their prices');
-  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('price low|normal|high', 'what your shop, café, bar or theater charges (producers use wholesale)'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('price low|normal|high', 'what your shop, café, bar or theater charges (producers use wholesale)'); L('upgrade', 'room for one more worker: buy materials, then build it or hire a yard (contract <yard>)'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else'); L('match <name>', 'take their counteroffer');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');

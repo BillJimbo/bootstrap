@@ -27,6 +27,14 @@ function projectFrom(room) {
   for (const [d, k] of Object.entries(g)) { const r = roads()[k]; if (r && r.stage === 'building') return { k, d }; }
   return null;
 }
+// A contractor's crew working the town's new road (contract.js). check: only say whether there's a road to work.
+function crewWork(units, credit, check) {
+  const k = Object.keys(roads()).find(x => roads()[x].stage === 'building'); if (!k) return false;
+  if (check) return true;
+  const r = roads()[k]; r.prog = Math.min(r.need, r.prog + units); r.workers[credit] = (r.workers[credit] || 0) + units;
+  if (r.prog >= r.need) finishBuilding(k);
+  return true;
+}
 // One shift of road work. Called from the job loop.
 function work(p, units) {
   const pr = projectFrom(p.st.room); if (!pr) return null;
@@ -131,5 +139,5 @@ function lookLine(room) {
   return `Survey stakes run ${dir}: ${blockLabel(pr.k)} is planned, ${Math.floor(r.prog / r.need * 100)}% built. ${C('d', 'roadwork to volunteer; roads for the full list.')}`;
 }
 
-module.exports = { standHint, survey, projectFrom, work, step, open, cmdRoads, cmdPropose, cmdVote, lookLine, cleanName, NEED };
+module.exports = { crewWork, standHint, survey, projectFrom, work, step, open, cmdRoads, cmdPropose, cmdVote, lookLine, cleanName, NEED };
 void D;

@@ -44,16 +44,19 @@ function cmdAdvertise(p) {
   p.st.cash -= cost; b.adUntil = now() + 86400; p.dirty = true;
   out(p, `You buy a day of ads for ${esc(b.name)} in the county paper and on the radio. ${$$(cost)} ${C('d', '(50% more customers for 24 hours)')}`);
 }
-// upgrade: one more staff slot (twice at most)
+// upgrade: one more staff slot (twice at most). Pay for materials, then it takes construction work: build it
+// yourself (build, standing in it), let friends help, or hire a contractor (contract <yard>). The business stays open.
+const UP_WORK = 60;
 function cmdUpgrade(p) {
   const l = needBiz(p); if (!l) return;
   const b = l.building;
+  if (b.reno) { const c = b.reno.contract, y = c && G.world.lots[c.yard]; out(p, `The upgrade at ${esc(b.name)} is ${Math.floor(b.reno.prog / b.reno.need * 100)}% done.${y && y.building ? ` ${esc(y.building.name)} is on it.` : ''} ${C('d', '(build to work on it; contract <yard> hires a crew)'.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`); return; }
   if (b.up >= 2) { out(p, `${esc(b.name)} can't get any bigger.`); return; }
   const cash = 250 * (b.up + 1), lumber = 30 * (b.up + 1);
   if (p.st.cash < cash || (p.st.inv.lumber || 0) < lumber) { out(p, C('y', `Adding room for one more worker takes ${money(cash)} and ${lumber} lumber. You have ${money(p.st.cash)} and ${p.st.inv.lumber || 0} lumber.`)); return; }
   p.st.cash -= cash; p.st.inv.lumber -= lumber; if (!p.st.inv.lumber) delete p.st.inv.lumber;
-  b.up++; p.dirty = true;
-  out(p, `You knock out a wall and add another station. ${esc(b.name)} now has room for ${H.slots(l)} staff. ${$$(cash)}`);
+  b.reno = { prog: 0, need: UP_WORK * (b.up + 1), since: now() }; p.dirty = true;
+  out(p, `You buy the materials to knock out a wall and add another station. ${$$(cash)} ${C('d', `It takes ${b.reno.need} units of construction work: build here to do it yourself, or hire a crew with contract <yard> (contractors lists them). ${esc(b.name)} stays open meanwhile.`.replace(/</g, '&lt;').replace(/>/g, '&gt;'))}`);
 }
 // promote <name>: worker -> Senior -> Lead. They count for 15% more each, and expect 15% more pay.
 function cmdPromote(p, args) {

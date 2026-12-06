@@ -65,7 +65,7 @@ function jobRoom(p, a) {
   if (J.room !== 'SITE') return J.room;
   const K = require('./contract'), here = G.world.lots[p.st.room];
   if (here && K.canBuildOn(p, here)) return here.id; // your site, or one your yard is contracted on
-  const mine = Object.values(G.world.lots).find(l => l.site && l.owner === p.name);
+  const mine = Object.values(G.world.lots).find(l => (l.site || (l.building && l.building.reno)) && l.owner === p.name);
   if (mine) return mine.id;
   const job = K.contractedSiteFor(p);
   return job ? job.id : null;
@@ -136,7 +136,7 @@ function finishShift(p) {
   let msg = pick(J.lines);
   st.stats.shifts++;
   if (a === 'build') {
-    const l = G.world.lots[jobRoom(p, a)], site = l.site, B = D.BLUEPRINTS[site.bp];
+    const l = G.world.lots[jobRoom(p, a)], site = require('./contract').job(l), B = l.site ? D.BLUEPRINTS[site.bp] : { n: `Upgrade of ${l.building.name}` };
     const gloves = st.worn.extra && D.CLOTHES[st.worn.extra] && D.CLOTHES[st.worn.extra].build || 1;
     const tools = R.perk(st, 'sal', R.CLOSE) ? 1.1 : 1; // Sal's tools
     const units = (1 + .06 * (L - 1)) * gloves * tools, K = require('./contract');
