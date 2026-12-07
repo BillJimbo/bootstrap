@@ -165,6 +165,13 @@ function cmdRules(p, args) {
   out(p, `  Wage     ${C('w', r.wage ? `only people asking ${money(r.wage)}/hr or less` : 'any')}`);
   out(p, `  Restock  ${C('w', r.restock ? `phone in an order when a stockroom drops below ${r.restock}` : 'off')}   ${C('d', 'your manager orders by phone, paid from your cash')}`);
   if (!p.st.mgr || !p.st.mgr.res) out(p, C('d', '  (You don\'t have a townsperson as manager, so nobody follows these yet: manager <name>.)'));
+  const on = (k, v) => (r[k] || 'any') === v ? ' ✓' : '';
+  require('./threed').panel(p, 'rules', 'Your manager\'s rules', 'Anything that fails a rule is turned down.', [
+    ['Tenants'], ...set.tenants.map(v => [`Tenants: ${v}${on('tenants', v)}`, `rules tenants ${v}`]),
+    ['Staff'], ...set.staff.map(v => [`Staff: ${v}${on('staff', v)}`, `rules staff ${v}`]),
+    ['Limits'], [`Lowest skill: ${r.skill || 'any'}…`, 'rules skill {}', 'At least how much skill in something? (0 to 10, 0 = any)'],
+    [`Highest wage asked: ${r.wage ? money(r.wage) : 'any'}…`, 'rules wage {}', 'The most they can ask for per hour? (0 = any)'],
+    [`Restock below: ${r.restock || 'off'}…`, 'rules restock {}', 'Phone in an order when a stockroom drops below how many? (0 = off)']]);
 }
 
 module.exports = { cmdMatch, cmdPrice, cmdAdvertise, cmdUpgrade, cmdPromote, cmdRaise, cmdOffer, cmdManager, cmdRules };

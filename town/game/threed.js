@@ -38,7 +38,7 @@ function room(p) {
   // people
   const TELLER = [['My account', 'bank'], ['Deposit…', 'deposit {}', 'Deposit how much?'], ['Withdraw…', 'withdraw {}', 'Withdraw how much?'], ['Repay…', 'repay {}', 'Repay how much?']];
   for (const [id, n] of Object.entries(D.NPCS)) if (n.room === r) people.push({ name: n.n, who: 'npc', role: id === 'pete' ? 'bench' : 'counter', acts: [['Talk', `talk ${id}`], ...(id === 'doris' ? TELLER : []), ['Look', `look ${n.n.split(' ').pop().toLowerCase()}`], ...giftActs(st, id)] });
-  for (const x of X.residentsHere(r)) { const first = x.first.toLowerCase(); people.push({ name: `${x.first} ${x.last}`, who: 'folk', role: l && l.building && (l.building.staff || []).includes(x.id) ? 'counter' : 'guest', acts: [['Talk', `talk ${first}`], ...giftActs(st, first)] }); }
+  for (const x of X.residentsHere(r)) { const first = x.first.toLowerCase(); people.push({ name: `${x.first} ${x.last}`, who: 'folk', role: l && l.building && (l.building.staff || []).includes(x.id) ? 'counter' : 'guest', acts: [['Talk', `talk ${first}`], ...(l && l.building && (l.building.staff || []).includes(x.id) && l.building.owner !== p.name ? [['Tip…', `tip ${first} {}`, `Tip ${x.first} how much?`]] : []), ...giftActs(st, first)] }); }
   // other players aren't listed here: they come live in their own message (others), with where they're standing
   // things to look at
   const th = M.PLACES[r] && M.PLACES[r].things;
@@ -98,7 +98,7 @@ function room(p) {
   if (l && l.building && l.building.owner === p.name) {
     const B = D.BLUEPRINTS[l.building.bp];
     if (B.kind === 'home') { A('Rent out a room…', 'list room {}', 'Rent per day?'); A('Tenants', 'tenants'); A('Applications', 'apps'); A('Invite a player…', 'invite {}', 'Which player?'); if (st.home !== l.id) A('Move in', 'movein'); }
-    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { if ((st.inv[B.supply] || 0) >= 1) A(`Haul your ${Math.floor(st.inv[B.supply])} ${B.supply} into the stockroom`, `deposit ${B.supply}`); A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } if (!['producer', 'industry', 'contract'].includes(B.cat)) { A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); } A('Upgrade', 'upgrade'); }
+    else { A('How it\'s doing', 'biz'); A('Staff', 'staff'); A('Applications', 'apps'); A('Hire (post a job)…', 'post job {}', 'Wage per hour?'); A('Stop hiring', 'unpost'); if (B.supply) { if ((st.inv[B.supply] || 0) >= 1) A(`Haul your ${Math.floor(st.inv[B.supply])} ${B.supply} into the stockroom`, `deposit ${B.supply}`); A('Stockroom', 'stock'); A('Order supplies…', 'order {}', `How many ${B.supply}?`); A('Suppliers', 'suppliers'); } if (!['producer', 'industry', 'contract'].includes(B.cat)) { A('Price low', 'price low'); A('Price normal', 'price normal'); A('Price high', 'price high'); A('Advertise', 'advertise'); } A('Upgrade', 'upgrade'); A('Manager rules', 'rules'); if (B.cat === 'contract' || l.building.bp === 'yard') A('Set my rate…', 'rate {}', 'Charge how much per unit of work? ($1 to $50)'); }
     A('Rename…', 'rename {}', 'New name?');
   }
   if (street) { const roads = require('./roads'); if (roads.lookLine && roads.lookLine(r)) A('Roads', 'roads'); }

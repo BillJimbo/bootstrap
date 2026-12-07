@@ -865,7 +865,8 @@ function expand(verb) {
 }
 // After a command that changes what an open 3D panel shows (approve, fire, wear...), quietly rebuild the panel.
 const REFRESH = { apps: [/^(approve|accept|hire|reject|deny|decline)$/, 'apps'], staff: [/^(fire|raise|pay|wage|promote|manager|managers)$/, 'staff'], tenants: [/^(evict|unlist)$/, 'tenants'],
-  wardrobe: [/^(wear|don|remove|doff|unwear)$/, 'wardrobe'], menu: [/^(menu|buy|purchase|eat|drink)$/, 'menu'], board: [/^(apply|resign|quitjob)$/, 'board'] };
+  wardrobe: [/^(wear|don|remove|doff|unwear)$/, 'wardrobe'], menu: [/^(menu|buy|purchase|eat|drink)$/, 'menu'], board: [/^(apply|resign|quitjob)$/, 'board'],
+  roads: [/^(propose|vote)$/, 'roads'], contractors: [/^contract$/, 'contractors'], suppliers: [/^(order|phone)$/, 'suppliers'] };
 function run(p, line) {
   run1(p, line);
   const k = p.threed && p.srvPanel, rf = k && REFRESH[k], v = expand(String(line).trim().split(/\s+/)[0].toLowerCase());

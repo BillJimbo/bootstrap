@@ -148,6 +148,9 @@ function cmdContract(p, args) {
 function cmdContractors(p) {
   const list = yards();
   out(p, C('C', 'Contractors') + C('d', '   (stand on your site and type contract <yard>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  const here = M.lot(p.st.room), j = here && here.owner === p.name ? job(here) : null;
+  require('./threed').panel(p, 'contractors', 'Contractors', j ? (j.contract ? 'You have a contractor on this job.' : 'Hire one for this job, or build it yourself.') : 'Stand on your construction site to hire one.',
+    [...list.map(y => j ? [`Hire ${y.building.name} (${money(rateOf(y))}/unit)`, `contract ${y.building.name}`] : [`Go to ${y.building.name} (${money(rateOf(y))}/unit)`, `goto ${y.building.name}`]), ...(j && j.contract ? [['Let the contractor go', 'contract none']] : [])]);
   if (!list.length) { out(p, C('d', '  Nobody has built a Contractor\'s Yard yet. (blueprints: yard)')); return; }
   for (const y of list) {
     const b = H().bdata(y), crew = b.staff.length + H().playerStaff(y).length, jobs = sitesFor(y.id).length;

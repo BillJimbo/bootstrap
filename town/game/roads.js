@@ -100,7 +100,7 @@ const crewOf = k => { const names = Object.keys(roads()[k].workers); for (const 
 function cmdRoads(p) {
   const list = Object.entries(roads()).filter(([, r]) => r.stage !== 'done');
   out(p, C('C', 'New roads') + C('d', '   (built by volunteers: stand next to the survey stakes and type roadwork)'));
-  if (!list.length) { const nx = W().nextLevel(); out(p, C('d', `  Nothing planned right now.${nx ? ` Mayor Briggs surveys new roads when Bootstrap becomes a ${nx[1]} (${nx[0]} people).` : ''}`)); return; }
+  if (!list.length) { const nx = W().nextLevel(); out(p, C('d', `  Nothing planned right now.${nx ? ` Mayor Briggs surveys new roads when Bootstrap becomes a ${nx[1]} (${nx[0]} people).` : ''}`)); require('./threed').panel(p, 'roads', 'New roads', 'Nothing planned right now.', []); return; }
   for (const [k, r] of list) {
     const from = Object.entries(M().graphOf(k)).find(([, a]) => open(a)), opp = { n: 'north', s: 'south', e: 'east', w: 'west' }, back = { n: 's', s: 'n', e: 'w', w: 'e' };
     const where = from ? `${opp[back[from[0]]]} of ${M().blockName(from[1])} (goto ${M().STREETS[from[1]].n.toLowerCase()} ${M().STREETS[from[1]].no})` : 'out past the edge of town';
@@ -113,6 +113,16 @@ function cmdRoads(p) {
       props.forEach((x, i) => out(p, `    ${C('w', String(i + 1) + ')')} ${esc(x.name).padEnd(24)} ${tally[x.name] || 0} vote${(tally[x.name] || 0) === 1 ? '' : 's'}   ${C('d', 'proposed by ' + esc(displayOf(x.by)))}${r.votes[p.name] === x.name ? C('G', '  your vote') : ''}`));
     }
   }
+  const pacts = [];
+  for (const [k, r] of list) {
+    const from = Object.entries(M().graphOf(k)).find(([, a]) => open(a));
+    if (r.stage === 'building') { pacts.push([`${blockLabel(k)}: ${Math.floor(r.prog / r.need * 100)}% built`]); if (from) pacts.push(['Go help build it', `goto ${M().STREETS[from[1]].n.toLowerCase()} ${M().STREETS[from[1]].no}`]); continue; }
+    const tally = {}; for (const n of Object.values(r.votes)) tally[n] = (tally[n] || 0) + 1;
+    pacts.push(['A new road needs a name']);
+    for (const x of Object.values(r.proposals)) pacts.push([`Vote: ${x.name} (${tally[x.name] || 0})${r.votes[p.name] === x.name ? ' · your vote' : ''}`, `vote ${x.name}`]);
+    pacts.push(['Propose a name…', 'propose {}', 'What should the road be called? (like Maple Street)']);
+  }
+  require('./threed').panel(p, 'roads', 'New roads', list.length ? '' : 'Nothing planned right now.', pacts);
 }
 const naming = () => Object.entries(roads()).find(([, r]) => r.stage === 'naming');
 function cmdPropose(p, args) {

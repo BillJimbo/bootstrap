@@ -204,6 +204,10 @@ function cmdSuppliers(p) {
   if (!list.length) out(p, C('d', '  Nobody makes anything yet. A farm makes groceries; a workshop, merchandise; a brewery, beer. (blueprints)'));
   for (const l of list) { const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp]; out(p, `  ${C('w', esc(b.name).padEnd(24))} ${nm(bp.makes).padEnd(12)} ${C('Y', (money(priceOf(l)) + ' each').padEnd(12))} ${qty(b.out || 0, bp.makes)} ready   ${C('d', 'owner ' + esc(require('./state').displayOf(b.owner)))}`); }
   out(p, C('d', `  By phone, from out of town: ${Object.entries(SUPPLY).map(([k, v]) => `${nm(k)} ${money(v.phone)}`).join(', ')}.`));
+  const l = hereBiz(p), s = l && supplyOf(l);
+  if (s) require('./threed').panel(p, 'suppliers', `Order ${nm(s)}`, `For ${l.building.name}`, [
+    ...producersOf(s).filter(x => x.building.owner !== l.building.owner).map(x => [`From ${x.building.name}: ${money(priceOf(x))} each, ${Math.floor(x.building.out || 0)} ready`, `order {} from ${x.building.name}`, `How many from ${x.building.name}?`]),
+    [`By phone: ${money(SUPPLY[s].phone)} each`, 'order {} phone', 'How many by phone?'], ['Cheapest in town…', 'order {}', 'How many?']]);
 }
 // wholesale <price>: what your producer charges
 function cmdWholesale(p, args) {

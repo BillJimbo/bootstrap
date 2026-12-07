@@ -484,7 +484,7 @@ const T3=(()=>{
       o.bob=far>.08&&!pk?o.bob+dt*10:0;o.g.position.set(o.x,Math.abs(Math.sin(o.bob))*.12,o.z);o.g.rotation.y=o.yaw;animate(o.g,far>.08,o.bob,o.e&&o.e.a,performance.now()/1000+hashN(o.e?o.e.n:'')%7);
     }
   }
-  function otherInter(n){const o=others[n];if(!o)return null;const e=o.e,d=e.d;return{key:'o:'+n,x:o.x,z:o.z,r:2.8,title:d,sub:e.act||(e.x!=null?'':'(not in 3D)'),acts:[['Look',`look ${n}`],['Wave',`emote waves at ${d}`],['Say…','say {}','Say what?'],['Tell…',`tell ${n} {}`,`Tell ${d} what?`],['Send cash…',`send ${n} {}`,`How much to hand ${d}?`]]};}
+  function otherInter(n){const o=others[n];if(!o)return null;const e=o.e,d=e.d;return{key:'o:'+n,x:o.x,z:o.z,r:2.8,title:d,sub:e.act||(e.x!=null?'':'(not in 3D)'),acts:[['Look',`look ${n}`],['Wave',`emote waves at ${d}`],['Say…','say {}','Say what?'],['Tell…',`tell ${n} {}`,`Tell ${d} what?`],['Send cash…',`send ${n} {}`,`How much to hand ${d}?`],['Give an item…',`give {} to ${n}`,`Give ${d} what? (like 2 trout)`]]};}
   function sendPos(t){ // tell the server where we stand: often while moving, now and then while still
     if(!sc)return;const a=avatar.position,v=`${a.x.toFixed(1)},${a.z.toFixed(1)},${yaw.toFixed(2)},${sc.room}`;
     if((v!==sentKey&&t-lastSent>150)||t-lastSent>3000){lastSent=t;sentKey=v;send({t:'pos',v});}
