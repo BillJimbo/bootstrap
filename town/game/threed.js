@@ -155,7 +155,7 @@ function cmd(p, args) {
     return;
   }
   p.threed = true; p.lastScene = null; p.lastOthers = null; send(p, { t: 'threed', on: true });
-  out(p, C('M', 'The world folds out into three dimensions.') + C('d', ' W/S or ↑/↓ to walk, A/D or ←/→ to turn, drag to look around. Walk to the end of a block to go to the next one, and up to a door to go in. Enter types a command; Esc goes back to walking. threedee again turns it off.'));
+  out(p, C('M', 'The world folds out into three dimensions.') + C('d', ' W/S or ↑/↓ to walk, A/D or ←/→ to turn, drag to look around (on a phone: the stick walks, two fingers zoom, tap the box to use what you face). Walk to the end of a block to go to the next one, and up to a door to go in. Enter types a command; Esc goes back to walking. threedee again turns it off.'));
   push(p);
 }
 
@@ -194,4 +194,10 @@ function pushOthers(p) {
   p.lastOthers = k; send(p, { t: 'others', v: l });
 }
 
-module.exports = { cmd, push, scene, room, onPos, pushOthers, others };
+// A list command (apps, staff, tenants, board, wardrobe, menu) also hands a 3D player a panel of buttons for it,
+// so nothing in those lists needs typing. acts: [label, command, question?]; a label alone is a heading.
+function panel(p, key, title, sub, acts) {
+  if (!p.threed || p.mute === 'text') return;
+  p.srvPanel = key; send(p, { t: 'panel', v: { key, title, sub: sub || '', acts } });
+}
+module.exports = { panel, cmd, push, scene, room, onPos, pushOthers, others };

@@ -454,6 +454,13 @@ function cmdWardrobe(p) {
     if (items.length) out(p, `  ${C('d', slot.padEnd(6))} ${items.map(k => P.wearing(st, k) ? C('G', '*' + k) : k).join(', ')}`);
   }
   describeOutfit(p);
+  const pacts = [];
+  for (const slot of ['top', 'outer', 'legs', 'feet', 'extra']) {
+    const items = st.wardrobe.filter(k => D.CLOTHES[k] && D.CLOTHES[k].slot === slot); if (!items.length) continue;
+    const row = items.map(k => !P.wearing(st, k) ? [`Wear the ${k}`, `wear ${k}`] : slot === 'outer' || slot === 'extra' ? [`Take off the ${k}`, `remove ${k}`] : null).filter(Boolean);
+    if (row.length) pacts.push([slot === 'extra' ? 'extras' : slot], ...row);
+  }
+  require('./threed').panel(p, 'wardrobe', 'Your clothes', 'Wearing: ' + Object.values(st.worn).filter(Boolean).join(', '), pacts);
 }
 
 // ---------- lots and building ----------
@@ -856,7 +863,15 @@ function expand(verb) {
   hits.sort((a, b) => (PREFER.indexOf(a) + 1 || 999) - (PREFER.indexOf(b) + 1 || 999));
   return hits[0];
 }
+// After a command that changes what an open 3D panel shows (approve, fire, wear...), quietly rebuild the panel.
+const REFRESH = { apps: [/^(approve|accept|hire|reject|deny|decline)$/, 'apps'], staff: [/^(fire|raise|pay|wage|promote|manager|managers)$/, 'staff'], tenants: [/^(evict|unlist)$/, 'tenants'],
+  wardrobe: [/^(wear|don|remove|doff|unwear)$/, 'wardrobe'], menu: [/^(menu|buy|purchase|eat|drink)$/, 'menu'], board: [/^(apply|resign|quitjob)$/, 'board'] };
 function run(p, line) {
+  run1(p, line);
+  const k = p.threed && p.srvPanel, rf = k && REFRESH[k], v = expand(String(line).trim().split(/\s+/)[0].toLowerCase());
+  if (rf && rf[0].test(v) && (v !== 'menu' || /\s/.test(String(line).trim()))) { p.mute = true; try { run1(p, rf[1]); } finally { p.mute = false; } }
+}
+function run1(p, line) {
   const raw = String(line).slice(0, 300), trimmed = raw.trim();
   if (!trimmed) return;
   out(p, C('echo', '> ' + esc(trimmed)));

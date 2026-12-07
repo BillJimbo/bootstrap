@@ -10,7 +10,7 @@ const G = {
 const now = () => G.world.t;
 
 function send(p, m) { if (p && p.conn && p.conn.readyState === 1) p.conn.send(JSON.stringify(m)); }
-function out(p, html = '', cls) { if (!G.catchup) send(p, { t: 'out', h: html, c: cls || '' }); }
+function out(p, html = '', cls) { if (!G.catchup && !p.mute) send(p, { t: 'out', h: html, c: cls || '' }); }
 const online = () => [...G.players.values()].filter(p => p.conn);
 function inRoom(room, except) { return online().filter(p => p !== except && p.st.room === room); }
 function toRoom(room, except, html) { for (const p of inRoom(room, except)) out(p, html); }

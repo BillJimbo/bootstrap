@@ -19,7 +19,10 @@ body{background:var(--bg);color:var(--fg);font:15px/1.35 "Courier New",Menlo,ui-
 #view{display:none;position:relative;flex:1;min-height:0;overflow:hidden;background:#9cc3e4}#view canvas{display:block;touch-action:none}
 body.td #view{display:block}body.td #out{flex:none;height:32vh}
 #hud{position:absolute;left:10px;top:8px;color:#fff;font-size:12px;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;white-space:pre}
-#near{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;padding:4px 12px;border-radius:4px;display:none;pointer-events:none;white-space:pre;font-size:13px}
+#near{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;padding:4px 12px;border-radius:4px;display:none;cursor:pointer;white-space:pre;font-size:13px}
+#stick{position:absolute;left:18px;bottom:18px;width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.45);display:none;touch-action:none}
+#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.6);pointer-events:none}
+body.touch #stick{display:block}body.touch #hud{max-width:calc(100% - 120px);overflow:hidden}body.touch #near{left:152px;right:10px;bottom:18px;transform:none;white-space:normal;font-size:14px;padding:10px 12px;border:1px solid #888}body.touch #banner{top:64px;font-size:12px}
 #menuBtn{position:absolute;right:10px;top:8px;background:rgba(0,0,0,.6);color:#fff;border:1px solid #666;border-radius:4px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
 #panel{position:absolute;right:10px;top:38px;width:290px;max-height:calc(100% - 48px);overflow:auto;background:rgba(12,12,22,.9);border:1px solid #446;border-radius:6px;padding:8px 10px;display:none;color:#ddd;font-size:13px}
 #panel h3{margin:0 0 4px;color:#ff5;font-size:14px}#panel .sub{color:#aaa;margin-bottom:6px;white-space:normal}
@@ -34,7 +37,7 @@ body.td #view{display:block}body.td #out{flex:none;height:32vh}
 </head>
 <body>
 <div id="status"> BOOTSTRAP</div>
-<div id="view"><div id="hud"></div><div id="banner"></div><div id="near"></div><button id="menuBtn" type="button">☰ Actions (Tab)</button><div id="panel"></div></div>
+<div id="view"><div id="hud"></div><div id="banner"></div><div id="near"></div><div id="stick"><i></i></div><button id="menuBtn" type="button">☰ Actions (Tab)</button><div id="panel"></div></div>
 <div id="out"></div>
 <div id="line"><span id="prompt"></span><input id="cmd" type="text" name="game-command" autocomplete="off" aria-autocomplete="none" role="textbox" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Command" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" autofocus></div>
 <script>
@@ -104,6 +107,7 @@ function connect(){
       case 'threed':T3.setOn(!!m.on);break;
       case 'scene':T3.onScene(m.s);break;
       case 'others':T3.onOthers(m.v);break;
+      case 'panel':T3.srvPanel(m.v);break;
     }
   };
   ws.onclose=()=>{
@@ -156,7 +160,8 @@ const T3=(()=>{
   const $view=document.getElementById('view'),$hud=document.getElementById('hud'),$banner=document.getElementById('banner');
   let on=false,ready=false,loading=null,R,scene,cam,world=null,trees={},avatar,sc=null,builtKey='',area=null;
   let yaw=0,camDist=16,held=false,drag=null,pend=null,walk=null,places=[],blocks={},bob=0,last=0;
-  const keys={},disarm=new Set();
+  const keys={},disarm=new Set(),stick={f:0,t:0},TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+  if(TOUCH){document.body.classList.add('touch');document.getElementById('menuBtn').textContent='☰ Actions';}
   function load(){
     if(window.THREE)return Promise.resolve();
     return loading||(loading=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=ok;s.onerror=()=>{loading=null;no(new Error('load'));};document.head.appendChild(s);}));
@@ -975,27 +980,28 @@ const T3=(()=>{
   }
   // ---- the action panel ----
   const $panel=document.getElementById('panel'),$near=document.getElementById('near');
-  const GLOBAL=[['Look around','look'],['Stats','stats'],['Backpack','inventory'],['Jobs in town','jobs'],['Goals','goals'],['Map','map'],['This street','street'],['Who\'s online','who'],['Friends','friends'],['Skills','skills'],['Wardrobe','wardrobe'],['Notices','notices'],['My businesses','biz'],['Go home','home'],['Go to…','goto {}','Where to? (a place, an address or a person)'],['Say…','say {}','Say what?'],['Shout…','shout {}','Shout what to the whole town?'],['Ask Old Pete…','ask {}','What do you want to ask Old Pete?'],['Stop what I\'m doing','stop'],['Help','help'],['Back to the text view','threedee']];
+  const GLOBAL=[['Look around','look'],['Stats','stats'],['Backpack','inventory'],['Jobs in town','jobs'],['Goals','goals'],['Map','map'],['This street','street'],['Who\'s online','who'],['Friends','friends'],['Skills','skills'],['Wardrobe','wardrobe'],['Notices','notices'],['My businesses','biz'],['My staff','staff'],['My tenants','tenants'],['Applications','apps'],['Job board','board'],['Go home','home'],['Go to…','goto {}','Where to? (a place, an address or a person)'],['Say…','say {}','Say what?'],['Shout…','shout {}','Shout what to the whole town?'],['Ask Old Pete…','ask {}','What do you want to ask Old Pete?'],['Stop what I\'m doing','stop'],['Help','help'],['Back to the text view','threedee']];
   const escH=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   function openPanel(p){panel=p;renderPanel();}
-  function closePanel(){panel=null;$panel.style.display='none';$panel.innerHTML='';}
+  function closePanel(){if(panel&&panel.key==='srv')send({t:'t3panel'});panel=null;$panel.style.display='none';$panel.innerHTML='';}
   function renderPanel(){
     if(!panel)return;const p=panel;
     let h=`<h3>${escH(p.title)}</h3>`+(p.sub?`<div class="sub">${escH(p.sub)}</div>`:'');
     if(p.ask){h+=`<div class="sub">${escH(p.ask[2])}</div><input id="ask3" type="text" autocomplete="off" data-1p-ignore data-lpignore="true"><button data-i="ok"><span class="k">↵</span>OK</button><button data-i="cancel"><span class="k">Esc</span>Cancel</button>`;}
-    else h+=p.acts.map((a,i)=>`<button data-i="${i}"><span class="k">${i<9?i+1:'·'}</span>${escH(a[0])}</button>`).join('')+`<button data-i="close"><span class="k">Esc</span>Close</button>`;
+    else h+=(p.acts.length?'':'<div class="sub">Nothing here right now.</div>')+p.acts.map((a,i)=>a[1]==null?`<div class="sub" style="color:#ff5;margin-top:6px">${escH(a[0])}</div>`:`<button data-i="${i}"><span class="k">${i<9?i+1:'·'}</span>${escH(a[0])}</button>`).join('')+`<button data-i="close"><span class="k">Esc</span>Close</button>`;
     $panel.innerHTML=h;$panel.style.display='block';
     if(p.ask){const i=document.getElementById('ask3');i.focus();i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){submitAsk(i.value);}else if(e.key==='Escape'){p.ask=null;renderPanel();}});}
   }
   function submitAsk(v){const p=panel;if(!p||!p.ask)return;v=String(v||'').trim();const a=p.ask;p.ask=null;if(v)runCmd(a[1].replace('{}',v));renderPanel();}
   function runCmd(c){cmd(c);if(/^(threedee|goto|home|out|drive)\b/.test(c))closePanel();}
-  function choose(i){const p=panel;if(!p)return;const a=p.acts[i];if(!a)return;if(a[2]){p.ask=a;renderPanel();return;}runCmd(a[1]);if(p.key==='dlg'&&/^(goodbye|never mind)/i.test(a[0]))closePanel();}
+  function choose(i){const p=panel;if(!p)return;const a=p.acts[i];if(!a||a[1]==null)return;if(a[2]){p.ask=a;renderPanel();return;}runCmd(a[1]);if(p.key==='dlg'&&/^(goodbye|never mind)/i.test(a[0]))closePanel();}
   $panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;if(i==='close')closePanel();else if(i==='cancel'){panel.ask=null;renderPanel();}else if(i==='ok')submitAsk((document.getElementById('ask3')||{}).value);else choose(+i);});
   function toggleGlobal(){if(panel&&panel.key==='global'){closePanel();return;}const acts=sc&&sc.pickup?[[sc.parked?'Pickup: OFF (walking). Turn it on':'Pickup: ON (driving). Turn it off',sc.parked?'drive on':'drive off'],...GLOBAL]:GLOBAL;openPanel({key:'global',title:'Actions',sub:sc?`${money2(sc.cash)} cash`+(sc.act?` · working: ${sc.act}`:''):'',acts});}
   document.getElementById('menuBtn').addEventListener('click',e=>{e.stopPropagation();toggleGlobal();});
+  function srvPanel(v){if(!on||!ready)return;const keep=panel&&panel.key==='srv'&&panel.sk===v.key?$panel.scrollTop:0;openPanel({key:'srv',sk:v.key,title:v.title,sub:v.sub,acts:v.acts});$panel.scrollTop=keep;}
   function interact(it){if(it)openPanel({key:it.key,title:it.title,sub:it.sub,acts:it.acts,at:[it.x,it.z]});}
   function refreshPanel(){ // the room changed (bought something, started a job): show the object's new choices
-    if(!panel||panel.key==='global'||panel.key==='dlg'||panel.ask||panel.key.startsWith('o:'))return;const it=inters.find(q=>q.key===panel.key);
+    if(!panel||panel.key==='global'||panel.key==='dlg'||panel.key==='srv'||panel.ask||panel.key.startsWith('o:'))return;const it=inters.find(q=>q.key===panel.key);
     if(!it){closePanel();return;}panel.sub=it.sub;panel.acts=it.acts;panel.title=it.title;renderPanel();
   }
   function nearest(){
@@ -1040,13 +1046,27 @@ const T3=(()=>{
     const el=R.domElement;
     el.addEventListener('webglcontextlost',e=>{e.preventDefault();const x=new Error('the graphics card stopped the 3D view (context lost)');x.nogl=1;fail(x,'lost');});
     el.addEventListener('pointerdown',e=>{drag={x:e.clientX,x0:e.clientX,y0:e.clientY};el.setPointerCapture(e.pointerId);$cmd.blur();});
-    el.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*.006;drag.x=e.clientX;});
+    el.addEventListener('pointermove',e=>{if(!drag||tps.size>1)return;yaw-=(e.clientX-drag.x)*.006;drag.x=e.clientX;});
     el.addEventListener('pointerup',e=>{ // a click (not a drag) on a person or thing: what you can do with it
       const d=drag;drag=null;if(!d||Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>5)return;
       const r=el.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
       for(const h of ray.intersectObjects(scene.children,true)){if(!h.object.visible)continue;const key=h.object.userData.key;if(!key)continue;const it=key.startsWith('o:')?otherInter(key.slice(2)):inters.find(q=>q.key===key);if(it&&Math.hypot(it.x-avatar.position.x,it.z-avatar.position.z)<14){interact(it);}break;}
     });
     el.addEventListener('wheel',e=>{camDist=Math.max(6,Math.min(120,camDist+e.deltaY*.03));e.preventDefault();},{passive:false});
+    // phones: two fingers pinch to zoom (one finger still drags to look and taps to pick)
+    const tps=new Map();let pinch=0;const span=()=>{const[a,b]=[...tps.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+    el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;tps.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tps.size===2){pinch=span();drag=null;}});
+    el.addEventListener('pointermove',e=>{if(!tps.has(e.pointerId))return;tps.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tps.size===2&&pinch){const d=span();camDist=Math.max(6,Math.min(120,camDist*pinch/d));pinch=d;}});
+    const lift=e=>{tps.delete(e.pointerId);if(tps.size<2)pinch=0;};el.addEventListener('pointerup',lift);el.addEventListener('pointercancel',lift);
+    $near.addEventListener('click',()=>{if(near)interact(near);});
+    // the joystick: up/down walks, left/right turns, as far as you push it
+    const $st=document.getElementById('stick'),$kn=$st.firstChild;let sp=null;
+    const steer=e=>{const r=$st.getBoundingClientRect(),R2=r.width/2;let dx=e.clientX-r.left-R2,dy=e.clientY-r.top-R2;const m=Math.hypot(dx,dy);if(m>R2){dx*=R2/m;dy*=R2/m;}
+      $kn.style.transform=`translate(${dx}px,${dy}px)`;const f=-dy/R2,t=-dx/R2;stick.f=Math.abs(f)<.2?0:f;stick.t=Math.abs(t)<.2?0:t*.9;};
+    const stop=()=>{sp=null;stick.f=stick.t=0;$kn.style.transform='';};
+    $st.addEventListener('pointerdown',e=>{e.preventDefault();sp=e.pointerId;try{$st.setPointerCapture(e.pointerId);}catch(x){}$cmd.blur();steer(e);});
+    $st.addEventListener('pointermove',e=>{if(e.pointerId===sp)steer(e);});
+    $st.addEventListener('pointerup',stop);$st.addEventListener('pointercancel',stop);
     new ResizeObserver(resize).observe($view);resize();ready=true;
   }
   function resize(){if(!R)return;const w=$view.clientWidth||1,h=$view.clientHeight||1;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
@@ -1091,8 +1111,8 @@ const T3=(()=>{
   $cmd.addEventListener('focus',()=>{if(on&&sc)hud();});$cmd.addEventListener('blur',()=>{if(on&&sc)hud();}); // the HUD says whether keys walk or type
   function hud(){
     const s=sc;if(!s)return;
-    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}${s.gas!=null?`  ·  ${s.parked?'pickup off':'gas '+s.gas+'%'}`:''}\n`+(document.activeElement===$cmd?'Typing: Esc or Shift+Enter to walk':'W/S walk  A/D turn  E use  Tab actions  Enter or Shift+Enter to type');
-    let msg='';if(s.inside)msg=`${s.insideName}  ·  E uses what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.driving?'Driving':'Walking'} to ${s.travel.dest}…`;
+    $hud.textContent=`${s.areaName}  ·  ${s.insideName||blockAt(s.block).name}${s.gas!=null?`  ·  ${s.parked?'pickup off':'gas '+s.gas+'%'}`:''}\n`+(document.activeElement===$cmd?'Typing: Esc or Shift+Enter to walk':(TOUCH?'Stick walks · drag looks\npinch zooms · tap to use':'W/S walk  A/D turn  E use  Tab actions  Enter or Shift+Enter to type'));
+    let msg='';if(s.inside)msg=`${s.insideName}  ·  ${TOUCH?'tap':'E uses'} what's in front of you  ·  the door leads out`;else if(s.travel)msg=`${s.driving?'Driving':'Walking'} to ${s.travel.dest}…`;
     $banner.textContent=msg;$banner.style.display=msg?'block':'none';
   }
   function cmd(v){send({t:'cmd',v});}
@@ -1120,7 +1140,7 @@ const T3=(()=>{
   function step(t){
     const dt=Math.min(.05,(t-(last||t))/1000);last=t;if(!sc||!world)return R.render(scene,cam);
     if(pend&&t-pend.t>2500)pend=null;
-    const k=n=>keys[n],fwd=(k('w')||k('arrowup')?1:0)-(k('s')||k('arrowdown')?1:0),turn=(k('a')||k('arrowleft')?1:0)-(k('d')||k('arrowright')?1:0);
+    const k=n=>keys[n],fwd=(k('w')||k('arrowup')?1:0)-(k('s')||k('arrowdown')?1:0)+stick.f,turn=(k('a')||k('arrowleft')?1:0)-(k('d')||k('arrowright')?1:0)+stick.t;
     let moving=false;
     if(walk){
       const f=Math.min(1,(t-walk.t0)/walk.dur),x=walk.from[0]+(walk.to[0]-walk.from[0])*f,z=walk.from[1]+(walk.to[1]-walk.from[1])*f;
@@ -1128,7 +1148,7 @@ const T3=(()=>{
     }else if(sc.inside){yaw+=turn*2.4*dt;if(fwd&&inside){const sp=(fwd>0?8:5)*dt;moveInside(avatar.position.x-Math.sin(yaw)*fwd*sp,avatar.position.z-Math.cos(yaw)*fwd*sp);moving=true;}}
     else if(held){if(!fwd&&!turn)held=false;}
     else{yaw+=turn*2.4*dt;if(fwd){const sp=(fwd>0?18:9)*dt;tryMove(avatar.position.x-Math.sin(yaw)*fwd*sp,avatar.position.z-Math.cos(yaw)*fwd*sp);moving=true;}}
-    const nb=walk?null:nearest(),nk=nb?nb.key+JSON.stringify(nb.acts):'';if(nk!==(near?near.sig:'')){near=nb;if(nb)nb.sig=nk;$near.textContent=nb?`E   ${nb.title}: ${nb.acts.slice(0,3).map(a=>a[0]).join(', ')}${nb.acts.length>3?'…':''}`:'';$near.style.display=nb?'block':'none';}
+    const nb=walk?null:nearest(),nk=nb?nb.key+JSON.stringify(nb.acts):'';if(nk!==(near?near.sig:'')){near=nb;if(nb)nb.sig=nk;$near.textContent=nb?`${TOUCH?'Tap ▸ ':'E   '}${nb.title}: ${nb.acts.slice(0,3).map(a=>a[0]).join(', ')}${nb.acts.length>3?'…':''}`:'';$near.style.display=nb?'block':'none';}
     if(panel&&panel.at&&Math.hypot(panel.at[0]-avatar.position.x,panel.at[1]-avatar.position.z)>5)closePanel();
     moveOthers(dt);myTruck();sendPos(t);
     const wtr=inside&&inside.userData.water;if(wtr){wtr.visible=sc.act==='shower'||Object.values(others).some(o=>o.e&&o.e.a==='shower');if(wtr.visible)for(const d of wtr.children){d.position.y-=dt*9;if(d.position.y<.1)d.position.y=4;}}
@@ -1168,7 +1188,7 @@ const T3=(()=>{
   let rearm=false;
   function connected(){if(on)rearm=true;}
   function playing(){if(rearm&&on){rearm=false;send({t:'t3on',v:'1'});}}
-  return{setOn,onScene,onOthers,connected,playing,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend,overlaps})};
+  return{srvPanel,setOn,onScene,onOthers,connected,playing,on:()=>on,debug:()=>({others:Object.fromEntries(Object.entries(others).map(([n,o])=>[n,[+o.x.toFixed(1),+o.z.toFixed(1)]])),x:avatar&&avatar.position.x,z:avatar&&avatar.position.z,yaw,set:(x,z,y)=>{avatar.position.set(x,0,z);yaw=y;},places,pend,overlaps})};
   // debug: road slabs that overlap each other, and buildings sitting on a road or on each other (should all be empty)
   function overlaps(){
     const roads=[];world.children.forEach(m=>{if(m.isMesh&&m.geometry&&m.geometry.parameters&&m.geometry.parameters.height===.1&&m.geometry.parameters.width<1000){const bb=new THREE.Box3().setFromObject(m);roads.push([bb.min.x,bb.min.z,bb.max.x,bb.max.z]);}});

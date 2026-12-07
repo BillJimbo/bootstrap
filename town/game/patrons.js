@@ -97,6 +97,14 @@ function cmdMenu(p, args) {
     out(p, `  ${C('w', String(i + 1) + ')')} ${esc(itemName(it)).padEnd(22)} ${C(stockFor(l, it, 1) ? 'Y' : 'R', (stockFor(l, it, 1) ? money(it.p) : 'sold out').padEnd(9))}${what}${it.g && p.st.inv[it.g] ? C('G', `   you have ${p.st.inv[it.g]}`) : ''}${it.c && p.st.wardrobe.includes(it.c) ? C('G', '   you own it') : ''}`);
   });
   if (!serving(l, p)) out(p, C('y', '  Nobody\'s working right now, so nobody can serve you.'));
+  const pacts = [];
+  list.forEach((it, i) => { const nm = itemName(it), ok = stockFor(l, it, 1);
+    if (ok) pacts.push([`Buy ${nm} (${money(it.p)})${it.g && p.st.inv[it.g] ? ` · have ${p.st.inv[it.g]}` : ''}${it.c && p.st.wardrobe.includes(it.c) ? ' · you own it' : ''}`, `buy ${nm}`]);
+    else pacts.push([`${nm}: sold out`]);
+    if (mine) pacts.push([`   ${nm}: change price…`, `menu price ${i + 1} {}`, `New price for ${nm}? ($1 to $${MAX_PRICE})`], [`   ${nm}: take off the menu`, `menu remove ${i + 1}`]); });
+  if (k !== 'goods') pacts.push(['Buy a round for the room', 'buy a round']);
+  if (mine) pacts.push(['Add to the menu…', 'menu add {}', 'Name and price, like: apple pie 6'], ['Put the original menu back', 'menu reset']);
+  require('./threed').panel(p, 'menu', b.name, serving(l, p) ? '' : 'Nobody\'s working right now, so nobody can serve you.', pacts);
   const pk = perkLines(p.st); if (pk.length) out(p, '  You\'re ' + pk.join('; '));
   if (mine) out(p, C('d', `  Yours to change: menu add <name> <price>, menu price <n> <price>, menu remove <n>, menu reset.${k === 'goods' ? ` A shop sells goods (${CARRY.goods.join(', ')}) and clothes (${SHOP_CLOTHES.join(', ')}).` : ` Anything new you add is ${k === 'food' ? 'eaten' : 'enjoyed'} here (${PERKS[perkOf(k)].n}); ${CARRY[k] ? `to go: ${CARRY[k].join(', ')}` : 'nothing to go'}.`} Each sale uses a little stock; you eat free.`.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
 }

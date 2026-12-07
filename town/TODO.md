@@ -7,5 +7,4 @@ Ideas and gaps noted while building, newest first. Cross them off (or delete the
 
 ## Set aside for later
 - [ ] **Password recovery:** an optional email at signup and a "forgot password" link, so players don't need an admin to reset it.
-- [ ] **Touch controls for 3D on phones:** an on-screen joystick or tap-to-walk, so you can walk around without a keyboard. (Dragging to look, tapping things and the Actions menu already work.)
-- [ ] **The whole game playable from 3D.** Cover the commands that still need typing in the 3D view, toward the goal of never needing the text box.
+- [ ] **The rest of the game from 3D.** Applications, staff, tenants, the job board, the wardrobe and menus now have button panels. Still typed: trading and giving items, favors, tipping, proposing and voting on roads, contracts and rates, manager rules, ordering from a particular supplier, and naming a finished road.

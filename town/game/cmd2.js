@@ -109,7 +109,8 @@ function cmdUnlist(p) {
 }
 function cmdApps(p) {
   const ids = new Set(managed(p).map(l => l.id)), apps = G.world.apps.filter(a => ids.has(a.lot));
-  if (!apps.length) { out(p, C('d', 'No applications right now.')); return; }
+  if (!apps.length) { out(p, C('d', 'No applications right now.')); require('./threed').panel(p, 'apps', 'Applications', 'Nobody is waiting on you.', []); return; }
+  const pacts = [];
   out(p, C('C', 'Applications') + C('d', '   (approve <n>, reject <n>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   for (const a of apps) {
     const b = G.world.lots[a.lot].building;
@@ -118,7 +119,10 @@ function cmdApps(p) {
       const info = a.kind === 'room' ? (r.job ? `works at ${M.roomName(r.job.lot)}, ${money(r.job.wage)}/hr` : r.outside ? `works out of town at ${money(r.outside)}/hr` : `no job yet, savings ${money(r.cash)}`) : `${r.outside ? `earns ${money(r.outside)}/hr out of town, would quit the commute` : `wants ${money(r.wage)}/hr`}; service ${r.skills.service}, labor ${r.skills.labor}, trade ${r.skills.trade}`;
       out(p, `  ${C('Y', '#' + a.id)} ${C('w', resName(r))} → ${a.kind === 'room' ? 'a room' : 'a job'} at ${esc(b.name)}   ${C('d', info + '; ' + r.traits.map(t => `${t} (${D.TRAITS[t]})`).join(', ') + '; ' + fmtT(now() - a.t) + ' ago')}`);
     } else out(p, `  ${C('Y', '#' + a.id)} ${C('G', esc(displayOf(a.player)))} ${C('d', '(player)')} → a job at ${esc(b.name)}   ${C('d', fmtT(now() - a.t) + ' ago')}`);
+    const who = a.res ? (G.world.residents[a.res] ? H.fullName(G.world.residents[a.res]) : '') : displayOf(a.player) + ' (player)';
+    if (who) pacts.push([`${who}: ${a.kind === 'room' ? 'a room' : 'a job'} at ${b.name}`], [`Approve ${who.split(' ')[0]}`, `approve ${a.id}`], [`Turn down ${who.split(' ')[0]}`, `reject ${a.id}`]);
   }
+  require('./threed').panel(p, 'apps', 'Applications', 'The text log has their skills and traits.', pacts);
 }
 function findApp(p, args) {
   const m = String(args).match(/(\d+)/), ids = new Set(managed(p).map(l => l.id));
@@ -140,12 +144,17 @@ function cmdTenants(p) {
   const homes = mine(p).filter(l => H.bpOf(l).kind === 'home');
   if (!homes.length) { out(p, 'You don\'t own any homes.'); return; }
   out(p, C('C', 'Your tenants'));
+  const pacts = [];
   for (const l of homes) {
     const b = l.building;
     out(p, `  ${C('w', esc(b.name))}${b.listing ? C('d', `   listed at ${money(b.listing.rent)}/day, ${H.roomsFree(l)} free`) : ''}`);
     if (!b.tenants.length) out(p, C('d', '    no tenants'));
     for (const id of b.tenants) { const r = G.world.residents[id]; if (r) out(p, `    ${resCol(r, 27)} ${money(r.rent)}/day${r.owed > .5 ? C('R', `  owes ${money(r.owed)}`) : C('G', '  paid up')}   ${C('d', 'mood ' + Math.round(r.happy))}`); }
+    pacts.push([`${b.name}${b.listing ? ` · listed at ${money(b.listing.rent)}/day` : ''}`]);
+    for (const id of b.tenants) { const r = G.world.residents[id]; if (r) pacts.push([`Evict ${H.fullName(r)} (${money(r.rent)}/day${r.owed > .5 ? `, owes ${money(r.owed)}` : ''})`, `evict ${H.fullName(r)}`]); }
   }
+  pacts.push(['Applications', 'apps']);
+  require('./threed').panel(p, 'tenants', 'Your tenants', 'Rent out a room from inside the home itself.', pacts);
 }
 function cmdEvict(p, args) {
   const r = H.findResident(args);
@@ -178,13 +187,24 @@ function cmdStaff(p) {
   const biz = mine(p).filter(l => H.bpOf(l).kind === 'business');
   if (!biz.length) { out(p, 'You don\'t own any businesses.'); return; }
   out(p, C('C', 'Your staff'));
+  const pacts = [];
   for (const l of biz) {
     const b = l.building;
     out(p, `  ${C('w', esc(b.name))}${b.posts ? C('d', `   hiring ${b.posts} at ${money(b.wage)}/hr`) : ''}`);
     for (const id of b.staff) { const r = G.world.residents[id]; if (r) out(p, `    ${resCol(r, 27)} ${C('Y', (H.TITLES[r.title || 0] || '').padEnd(7))}${p.st.mgr && p.st.mgr.res === r.id ? C('M', 'manager ') : ''}${money(r.job.wage)}/hr${r.unpaid > .5 ? C('R', '  unpaid!') : ''}   ${C('d', r.traits.join(', '))}`); }
     for (const x of H.playerStaff(l)) out(p, `    ${C('G', esc(x.display).padEnd(18))} ${money(x.st.job.wage)}/hr per shift worked   ${C('d', H.onDuty(x, l) ? 'working now' : 'not on shift')}`);
     if (!b.staff.length && !H.playerStaff(l).length) out(p, C('d', '    nobody'));
+    pacts.push([`${b.name}${b.posts ? ` · hiring ${b.posts} at ${money(b.wage)}/hr` : ''}`]);
+    for (const id of b.staff) { const r = G.world.residents[id]; if (!r) continue; const n = H.fullName(r), f = r.first;
+      pacts.push([`${n}: change pay (now ${money(r.job.wage)}/hr)…`, `raise ${n} {}`, `New wage per hour for ${f}?`]);
+      if ((r.title || 0) < 2) pacts.push([`${n}: promote`, `promote ${n}`]);
+      if (!(p.st.mgr && p.st.mgr.res === r.id)) pacts.push([`${n}: make manager`, `manager ${n}`]);
+      pacts.push([`${n}: let go`, `fire ${n}`]); }
+    for (const x of H.playerStaff(l)) pacts.push([`${x.display}: change pay…`, `raise ${x.name} {}`, `New wage per hour for ${x.display}?`], [`${x.display}: let go`, `fire ${x.name}`]);
   }
+  if (p.st.mgr) pacts.push(['Handle applications myself (no manager)', 'manager none']);
+  pacts.push(['Applications', 'apps']);
+  require('./threed').panel(p, 'staff', 'Your staff', 'Hire from inside the business: post a job.', pacts);
 }
 function cmdFire(p, args) {
   const t = norm(args);
@@ -202,6 +222,7 @@ function cmdBoard(p) {
   out(p, C('C', 'Job board') + C('d', '   (apply <business>)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
   if (!posts.length) out(p, C('d', '  No player businesses are hiring right now.'));
   for (const l of posts) out(p, `  ${C('w', esc(l.building.name).padEnd(26))} ${M.STREETS[l.street].n.padEnd(18)} ${C('G', (money(l.building.wage) + '/hr' + (l.building.commission ? ` +${l.building.commission}%` : '')).padEnd(16))} ${Math.min(l.building.posts, H.openSlots(l))} open   ${C('d', 'owner ' + esc(displayOf(l.building.owner)))}`);
+  require('./threed').panel(p, 'board', 'Job board', p.st.job ? `You work at ${M.roomName(p.st.job.lot)}.` : 'Player businesses hiring now.', [...posts.map(l => [`Apply: ${l.building.name}, ${money(l.building.wage)}/hr`, `apply ${l.building.name}`]), ...(p.st.job ? [['Resign from my job', 'resign']] : [])]);
   out(p, C('d', '  Always hiring: Rosie\'s Diner (dishwash), Sal\'s Gas & Garage (pumpgas), Finch\'s (oddjobs), Town Hall (repairs), the creek (fish, chop).'));
 }
 function cmdApply(p, args) {
