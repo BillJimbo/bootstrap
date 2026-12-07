@@ -7,4 +7,4 @@ Ideas and gaps noted while building, newest first. Cross them off (or delete the
 
 ## Set aside for later
 - [ ] **Password recovery:** an optional email at signup and a "forgot password" link, so players don't need an admin to reset it.
-- [ ] **The rest of the game from 3D.** Most lists now have button panels. Still typed: selling items to another player for a price, `offer` (poaching staff), `match`, `wholesale` outside the pile, renaming a road's name proposals aside, and the bulletin's unpin.
+- [ ] **The rest of the game from 3D.** Most lists now have button panels. Still typed: selling items to another player for a price, `offer` (poaching staff), `match`, `wholesale` outside the pile and the bulletin's unpin.
