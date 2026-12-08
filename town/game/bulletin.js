@@ -9,6 +9,11 @@ const notes = () => { const w = G.world; w.bulletin = (w.bulletin || []).filter(
 function cmdBulletin(p) {
   const list = notes();
   out(p, C('C', 'The bulletin board at Town Hall') + C('d', '   (pin <message> at Town Hall; unpin to take yours down)'.replace(/</g, '&lt;').replace(/>/g, '&gt;')));
+  const mine = list.some(n => n.by === p.name), at = p.st.room === 'townhall';
+  require('./threed').panel(p, 'bulletin', 'Bulletin board', list.length ? '' : 'Nothing but thumbtacks.', [
+    ...list.slice().reverse().map(n => [`${n.d}: ${n.text}`]),
+    ...(at ? [[mine ? 'Replace my card…' : 'Pin a card…', 'pin {}', 'What does your card say? (up to 120 characters)']] : []),
+    ...(mine ? [['Take my card down', 'unpin']] : [])]);
   if (!list.length) { out(p, C('d', '  Nothing but thumbtacks and a faded flyer for the 1987 cannery picnic.')); return; }
   for (const n of list.slice().reverse()) out(p, `  ${C('w', esc(n.d.padEnd(14)))} ${esc(n.text)} ${C('d', `(${fmtT(now() - n.t)} ago)`)}`);
 }

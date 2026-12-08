@@ -102,7 +102,7 @@ function cmdOffer(p, args) {
   if (!(wage >= D.MIN_WAGE)) { out(p, `The town minimum is ${money(D.MIN_WAGE)}/hr.`); return; }
   if (H.openSlots(l) < 1) { out(p, `${esc(l.building.name)} has no open spot. (upgrade, or let someone go)`); return; }
   const cur = r.job && G.world.lots[r.job.lot];
-  if (cur && cur.building.owner === p.name) { out(p, `${resName(r)} already works for you. (raise ${r.first.toLowerCase()} <wage>)`); return; }
+  if (cur && cur.building.owner === p.name) { out(p, `${resName(r)} already works for you. (raise ${r.first.toLowerCase()} &lt;wage&gt;)`); return; }
   // Answering their counteroffer?
   const c = r.counter;
   if (c && c.by === p.name && now() < c.until) {

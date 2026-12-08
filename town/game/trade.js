@@ -40,7 +40,8 @@ function give(p, args) {
 }
 // sell <n> <item> to <player> for <price>. Returns false if it isn't a player trade (so selling to Mabel still works).
 function sell(p, args) {
-  const m = String(args).match(/^(.*?)\s+to\s+(\S+)\s+for\s+\$?([\d,.]+)\s*$/i);
+  const m0 = String(args).match(/^(.*?)\s+for\s+\$?([\d,.]+)\s+to\s+(\S+)\s*$/i);
+  const m = m0 ? [m0[0], m0[1], m0[3], m0[2]] : String(args).match(/^(.*?)\s+to\s+(\S+)\s+for\s+\$?([\d,.]+)\s*$/i);
   if (!m) { if (/\sto\s/i.test(String(args))) { out(p, lt('Sell to a player like this: sell <n> <item> to <player> for <total price>')); return true; } return false; }
   const t = playerHere(p, m[2]);
   if (!t) { out(p, `${esc(m[2])} isn't here. You trade face to face.`); return true; }
