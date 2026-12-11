@@ -179,7 +179,9 @@ const BLUEPRINTS = {
   yard: { n: 'Contractor\'s Yard', kind: 'business', cat: 'contract', slots: 4, weight: 1, mat: { lumber: 200, nails: 16 }, work: 120, req: { construction: 4 },
     d: 'A fenced yard of stacked boards, sawhorses, a beat-up pickup and a sign: FREE ESTIMATES.' },
   // Producers (supply.js): staff make a business supply from an input (supply), and other owners buy it with order.
-  farm: { n: 'Farm', kind: 'business', cat: 'producer', makes: 'groceries', rate: 4, price: 10, slots: 4, weight: 1, mat: { lumber: 120, nails: 8 }, work: 80, req: { construction: 2 },
+  // ship (farm, logging camp): past SHIP_KEEP on the pile, a truck buys the rest at this price, so with no local
+  // buyer one worker's output (4 crates or 12 logs an hour) still covers a normal $30 wage.
+  farm: { n: 'Farm', kind: 'business', cat: 'producer', makes: 'groceries', rate: 4, price: 10, ship: 7.5, slots: 4, weight: 1, mat: { lumber: 120, nails: 8 }, work: 80, req: { construction: 2 },
     d: 'Rows of vegetables, a chicken coop, a few pigs and a red barn with a sagging roof.' },
   workshop: { n: 'Workshop', kind: 'business', cat: 'producer', makes: 'merchandise', supply: 'lumber', per: .5, rate: 4, price: 12, slots: 3, weight: 1, lvl: 1, mat: { lumber: 200, nails: 16 }, work: 160, req: { construction: 3 },
     d: 'Workbenches, a lathe and shelves of chairs, toys and birdhouses waiting to be shipped to shops.' },
