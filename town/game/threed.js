@@ -71,7 +71,7 @@ function room(p) {
   if (S.isSeller(l)) { // a logging camp, sawmill or producer: its pile, at the wholesale price
     const b = l.building, mk = D.BLUEPRINTS[b.bp].makes, nm = D.itemName(mk), ready = Math.floor(b.out || 0), each = b.sell || D.BLUEPRINTS[b.bp].price;
     const carry = Math.floor(st.inv[mk] || 0);
-    if (b.owner === p.name) { items.push({ name: nm, sec: 'your stock', price: each, note: `${ready} ready`, acts: [...(carry ? [[`Put your ${carry} ${nm} on the pile`, `deposit ${mk}`], ['Put some on the pile…', `deposit {} ${mk}`, `How many ${nm}? (you have ${carry})`]] : []), ['Take some…', 'take {}', `Take how many ${nm}? (${ready} ready)`], ['Take all', 'take'], ['Set the wholesale price…', 'wholesale {}', `Price per ${S.SUPPLY[mk].unit}?`]] }); }
+    if (b.owner === p.name) { items.push({ name: nm, sec: 'your stock', price: each, note: `${ready} ready`, acts: [...(carry ? [[`Put your ${carry} ${nm} on the pile`, `deposit ${mk}`], ['Put some on the pile…', `deposit {} ${mk}`, `How many ${nm}? (you have ${carry})`]] : []), ['Take some…', 'take {}', `Take how many ${nm}? (${ready} ready)`], ['Take all', 'take'], ['Set the wholesale price…', 'wholesale {}', `Price per ${S.SUPPLY[mk].unit}?`], ...(D.BLUEPRINTS[b.bp].ship ? [b.shipOut ? ['Stop shipping out of state', 'ship off'] : [`Ship the surplus out of state (${'$'}${D.BLUEPRINTS[b.bp].ship.toFixed(2)} each)`, 'ship on']] : [])] }); }
     else items.push({ name: nm, sec: 'for sale', price: each, note: ready ? `${ready} ready` : 'none ready', acts: ready ? [[`Buy 1 (${money(each)})`, `buy 1 ${nm}`], ['Buy 10', `buy 10 ${nm}`], ['Buy some…', `buy {} ${nm}`, `How many ${nm}? (${ready} ready, ${money(each)} each)`]] : [['Look', 'look']] });
   }
   const kind = PT.kindOf(l);

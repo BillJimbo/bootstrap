@@ -809,7 +809,7 @@ function cmdHelp(p, args) {
   L('post job <wage> [n]', 'hire at your business (per hour)'); L('unpost', 'stop hiring'); L('staff / fire <name>', 'who works for you');
   L('work', 'run your own business, or work at your employer\'s'); L('biz', 'how your businesses are doing');
   L('stock / order <n>', 'your stockroom (unloads supplies you carry in), or order more'); L('suppliers', 'who in town makes supplies, and their prices');
-  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('price low|normal|high', 'what your shop, café, bar or theater charges (producers use wholesale)'); L('upgrade', 'room for one more worker: buy materials, then build it or hire a yard (contract <yard>)'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
+  L('wholesale <$> / take <n>', 'your farm, workshop, brewery or logging camp: its price, or carry goods out'); L('ship on / off', 'your farm or logging camp: truck what piles up past 100 out of state, or keep it all for town buyers'); L('price low|normal|high', 'what your shop, café, bar or theater charges (producers use wholesale)'); L('upgrade', 'room for one more worker: buy materials, then build it or hire a yard (contract <yard>)'); L('menu add <name> <$>', 'your menu for players: add, price, remove, reset'); L('advertise / upgrade', 'a day of ads, or room for one more worker');
   L('promote / raise <name>', 'move staff up (Senior, Lead), or set their pay'); L('offer <name> <wage>', 'hire a townsperson away from someone else'); L('match <name>', 'take their counteroffer');
   L('manager <name> / rules', 'a staff member who answers applications for you'); L('invite / uninvite <player>', 'let a player into your home');
   head('Townsfolk and jobs');
@@ -829,7 +829,7 @@ function cmdHelp(p, args) {
 
 // ---------- the command line ----------
 const VERBS = ['look', 'help', 'map', 'street', 'fill', 'gauge', 'refuel', 'drive', 'park', 'appearance', 'goto', 'enter', 'out', 'jobs', 'stop', 'shop', 'buy', 'sell', 'rent', 'checkout', 'shower', 'lots', 'blueprints', 'build', 'rename', 'demolish', 'menu', 'eat', 'drink', 'tip', 'round', 'home', 'movein', 'town',
-  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
+  'stats', 'skills', 'inventory', 'wardrobe', 'wear', 'remove', 'talk', 'friends', 'perks', 'give', 'bank', 'deposit', 'withdraw', 'borrow', 'repay', 'rates', 'stock', 'order', 'allow', 'unallow', 'roads', 'propose', 'vote', 'suppliers', 'wholesale', 'ship', 'take', 'contract', 'contractors', 'rate', 'price', 'advertise', 'upgrade', 'promote', 'raise', 'offer', 'match', 'manager', 'rules', 'goals', 'bulletin', 'pin', 'unpin', 'sound', 'career', 'promotion', 'who', 'say', 'emote', 'tell', 'shout', 'send', 'top', 'logout', 'north', 'south', 'east', 'west', 'residents', 'list', 'unlist', 'apps', 'approve', 'reject', 'tenants', 'evict',
   'post', 'unpost', 'staff', 'fire', 'board', 'apply', 'resign', 'time', 'suggest', 'ask', 'biz', 'notices', 'invite', 'uninvite', 'knock', ...Object.keys(D.JOBS)];
 
 // Shortened commands. First the hand-picked ones, then any start of a command ("blue", "inv", "fri").
@@ -975,6 +975,7 @@ function run1(p, line) {
     case 'order': case 'phone': return require('./supply').cmdOrder(p, args);
     case 'suppliers': case 'supplier': return require('./supply').cmdSuppliers(p);
     case 'wholesale': return require('./supply').cmdWholesale(p, args);
+    case 'ship': return require('./supply').cmdShip(p, args);
     case 'take': return require('./supply').cmdTake(p, args);
     case 'restock': case 'unload': return require('./supply').cmdRestock(p);
     case 'rate': return require('./contract').cmdRate(p, args);

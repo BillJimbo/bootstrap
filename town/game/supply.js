@@ -56,10 +56,11 @@ function buyFrom(src, n, buyerName) {
 function produce(dt) {
   for (const l of H().allBuildings().filter(isProducer)) {
     const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp], crew = H().staffWeight(l) / bp.weight;
-    if (crew <= 0 || (!bp.ship && (b.out || 0) >= MAX_OUTPUT)) continue; // (a camp that ships never fills up)
-    let made = bp.ship ? crew * bp.rate * dt / 3600 : Math.min(crew * bp.rate * dt / 3600, MAX_OUTPUT - (b.out || 0));
+    const ships = bp.ship && b.shipOut; // the owner chose to truck the surplus out of state (ship on)
+    if (crew <= 0 || (!ships && (b.out || 0) >= MAX_OUTPUT)) continue; // (a pile that ships never fills up)
+    let made = ships ? crew * bp.rate * dt / 3600 : Math.min(crew * bp.rate * dt / 3600, MAX_OUTPUT - (b.out || 0));
     if (bp.supply) { made = Math.min(made, b.stock / bp.per); b.stock -= made * bp.per; if (b.stock <= 1e-6) { b.stock = 0; if (!b.outNote && made <= 0) { b.outNote = true; H().notice(b.owner, `${C('R', esc(b.name) + ' is out of ' + nm(bp.supply) + '.')} It can't make ${nm(bp.makes)} until you restock.`); } } }
-    if (bp.ship) { // out-of-state buyers: what the crew makes past SHIP_KEEP on the pile goes on a truck at bp.ship each
+    if (ships) { // out-of-state buyers: what the crew makes past SHIP_KEEP on the pile goes on a truck at bp.ship each
       const keep = Math.max(0, Math.min(made, SHIP_KEEP - (b.out || 0))), ship = made - keep;
       b.out = (b.out || 0) + keep;
       if (ship > 0) { const rev = ship * bp.ship, o = G.players.get(b.owner); b.day.rev += rev; b.shipped = (b.shipped || 0) + ship; if (o) { o.st.cash += rev; o.st.stats.sales = (o.st.stats.sales || 0) + rev; o.dirty = true; } }
@@ -156,7 +157,7 @@ function hereBiz(p) {
 function producerLine(l) {
   const b = H().bdata(l), bp = D.BLUEPRINTS[b.bp];
   const uses = !bp.supply ? '' : bp.per < 1 ? `one ${SUPPLY[bp.supply].unit} makes ${Math.round(1 / bp.per)} ${SUPPLY[bp.makes].unit}s` : `uses ${bp.per === 1 ? 'one' : bp.per} ${SUPPLY[bp.supply].unit} of ${nm(bp.supply)} per ${SUPPLY[bp.makes].unit}`;
-  return `${C('w', esc(b.name))} ${bp.cat === 'industry' ? 'saws' : 'makes'} ${nm(bp.makes)}: ${C((b.out || 0) >= 1 ? 'G' : 'y', qty(b.out || 0, bp.makes))} ready to sell at ${C('Y', money(priceOf(l)))} each${bp.supply ? C('d', `; ${uses} (${qty(b.stock, bp.supply)} on hand)`) : ''}${bp.cat === 'industry' ? C('d', `; past ${MILL_KEEP} in the yard, boards ship out of state`) : ''}${bp.ship ? C('d', `; past ${SHIP_KEEP} on the pile, the rest ships out of state at ${money(bp.ship)} each`) : ''}`;
+  return `${C('w', esc(b.name))} ${bp.cat === 'industry' ? 'saws' : 'makes'} ${nm(bp.makes)}: ${C((b.out || 0) >= 1 ? 'G' : 'y', qty(b.out || 0, bp.makes))} ready to sell at ${C('Y', money(priceOf(l)))} each${bp.supply ? C('d', `; ${uses} (${qty(b.stock, bp.supply)} on hand)`) : ''}${bp.cat === 'industry' ? C('d', `; past ${MILL_KEEP} in the yard, boards ship out of state`) : ''}${bp.ship ? C('d', b.shipOut ? `; past ${SHIP_KEEP} on the pile, the rest ships out of state at ${money(bp.ship)} each (ship off to stop)` : `; shipping out of state is off (ship on: past ${SHIP_KEEP} on the pile, the rest sells out of state at ${money(bp.ship)} each)`) : ''}`;
 }
 function cmdStock(p) {
   const pl = M.lot(p.st.room);
@@ -229,6 +230,17 @@ function cmdWholesale(p, args) {
   l.building.sell = n; p.dirty = true;
   out(p, `${esc(l.building.name)} now sells ${nm(bp.makes)} at ${C('Y', money(n))} each.${n >= SUPPLY[bp.makes].phone ? C('y', ' That\'s no cheaper than the phone, so nobody will pick you automatically.') : ''}`);
 }
+// ship on|off: a farm or logging camp you own trucks what the crew makes past SHIP_KEEP out of state at the
+// blueprint's ship price, or keeps it all on the pile (up to MAX_OUTPUT) for town buyers. Off until the owner turns it on.
+function cmdShip(p, args) {
+  const l = M.lot(p.st.room), bp = l && l.building && D.BLUEPRINTS[l.building.bp];
+  if (!bp || !bp.ship || l.building.owner !== p.name) { out(p, 'Stand in a farm or logging camp you own to choose whether it ships its surplus out of state.'); return; }
+  const b = H().bdata(l), w = String(args || '').trim().toLowerCase(), unit = SUPPLY[bp.makes].unit;
+  if (w !== 'on' && w !== 'off') { out(p, `${esc(b.name)} ${b.shipOut ? `ships what the crew makes past ${SHIP_KEEP} on the pile out of state, at ${money(bp.ship)} a ${unit}.` : `keeps everything on the pile for town buyers (up to ${MAX_OUTPUT}); nothing ships out of state.`} ${C('d', '(ship on / ship off)')}`); return; }
+  b.shipOut = w === 'on'; p.dirty = true;
+  out(p, b.shipOut ? `${esc(b.name)} will keep ${SHIP_KEEP} on the pile for town buyers and truck the rest of what the crew makes out of state at ${C('Y', money(bp.ship))} a ${unit}.`
+    : `${esc(b.name)} stops shipping. Everything the crew makes stays on the pile for town buyers, up to ${MAX_OUTPUT}; when it's full the crew has nothing to do.`);
+}
 // take <n>: carry your own goods out of your producer (to restock your own businesses)
 function cmdTake(p, args) {
   const l = M.lot(p.st.room);
@@ -283,4 +295,4 @@ function unload(p, l) {
 // restock is just another name for stock now.
 const cmdRestock = p => cmdStock(p);
 
-module.exports = { SHIP_KEEP, MILL_KEEP, millStep, cmdYardBuy, cmdDeposit, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };
+module.exports = { cmdShip, SHIP_KEEP, MILL_KEEP, millStep, cmdYardBuy, cmdDeposit, isSeller, SUPPLY, START_STOCK, supplyOf, isProducer, producerLine, consume, step, stockLine, cmdStock, cmdOrder, cmdRestock, cmdSuppliers, cmdWholesale, cmdTake, qty };
